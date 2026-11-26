@@ -1,0 +1,42 @@
+# HOME: the two themes (HOME held + SELECT), kept across a reboot; the lights answer the hits and the FX
+wait 700
+tap REC
+tapkey b0
+tapkey w0
+tapkey w4
+tapkey w8
+tapkey w12
+tapkey b5
+tapkey w2
+tapkey w6
+tapkey w10
+tapkey w14
+tapkey b2
+tapkey w7
+tapkey b4
+tapkey w4
+tapkey w12
+tap REC
+tap PLAY
+wait 1030
+shot h_const.png
+press EDIT
+key w2 down
+wait 300
+shot h_crush.png
+key w2 up
+release EDIT
+press HOME
+turn SELECT 1
+release HOME
+wait 30
+expect theme 1
+expect screen 0
+wait 1000
+shot h_umami.png
+tap PLAY
+wait 9500
+shot h_umami_idle.png
+reboot
+wait 700
+expect theme 1

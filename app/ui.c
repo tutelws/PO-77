@@ -42,6 +42,7 @@ static struct {
     uint32_t kit_crc;                  /* the current kit as last saved or loaded */
     uint8_t br_proj, br_snap;          /* the browser: the project, its snapshot */
     uint32_t saved_at;
+    uint8_t theme;                     /* HOME: 0 CONSTELLATION, 1 UMAMI (HOME held + SELECT) */
     uint8_t pend[NPAT], pend_n;        /* SEQ held: the patterns pressed, in order */
     int8_t tap_step;                   /* SEQ: the last step tapped, and when (a double tap mutes) */
     uint32_t tap_at;
@@ -77,6 +78,11 @@ void app_init(void)
     ui.kit_src = -1;
     st_init();
     ui.kit_crc = kit_now_crc();
+    {
+        uint8_t set[4];
+        if (plat_store_load(OBJ_SETTINGS, set, sizeof set) == (int)sizeof set && set[0] == 0x69u && set[1] < 2u)
+            ui.theme = set[1];
+    }
     ui.arp_key = -1;
     ui.sel_step = -1;
     ui.tap_step = -1;
@@ -1291,7 +1297,15 @@ static void input(void)
         for (i = 0; i < NINST; i++)
             if (keys >> BLACK[i] & 1u)
                 held |= 1u << i;
-        if (ui.screen == SCR_BROWSE) {
+        if (btn >> B_HOME & 1u) {      /* HOME held + SELECT: the HOME theme (kept on the device) */
+            uint8_t set[4] = {0x69u, 0, 0, 0};
+            ui.theme = (uint8_t)((ui.theme + (d > 0 ? 1u : 1u)) % 2u);
+            set[1] = ui.theme;
+            plat_store_save(OBJ_SETTINGS, set, sizeof set);
+            ui.home_used = 1;
+            ui.screen = SCR_HOME;
+            app_say("THEME", ui.theme ? "UMAMI" : "CONSTELLATION");
+        } else if (ui.screen == SCR_BROWSE) {
             uint8_t ids[NSLOT + 1];
             ui.br_proj = (uint8_t)clamp(ui.br_proj + d, 0, br_projects(ids));
             ui.br_snap = 0;
@@ -1403,6 +1417,7 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "undo")) *got = (int)undo_n;
     else if (!strcmp(what, "nlock")) *got = p->nlock;
     else if (!strcmp(what, "dialog")) *got = dlg.id;
+    else if (!strcmp(what, "theme")) *got = ui.theme;
     else if (!strcmp(what, "kits")) *got = kit_count();
     else if (!strcmp(what, "kitpos")) *got = ui.kit_pos;
     else if (!strcmp(what, "proj")) *got = proj_id;

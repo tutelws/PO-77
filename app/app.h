@@ -9,8 +9,9 @@
 #define APP_SPLASH_RGB RGB(255, 96, 32)
 #define APP_BLOCK 128u                   /* frames per audio block: 2.9 ms at 44.1 kHz (a drum machine's latency) */
 
-/* the store: the kit, and the panel calibration (the platform's) */
-enum { OBJ_KIT, OBJ_PANEL, OBJ_NOBJ };
+/* the store: the device's settings (the HOME theme), and the panel calibration (the platform's); the projects and
+ * kits live in the data area (store.c) */
+enum { OBJ_SETTINGS, OBJ_PANEL, OBJ_NOBJ };
 #define APP_STORE_MAP {0xFC000u, 0xDC000u}
 
 /* the contract: the platform calls these */

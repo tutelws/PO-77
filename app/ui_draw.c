@@ -262,29 +262,182 @@ static int32_t node_x(uint32_t i)
     return 15 * (int32_t)AFTER[i] + 22;
 }
 
-static void draw_home(void)
+/* how the Performance FX bend the picture (both themes) */
+typedef struct {
+    int pix, dark, outline, freeze, shuffle;
+    float sag, wob;
+} look_t;
+
+static void look_now(look_t *l, uint32_t now)
+{
+    const volatile pfx_t *c = pfx_active(ROW_COLOR), *f = pfx_active(ROW_FILTER), *r = pfx_active(ROW_ROLL),
+                         *h = pfx_active(ROW_CHAOS);
+    static uint32_t tape_from;
+    memset(l, 0, sizeof *l);
+    l->pix = c->fx == PF_CRUSH || c->fx == PF_LORATE ? 6 : 0;             /* CRUSH / LO-RATE: pixels */
+    l->dark = f->fx == PF_LP || f->fx == PF_LPSWEEP;                       /* LP: darker */
+    l->outline = f->fx == PF_HP || f->fx == PF_HPSWEEP;                    /* HP: outlines */
+    l->freeze = (r->fx >= PF_ROLL) && ((now / 66u) & 1u);                 /* ROLL / REPEAT: the frame sticks */
+    l->shuffle = h->fx == PF_SHUFFLE;                                      /* SHUFFLE: places swapped */
+    if (h->fx == PF_TAPESTOP) {                                            /* TAPE STOP: it sags */
+        if (!tape_from)
+            tape_from = now;
+        l->sag = fm_minf((float)(now - tape_from) * 0.03f, 40.0f);
+    } else {
+        tape_from = 0;
+    }
+    l->wob = h->fx == PF_WARBLE ? 6.0f : 0.0f;                             /* WARBLE: a wave */
+}
+
+static uint16_t look_rgb(const look_t *l, uint16_t c) { return l->dark ? scale_rgb(c, 0.45f) : c; }
+
+static void look_xy(const look_t *l, int32_t *x, int32_t *y, uint32_t now)
+{
+    if (l->wob != 0.0f)
+        *x += (int32_t)(l->wob * fm_sinf((float)*y * 0.12f + (float)now * 0.008f));
+    *y += (int32_t)l->sag;
+    if (l->pix) {
+        *x = *x / l->pix * l->pix;
+        *y = *y / l->pix * l->pix;
+    }
+}
+
+static void blob_draw(const look_t *l, int32_t x, int32_t y, int32_t r, uint16_t c)
+{
+    if (l->pix) {
+        cv_rect(x - r, y - r, 2 * r, 2 * r, c);
+    } else if (l->outline) {
+        ring(x, y, r, c);
+    } else {
+        disc(x, y, r, c);
+    }
+}
+
+/* theme 1: CONSTELLATION, the instruments as lights in their groups, rings at their hits */
+static void home_constellation(const look_t *l, uint32_t now)
 {
     uint32_t i, band;
     const int32_t top = 50, h = 70, cy = 70;
     for (band = 0; band < 2u; band++) {
         cv_begin(240, (uint32_t)h, C_BLACK);
         for (i = 0; i < NINST; i++) {
+            uint32_t at = l->shuffle ? (i + now / 180u) % NINST : i;
             float g = ui.glow[i];
-            int32_t x = node_x(i), y = cy - (int32_t)band * h;
+            int32_t x = node_x(at), y = cy - (int32_t)band * h;
             uint16_t c = (song.mute >> i & 1u) ? C_LINE : i == ui.inst ? C_WHITE : C_GRAY;
+            look_xy(l, &x, &y, now);
             if (g > 0.02f) {
-                uint16_t hc = GROUP_RGB[i];
+                uint16_t hc = look_rgb(l, GROUP_RGB[i]);
                 ring(x, y, 8 + (int32_t)((1.0f - g) * 34.0f), scale_rgb(hc, g));
                 ring(x, y, 7 + (int32_t)((1.0f - g) * 20.0f), scale_rgb(hc, g * 0.6f));
-                disc(x, y, 4 + (int32_t)(g * 5.0f), scale_rgb(C_WHITE, 0.4f + 0.6f * g));
+                blob_draw(l, x, y, 4 + (int32_t)(g * 5.0f), look_rgb(l, scale_rgb(C_WHITE, 0.4f + 0.6f * g)));
             } else {
-                disc(x, y, 4, c);
+                blob_draw(l, x, y, 4, look_rgb(l, c));
             }
             if (i == ui.inst)
                 ring(x, y, 9, C_DIM);
         }
         cv_blit(0, (uint32_t)(top + (int32_t)band * h));
     }
+}
+
+/* theme 2: UMAMI, after the mood of Justin Tomchuk's Interface: a dark room where the light is the instrument.
+ * The kick lights the room, the toms are lamps, the hats a failing tube, the cymbals settling dust, the clap and the
+ * snare a switch, the riser a light coming closer, the bass the floor; stopped, the room sleeps and sometimes says
+ * something */
+static void home_umami(const look_t *l, uint32_t now)
+{
+    static const char *const SAY[6] = {"ARE YOU STILL THERE", "THE ROOM IS LISTENING", "NOTHING IS PLAYING. YET.",
+                                       "IT HUMS WHEN YOU LEAVE", "KEEP THE LIGHTS ON", "WHO TURNED IT DOWN"};
+    uint32_t band, i, seed = now / 70u;
+    const int32_t top = 50, h = 70;
+    float room = ui.glow[I_KICK] * 0.55f + ui.glow[I_808] * 0.25f, sw = fm_maxf(ui.glow[I_CLAP], ui.glow[I_SNARE]);
+    int idle = !play.playing;
+    for (i = 0; i < NINST; i++)
+        idle &= ui.glow[i] < 0.02f;
+    for (band = 0; band < 2u; band++) {
+        int32_t y0 = (int32_t)band * h, y;
+        uint16_t bg = look_rgb(l, scale_rgb(RGB(70, 90, 120), room));
+        cv_begin(240, (uint32_t)h, bg);
+        for (y = 0; y < h; y += 3)     /* the scan lines */
+            cv_rect(0, y, 240, 1, scale_rgb(RGB(40, 44, 52), idle ? 0.35f : 0.7f));
+        if (sw > 0.05f) {              /* a switch: the frame of the room flashes */
+            uint16_t c = look_rgb(l, scale_rgb(C_WHITE, sw));
+            cv_rect(0, band ? h - 3 : 0, 240, 3, c);
+            cv_rect(0, 0, 3, h, c);
+            cv_rect(237, 0, 3, h, c);
+        }
+        for (i = 0; i < 3u; i++) {     /* the toms (and the kick and 808): three lamps hanging in the dark */
+            float g = i == 2u ? ui.glow[I_TOM] : i == 0u ? ui.glow[I_KICK] * 0.6f : ui.glow[I_808] * 0.6f;
+            int32_t x = 60 + (int32_t)i * 60, ly = 26 - y0;
+            look_xy(l, &x, &ly, now);
+            cv_line(x, -y0, x, ly - 6, C_LINE);
+            blob_draw(l, x, ly, 5, look_rgb(l, scale_rgb(RGB(255, 210, 140), 0.15f + 0.85f * g)));
+            if (g > 0.05f)
+                ring(x, ly, 8 + (int32_t)(g * 10.0f), look_rgb(l, scale_rgb(RGB(255, 180, 90), g * 0.6f)));
+        }
+        {                              /* the hats: a tube that flickers */
+            float g = fm_maxf(ui.glow[I_CH], ui.glow[I_OH]);
+            uint32_t flick = (seed * 2654435761u) >> 30;
+            uint16_t c = look_rgb(l, scale_rgb(RGB(200, 230, 255), (g > 0.05f && flick) ? g : 0.06f));
+            int32_t x = 70, ty = 8 - y0;
+            look_xy(l, &x, &ty, now);
+            cv_rect(x, ty, 100, 3, c);
+        }
+        {                              /* the cymbals and the lo-fi one: dust settling, or breaking into pixels */
+            float g = fm_maxf(ui.glow[I_CYM], ui.glow[I_TRASH]);
+            uint32_t n = (uint32_t)(g * 40.0f), r = 0x9E3779B9u;
+            for (i = 0; i < n; i++) {
+                int32_t x, py;
+                r = r * 1664525u + 1013904223u;
+                x = (int32_t)(r >> 24) % 240;
+                py = (int32_t)((r >> 16 & 0xFFu) * 140u / 255u) + (int32_t)((1.0f - g) * 30.0f) - y0;
+                look_xy(l, &x, &py, now);
+                if (ui.glow[I_TRASH] > ui.glow[I_CYM])
+                    cv_rect(x / 6 * 6, py / 6 * 6, 5, 5, look_rgb(l, scale_rgb(RGB(40, 215, 120), g)));
+                else
+                    cv_pset(x, py, look_rgb(l, scale_rgb(C_WHITE, g)));
+            }
+        }
+        {                              /* the riser: a light coming out of the depth */
+            float g = ui.glow[I_RISER];
+            if (g > 0.02f) {
+                int32_t x = 120, ry = 70 - y0;
+                look_xy(l, &x, &ry, now);
+                blob_draw(l, x, ry, 2 + (int32_t)((1.0f - g) * 30.0f), look_rgb(l, scale_rgb(RGB(255, 84, 120), g * 0.7f)));
+            }
+        }
+        {                              /* the bass: the floor moves */
+            float g = ui.glow[I_BASS];
+            int32_t x, py = 0;
+            for (x = 0; x < 240; x += 4) {
+                int32_t fy = 130 - y0 + (int32_t)(g * 6.0f * fm_sinf((float)x * 0.06f + (float)now * 0.01f));
+                int32_t xx = x;
+                look_xy(l, &xx, &fy, now);
+                if (x)
+                    cv_line(xx - 4, py, xx, fy, look_rgb(l, scale_rgb(RGB(120, 110, 160), 0.2f + 0.8f * g)));
+                py = fy;
+            }
+        }
+        if (idle && ((now / 9000u) & 1u) && band == 1u) {   /* the room, asleep, says something */
+            const char *s = SAY[(now / 18000u) % 6u];
+            cv_text(120 - text_w(&FONT_T, s) / 2, 40, &FONT_T, s, C_DIM);
+        }
+        cv_blit(0, (uint32_t)(top + y0));
+    }
+}
+
+static void draw_home(void)
+{
+    look_t l;
+    uint32_t now = plat_ms();
+    look_now(&l, now);
+    if (l.freeze)
+        return;
+    if (ui.theme)
+        home_umami(&l, now);
+    else
+        home_constellation(&l, now);
 }
 
 static void home_foot(void)
@@ -747,11 +900,17 @@ void app_frame(void)
             header(ui.arp ? "ARP" : "HOME", ui.arp ? KNOB_RGB[2] : C_GRAY);
         if (ui.redraw || moved)
             status_line(30);
-        if (ui.redraw || (anim && now - ui.anim_at >= 33u)) {
+        if (ui.theme && !play.playing)
+            anim = 1;                  /* (the sleeping room still moves now and then) */
+        for (i = 0; i < NPROW; i++)
+            if (pfx_active(i)->fx)
+                anim = 1;
+        if (ui.redraw || (anim && now - ui.anim_at >= (ui.theme ? (play.playing ? 70u : 500u) : 33u))) {
             ui.anim_at = now;
             draw_home();
-            for (i = 0; i < NINST; i++)
-                ui.glow[i] = ui.glow[i] < 0.02f ? 0.0f : ui.glow[i] * 0.86f;
+            for (i = 0; i < NINST; i++)    /* (TAPE STOP: the lights fade slower) */
+                ui.glow[i] = ui.glow[i] < 0.02f ? 0.0f :
+                             ui.glow[i] * (pfx_active(ROW_CHAOS)->fx == PF_TAPESTOP ? 0.95f : ui.theme ? 0.75f : 0.86f);
         }
         if (ui.redraw || ui.redraw_page || moved)
             step_dots(190);
