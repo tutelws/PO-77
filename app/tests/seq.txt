@@ -85,7 +85,8 @@ tapkey b0
 wait 20
 expect inst 0
 shot seq_grid.png
-tapkey w4
+# held: the step is chosen, the knobs lock it
+key w4 down
 wait 20
 expect selstep 4
 tap SEL
@@ -101,19 +102,64 @@ expect page 3
 turn K2 3 10
 turn K1 -2 10
 wait 30
+key w4 up
+wait 20
 expect roll4.0 4
 expect micro4.0 -2
+expect flags4.0 1
+expect selstep 4
 shot step_edit.png
-# SEQ + the step mutes it, and SEQ stays on
-press SEQ
+# a tap mutes, a tap unmutes; an empty step tapped gets the instrument
 tapkey w4
+wait 20
+expect flags4.0 3
+expect selstep 4
+tapkey w4
+wait 20
+expect flags4.0 1
+tapkey w5
+wait 20
+expect flags5.0 1
+tapkey w5
+wait 20
+expect flags5.0 3
+# SEQ held + whites: the order, also in SEQ mode (repeats too)
+press SEQ
+tapkey w1
+tapkey w0
+tapkey w1
 release SEQ
 wait 20
-expect flags4.0 3
 expect seqmode 1
-tapkey w4
+expect chainlen 3
+# SEQ + SELECT: another pattern to edit (2 on from the first in the order), the order stays
+press SEQ
+turn SELECT 2 10
+release SEQ
 wait 20
-expect flags4.0 3
+expect editpat 3
+expect chainlen 3
+expect seqmode 1
+wait 1500
+shot seq_editpat.png
+tapkey w0
+wait 20
+expect flags0.0 1
+expect steps0 1
+expect pat 1
+# a new order: the keys follow the playing one again
+press SEQ
+tapkey w0
+release SEQ
+wait 20
+expect chainlen 1
+expect editpat 0
+expect steps0 5
+key w5 down
+tap OCT-
+key w5 up
+wait 20
+expect steps0 4
 tap SEQ
 wait 20
 expect seqmode 0

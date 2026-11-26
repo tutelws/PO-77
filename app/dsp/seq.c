@@ -97,7 +97,8 @@ int seq_pattern_empty(uint32_t p)
     return q->nlock == 0;
 }
 
-uint32_t seq_shown(void) { return play.pat; }
+int8_t seq_edit = -1;
+uint32_t seq_shown(void) { return seq_edit >= 0 ? (uint32_t)seq_edit : play.pat; }
 
 void seq_start(void)
 {
@@ -143,6 +144,7 @@ void seq_set_chain(const uint8_t *pats, uint32_t n)
         return;
     if (n > NPAT)
         n = NPAT;
+    seq_edit = -1;                     /* a new order: the keys follow it again */
     if (!play.playing) {
         for (i = 0; i < n; i++)
             song.chain[i] = pats[i];

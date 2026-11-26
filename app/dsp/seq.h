@@ -78,7 +78,8 @@ void seq_start(void);
 void seq_stop(void);
 void seq_set_chain(const uint8_t *pats, uint32_t n);   /* takes over at the end of the playing pattern */
 int seq_pattern_empty(uint32_t p);
-uint32_t seq_shown(void);              /* the pattern the keys show and edit: the playing one */
+extern int8_t seq_edit;                /* the pattern chosen to edit (SEQ + SELECT), -1: the playing one */
+uint32_t seq_shown(void);              /* the pattern the keys show and edit */
 /* live recording: where a hit now lands (pattern, step), rounded to the nearest step; 1 if it rounded forward (the
  * step's own hit is then skipped once: it has just sounded) */
 void seq_quantize(uint32_t *pat, uint32_t *step, int *ahead);

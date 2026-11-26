@@ -181,6 +181,15 @@ static void header(const char *right, uint16_t right_c)
     cv_blit(0, 0);
 }
 
+static void text_cpy_edit(char *t, uint32_t pat)
+{
+    char n[8];
+    t[0] = 0;
+    text_cat(t, "EDIT ");
+    int_text((int32_t)pat + 1, n);
+    text_cat(t, n);
+}
+
 static void status_line(int32_t y)
 {
     char t[24], n[8];
@@ -199,10 +208,14 @@ static void status_line(int32_t y)
         text_cat(t, n);
     }
     x = cv_text(10, 3, &FONT_XS, t, play.playing ? C_WHITE : C_GRAY);
+    if (seq_shown() != play.pat) {     /* another pattern chosen to edit (SEQ + SELECT) */
+        text_cpy_edit(t, seq_shown());
+        x = cv_text(x + 10, 3, &FONT_XS, t, KNOB_RGB[3]);
+    }
     int_text(song.bpm, t);
     text_cat(t, " BPM");
     x = cv_text(x + 14, 3, &FONT_XS, t, C_GRAY);
-    if (song.swing != 50u) {
+    if (song.swing != 50u && seq_shown() == play.pat) {
         int_text(song.swing, t);
         text_cat(t, "% SW");
         cv_text(x + 10, 3, &FONT_XS, t, C_DIM);
@@ -590,13 +603,13 @@ static void draw_seq(void)
                 if ((int)s == ui.sel_step && (ui.sel_mask >> i & 1u))
                     frame(x, y + 1, cw - 1, rh - 2, C_WHITE);
             }
-            if (play.playing)
+            if (play.playing && seq_shown() == play.pat)
                 cv_rect(x0 + (int32_t)play.step * cw, (int32_t)(i - r0) * rh, cw - 1, 1, C_WHITE);
         }
         cv_blit(0, (uint32_t)(52 + (int32_t)r0 * rh));
     }
-    foot(198, ui.sel_step < 0 ? "WHITE: CHOOSE A STEP" : "BLACK: SELECT   EDIT: STEP EDIT",
-         "SEQ + WHITE: MUTE   +OCT-: CLEAR");
+    foot(198, ui.sel_step < 0 ? "TAP: MUTE   HOLD + KNOBS: EDIT" : "BLACK: SELECT   EDIT: STEP EDIT",
+         "SEQ + SELECT: PATTERN   +OCT-: CLEAR");
 }
 
 /* -------------------------------------------------------------- GLO --- */

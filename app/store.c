@@ -188,6 +188,7 @@ static int de_project(const uint8_t *d, uint32_t len)   /* a blob's body into th
     if (song.chain_len < 1u || song.chain_len > NPAT || song.bpm < 30u || song.bpm > 250u)
         return -1;
     play.pat = song.chain[0];
+    seq_edit = -1;
     return 0;
 }
 
