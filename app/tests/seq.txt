@@ -104,10 +104,13 @@ wait 30
 expect roll4.0 4
 expect micro4.0 -2
 shot step_edit.png
-# a double tap mutes the step
-wait 400
+# SEQ + the step mutes it, and SEQ stays on
+press SEQ
 tapkey w4
-wait 100
+release SEQ
+wait 20
+expect flags4.0 3
+expect seqmode 1
 tapkey w4
 wait 20
 expect flags4.0 3
@@ -118,10 +121,11 @@ expect seqmode 0
 turn SELECT 4 10
 wait 20
 expect bpm 124
-# mute the tom (HOME + black)
-press HOME
+# mute the tom (SEQ + black), SEQ mode not entered
+press SEQ
 tapkey b2
-release HOME
+release SEQ
 wait 20
 expect mute 4
+expect seqmode 0
 expect screen 0

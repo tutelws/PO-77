@@ -1,4 +1,4 @@
-# the work survives a reboot; snapshots, kits, projects
+# the work survives a reboot; the project saved, kits, projects
 wait 700
 tap REC
 tapkey b0
@@ -11,7 +11,7 @@ reboot
 wait 700
 expect bpm 130
 expect steps0 2
-# a snapshot (SAVE tapped, OCT+ yes)
+# the project saved (SAVE tapped, OCT+ yes)
 tap SAVE
 wait 30
 expect dialog 1
@@ -59,8 +59,8 @@ tap OCT+
 wait 30
 expect proj 1
 expect steps0 0
-expect slots 2
-# back to project 1's last state
+expect slots 1
+# back to project 1, as it was left
 press GLO
 wait 800
 release GLO

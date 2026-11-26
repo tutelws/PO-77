@@ -596,7 +596,7 @@ static void draw_seq(void)
         cv_blit(0, (uint32_t)(52 + (int32_t)r0 * rh));
     }
     foot(198, ui.sel_step < 0 ? "WHITE: CHOOSE A STEP" : "BLACK: SELECT   EDIT: STEP EDIT",
-         "TAP TWICE: MUTE   +OCT-: CLEAR");
+         "SEQ + WHITE: MUTE   +OCT-: CLEAR");
 }
 
 /* -------------------------------------------------------------- GLO --- */
@@ -779,60 +779,41 @@ static void draw_dialog(void)
 static void draw_browse(void)
 {
     uint8_t ids[NSLOT + 1];
-    int8_t sl[NSLOT];
-    int np = br_projects(ids), ns = 0, i, used = 0;
-    char t[24], n[8];
+    int np = br_projects(ids), i, used = 0, first = ui.br_proj > 5 ? ui.br_proj - 5 : 0;
+    char t[40], n[8];
     cv_begin(240, 144, C_BLACK);
     cv_text(8, 4, &FONT_XS, "PROJECTS", KNOB_RGB[0]);
-    cv_text(124, 4, &FONT_XS, "SAVED", KNOB_RGB[1]);
-    for (i = 0; i <= np && i < 7; i++) {   /* the projects, then NEW PROJECT */
-        int32_t y = 22 + i * 17;
+    for (i = first; i <= np && i < first + 6; i++) {   /* the projects, then NEW PROJECT */
+        int32_t y = 22 + (i - first) * 18;
         int sel = i == ui.br_proj;
         t[0] = 0;
-        if (i == np)
+        if (i == np) {
             text_cat(t, "+ NEW PROJECT");
-        else {
+        } else {
             text_cat(t, "PROJECT ");
             int_text(ids[i] + 1, n);
             text_cat(t, n);
-            if (ids[i] == proj_id)
-                text_cat(t, " *");
         }
         if (sel)
-            cv_rect(6, y - 1, 110, 16, C_LINE);
+            cv_rect(6, y - 1, 228, 17, C_LINE);
         cv_text(10, y, &FONT_XS, t, sel ? C_WHITE : C_GRAY);
-    }
-    if (ui.br_proj < np) {             /* its saved states */
-        ns = br_slots(ids[ui.br_proj], sl);
-        if (!ns)
-            cv_text(124, 22, &FONT_XS, "NOTHING SAVED", C_DIM);
-        for (i = 0; i < ns && i < 7; i++) {
-            int32_t y = 22 + i * 17;
-            int sel = i == ui.br_snap;
-            t[0] = 0;
-            if (slot_head[sl[i]].kind == SK_LAST)
-                text_cat(t, "LAST STATE");
-            else {
-                text_cat(t, "SNAP ");
-                int_text(slot_head[sl[i]].snap + 1, n);
-                text_cat(t, n);
-            }
-            if (sel)
-                cv_rect(120, y - 1, 114, 16, C_LINE);
-            cv_text(124, y, &FONT_XS, t, sel ? C_WHITE : C_GRAY);
-        }
+        if (i < np)
+            cv_text(150, y, &FONT_XS, ids[i] == proj_id ? "WORKING ON" : "SAVED",
+                    ids[i] == proj_id ? KNOB_RGB[2] : C_DIM);
+        if (i < np && ids[i] == proj_id && slot_of(proj_id) < 0)
+            cv_text(214, y, &FONT_XS, "NEW", KNOB_RGB[3]);
     }
     for (i = 0; i < (int)NSLOT; i++)
         used += slot_head[i].kind != SK_NONE;
     t[0] = 0;
     int_text(used, t);
-    text_cat(t, "/8 SLOTS   ");
+    text_cat(t, "/13 PROJECTS   ");
     int_text(kit_count(), n);
     text_cat(t, n);
     text_cat(t, "/16 KITS");
     cv_text(8, 130, &FONT_T, t, C_DIM);
     cv_blit(0, 34);
-    foot(186, "SELECT: PROJECT   ALGORITHM: SAVED", "OCT+: LOAD   OCT-: DELETE   HOME: BACK");
+    foot(186, "SELECT: PROJECT   SAVE: KEEP THIS ONE", "OCT+: LOAD   OCT-: DELETE   HOME: BACK");
 }
 
 /* ------------------------------------------------------------ the frame --- */

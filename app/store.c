@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 tutelws */
 /* OP-69's flash: the working state (kept as it changes, two copies so a power cut leaves the last one), the kit
- * library, and eight slots for projects and their snapshots (plat_data's area, 0x97000 ..). Main loop only.
+ * library, and thirteen slots for projects (plat_data's area, 0x97000 ..). Main loop only.
  * Included by ui.c. */
 
 #define ST_MAGIC 0x3936504Fu           /* "OP69" */
@@ -12,14 +12,16 @@
 #define BLOB_MAX (6u * SECT)
 #define KITS_A 0xA3000u                /* 2 sectors each */
 #define KITS_B 0xA5000u
-#define SLOT0 0xA7000u
-#define NSLOT 8u
+#define SLOT0 0xA7000u                /* 13 slots of 4 sectors, to 0xDB000 (the panel's pair is at 0xDC000) */
+#define SLOT_SECT 4u
+#define SLOT_SZ (SLOT_SECT * SECT)
+#define NSLOT 13u
 #define NKIT 16u
 
-enum { SK_NONE, SK_SNAP, SK_LAST };    /* a slot: a snapshot, or a project's last state (kept when leaving it) */
+enum { SK_NONE, SK_WORK, SK_PROJ };    /* a slot: a project saved */
 typedef struct {
     uint32_t magic;
-    uint8_t ver, kind, proj, snap;
+    uint8_t ver, kind, proj, spare;
     uint32_t seq, len, crc;
 } st_head_t;
 
@@ -221,7 +223,7 @@ static void st_save_work(int force)
     if (crc == work_crc && !force)
         return;
     memset(&h, 0, sizeof h);
-    h.kind = SK_LAST;
+    h.kind = SK_WORK;
     h.proj = proj_id;
     h.seq = ++work_seq;
     if (st_write(work_seq & 1u ? WORK_B : WORK_A, 6, &h, blob + sizeof h, len) == 0)
@@ -289,47 +291,39 @@ static void st_scan_slots(void)
 {
     uint32_t i;
     for (i = 0; i < NSLOT; i++)
-        if (!st_read_head(SLOT0 + i * BLOB_MAX, &slot_head[i]))
+        if (!st_read_head(SLOT0 + i * SLOT_SZ, &slot_head[i]) || slot_head[i].kind != SK_PROJ)
             slot_head[i].kind = SK_NONE;
 }
 
-static int slot_free(void)
+static int slot_of(uint32_t proj)      /* the slot a project is saved in, -1 none */
 {
     uint32_t i;
     for (i = 0; i < NSLOT; i++)
-        if (slot_head[i].kind == SK_NONE)
+        if (slot_head[i].kind == SK_PROJ && slot_head[i].proj == proj)
             return (int)i;
     return -1;
 }
 
-static int st_save_slot(int kind)      /* the project now into a slot: 0 ok, -1 none free, -2 too big / flash */
+static int st_save_slot(void)          /* the project now into its slot: 0 ok, -1 none free, -2 too big, -3 flash */
 {
-    int i, snap = 0;
+    int i = slot_of(proj_id);
     uint32_t len, k;
     st_head_t h;
-    if (kind == SK_LAST)               /* a project's last state replaces its previous one */
-        for (k = 0; k < NSLOT; k++)
-            if (slot_head[k].kind == SK_LAST && slot_head[k].proj == proj_id) {
+    if (i < 0)
+        for (k = 0; k < NSLOT && i < 0; k++)
+            if (slot_head[k].kind == SK_NONE)
                 i = (int)k;
-                goto have;
-            }
-    i = slot_free();
     if (i < 0)
         return -1;
-have:
-    for (k = 0; k < NSLOT; k++)
-        if (slot_head[k].kind == SK_SNAP && slot_head[k].proj == proj_id && slot_head[k].snap >= snap)
-            snap = slot_head[k].snap + 1;
     len = ser_project();
-    if (len > BLOB_MAX - sizeof h)
+    if (len + sizeof h > SLOT_SZ)
         return -2;
     memset(&h, 0, sizeof h);
-    h.kind = (uint8_t)kind;
+    h.kind = SK_PROJ;
     h.proj = proj_id;
-    h.snap = (uint8_t)(kind == SK_SNAP ? snap : 0);
     h.seq = ++work_seq;
-    if (st_write(SLOT0 + (uint32_t)i * BLOB_MAX, 6, &h, blob + sizeof h, len))
-        return -2;
+    if (st_write(SLOT0 + (uint32_t)i * SLOT_SZ, SLOT_SECT, &h, blob + sizeof h, len))
+        return -3;
     slot_head[i] = h;
     return 0;
 }
@@ -339,14 +333,14 @@ static int st_load_slot(int i)
     const st_head_t *h = &slot_head[i];
     if (h->kind == SK_NONE)
         return -1;
-    return de_project(plat_data(SLOT0 + (uint32_t)i * BLOB_MAX) + sizeof *h, h->len);
+    return de_project(plat_data(SLOT0 + (uint32_t)i * SLOT_SZ) + sizeof *h, h->len);
 }
 
 static void st_delete_slot(int i)
 {
     uint32_t s;
-    for (s = 0; s < 6u; s++)
-        plat_data_erase(SLOT0 + (uint32_t)i * BLOB_MAX + s * SECT);
+    for (s = 0; s < SLOT_SECT; s++)
+        plat_data_erase(SLOT0 + (uint32_t)i * SLOT_SZ + s * SECT);
     slot_head[i].kind = SK_NONE;
 }
 

@@ -40,12 +40,10 @@ static struct {
     int8_t kit_pos;                    /* PRESET: 0 the kit as it is, 1.. the library's */
     int8_t kit_src;                    /* the library kit the current one came from (-1 none) */
     uint32_t kit_crc;                  /* the current kit as last saved or loaded */
-    uint8_t br_proj, br_snap;          /* the browser: the project, its snapshot */
+    uint8_t br_proj;                   /* the browser: the project chosen */
     uint32_t saved_at;
     uint8_t theme;                     /* HOME: 0 CONSTELLATION, 1 UMAMI (HOME held + SELECT) */
     uint8_t pend[NPAT], pend_n;        /* SEQ held: the patterns pressed, in order */
-    int8_t tap_step;                   /* SEQ: the last step tapped, and when (a double tap mutes) */
-    uint32_t tap_at;
     uint8_t prop_on, prop_p;           /* proportional editing of several instruments: where each started */
     int16_t prop_lead0;
     uint8_t prop_v0[NINST];
@@ -85,7 +83,6 @@ void app_init(void)
     }
     ui.arp_key = -1;
     ui.sel_step = -1;
-    ui.tap_step = -1;
 }
 
 /* ------------------------------------------------------------------- text --- */
@@ -698,7 +695,7 @@ static void lights(void)
 
 /* ---------------------------------------------------------------- dialogs --- */
 /* a question on the screen: OCT+ yes, OCT- no; nothing else works until it is answered (MASTER does) */
-enum { DLG_NONE, DLG_SNAP, DLG_KIT_SAVE, DLG_KIT_OVER, DLG_KIT_NEW, DLG_KIT_LEAVE, DLG_KIT_LEAVE_OVER, DLG_LOAD,
+enum { DLG_NONE, DLG_SAVE, DLG_KIT_SAVE, DLG_KIT_OVER, DLG_KIT_NEW, DLG_KIT_LEAVE, DLG_KIT_LEAVE_OVER, DLG_LOAD,
        DLG_DELETE, DLG_NEW_PROJ, DLG_KIT_DEL };
 static struct {
     uint8_t id;
@@ -726,6 +723,18 @@ static uint32_t kit_now_crc(void)
 }
 
 static void full_say(void) { app_say("FULL", "DELETE AT LEAST ONE KIT/SEQ PLS :3"); }
+
+static int save_project(void)          /* into its slot; says what went wrong */
+{
+    int r = st_save_slot();
+    if (r == -1)
+        full_say();
+    else if (r == -2)
+        app_say("PROJECT", "TOO BIG TO SAVE");
+    else if (r)
+        app_say("PROJECT", "NOT SAVED");
+    return r;
+}
 
 static int kit_save_new(void)
 {
@@ -808,10 +817,8 @@ static void new_project(void)
 {
     uint32_t i;
     uint8_t top = proj_id;
-    if (st_save_slot(SK_LAST) == -1) {
-        full_say();
+    if (save_project())                /* the project left is kept first */
         return;
-    }
     for (i = 0; i < NSLOT; i++)
         if (slot_head[i].kind != SK_NONE && slot_head[i].proj > top)
             top = slot_head[i].proj;
@@ -833,14 +840,9 @@ static void dialog_answer(int yes)
     dlg.id = DLG_NONE;
     ui.redraw = 1;
     switch (id) {
-    case DLG_SNAP:
-        if (yes) {
-            int r = st_save_slot(SK_SNAP);
-            if (r == -1)
-                full_say();
-            else
-                app_say("SNAPSHOT", r ? "NOT SAVED" : "SAVED");
-        }
+    case DLG_SAVE:
+        if (yes && save_project() == 0)
+            say_int("SAVED PROJECT", proj_id + 1, 0);
         break;
     case DLG_KIT_SAVE:
         if (yes) {
@@ -894,7 +896,8 @@ static void dialog_answer(int yes)
         break;
     case DLG_LOAD:
         if (yes) {
-            st_save_slot(SK_LAST);     /* the project left keeps its last state */
+            if (save_project())        /* the project left is kept first */
+                break;
             if (st_load_slot(arg) == 0) {
                 ui.kit_src = -1;
                 ui.kit_crc = kit_now_crc();
@@ -928,79 +931,50 @@ static void dialog_answer(int yes)
 }
 
 /* ---------------------------------------------------------------- browser --- */
-/* GLO held: the projects (SELECT) and their saved states (ALGORITHM); OCT+ loads, OCT- deletes */
-static int br_projects(uint8_t *ids)   /* the projects: the one worked on, the others in the slots */
+/* GLO held: the projects (SELECT); OCT+ loads one (or starts a new one), OCT- deletes one */
+static int br_projects(uint8_t *ids)   /* the one worked on, then the saved ones */
 {
-    int n = 0, i, j, seen;
+    int n = 0, i;
     ids[n++] = proj_id;
-    for (i = 0; i < (int)NSLOT; i++) {
-        if (slot_head[i].kind == SK_NONE)
-            continue;
-        seen = 0;
-        for (j = 0; j < n; j++)
-            seen |= ids[j] == slot_head[i].proj;
-        if (!seen)
-            ids[n++] = slot_head[i].proj;
-    }
-    return n;                          /* (then NEW PROJECT) */
-}
-
-static int br_slots(uint8_t proj, int8_t *out)   /* a project's slots: its last state, then its snapshots */
-{
-    int n = 0, i, s;
     for (i = 0; i < (int)NSLOT; i++)
-        if (slot_head[i].kind == SK_LAST && slot_head[i].proj == proj)
-            out[n++] = (int8_t)i;
-    for (s = 0; s < 256 && n < (int)NSLOT; s++)
-        for (i = 0; i < (int)NSLOT; i++)
-            if (slot_head[i].kind == SK_SNAP && slot_head[i].proj == proj && slot_head[i].snap == s)
-                out[n++] = (int8_t)i;
-    return n;
+        if (slot_head[i].kind == SK_PROJ && slot_head[i].proj != proj_id)
+            ids[n++] = slot_head[i].proj;
+    return n;                          /* (then NEW PROJECT) */
 }
 
 static void browse_oct(int up)
 {
     uint8_t ids[NSLOT + 1];
-    int8_t sl[NSLOT];
-    int np = br_projects(ids), ns;
+    int np = br_projects(ids), sl;
     char t[24], n[4];
     if (ui.br_proj >= np) {            /* NEW PROJECT */
         if (up)
-            dialog(DLG_NEW_PROJ, "NEW PROJECT?", "THIS ONE KEEPS ITS STATE", 0);
+            dialog(DLG_NEW_PROJ, "NEW PROJECT?", "THIS ONE IS SAVED FIRST", 0);
         return;
     }
-    ns = br_slots(ids[ui.br_proj], sl);
-    if (ui.br_snap >= ns)
+    if (up && ids[ui.br_proj] == proj_id) {   /* the one worked on: nothing to load */
+        app_say("PROJECT", "ALREADY HERE");
         return;
+    }
+    sl = slot_of(ids[ui.br_proj]);
+    if (sl < 0) {
+        app_say("PROJECT", "NOT SAVED YET");
+        return;
+    }
     t[0] = 0;
-    text_cat(t, up ? "LOAD " : "DELETE ");
-    if (slot_head[sl[ui.br_snap]].kind == SK_LAST)
-        text_cat(t, "LAST STATE?");
-    else {
-        text_cat(t, "SNAP ");
-        int_text(slot_head[sl[ui.br_snap]].snap + 1, n);
-        text_cat(t, n);
-        text_cat(t, "?");
-    }
-    dialog(up ? DLG_LOAD : DLG_DELETE, t, up ? "THIS PROJECT KEEPS ITS STATE" : "IT CANNOT BE UNDONE", sl[ui.br_snap]);
+    text_cat(t, up ? "LOAD PROJECT " : "DELETE PROJECT ");
+    int_text(ids[ui.br_proj] + 1, n);
+    text_cat(t, n);
+    text_cat(t, "?");
+    dialog(up ? DLG_LOAD : DLG_DELETE, t, up ? "THIS ONE IS SAVED FIRST" : "IT CANNOT BE UNDONE", sl);
 }
 
 /* ------------------------------------------------------------------ input --- */
-static void seq_step_tap(uint32_t s)   /* SEQ: a step tapped */
+static void seq_step_tap(uint32_t s)   /* SEQ: a step tapped: edited (the instrument put there if missing) */
 {
     pattern_t *p = shown();
-    uint32_t now = plat_ms();
     step_t *n = &p->n[s][ui.inst];
-    if (ui.tap_step == (int)s && now - ui.tap_at < 350u && (n->flags & N_ON)) {   /* a double tap: mute */
-        undo_push(seq_shown());
-        n->flags ^= N_MUTE;
-        app_say(INST_NAME[ui.inst], (n->flags & N_MUTE) ? "MUTED" : "UNMUTED");
-        ui.tap_step = -1;
-        return;
-    }
-    ui.tap_step = (int8_t)s;
-    ui.tap_at = now;
-    if (!(n->flags & N_ON)) {          /* not on the step: put it there */
+    if (!(n->flags & N_ON)) {
         undo_push(seq_shown());
         step_set(p, s, ui.inst, 1);
         drum_hit(ui.inst, vel_of(ui.inst), (float)ui.semis[ui.inst]);
@@ -1013,9 +987,9 @@ static void seq_step_tap(uint32_t s)   /* SEQ: a step tapped */
 
 static void black_key(uint32_t i)
 {
-    if (ui.btn >> B_HOME & 1u) {       /* HOME + black: mute the instrument */
+    if (ui.btn >> B_SEQ & 1u) {        /* SEQ + black: mute the instrument */
         song.mute ^= (uint16_t)(1u << i);
-        ui.home_used = 1;
+        ui.seq_used = 1;
         app_say(INST_NAME[i], (song.mute >> i & 1u) ? "MUTED" : "ON");
         return;
     }
@@ -1051,6 +1025,16 @@ static void white_key(uint32_t s)
     }
     if (ui.screen == SCR_PFX && !(ui.btn >> B_OCTDN & 1u) && !(ui.btn >> B_SEQ & 1u)) {
         pfx_step_mute(s);
+        return;
+    }
+    if ((ui.btn >> B_SEQ & 1u) && ui.seq_mode) {   /* in SEQ, SEQ + a step: mute it */
+        step_t *n = &shown()->n[s][ui.inst];
+        ui.seq_used = 1;
+        if (n->flags & N_ON) {
+            undo_push(seq_shown());
+            n->flags ^= N_MUTE;
+            app_say(INST_NAME[ui.inst], (n->flags & N_MUTE) ? "STEP MUTED" : "STEP ON");
+        }
         return;
     }
     if (ui.btn >> B_SEQ & 1u) {        /* SEQ held: the chain */
@@ -1203,9 +1187,9 @@ static void input(void)
         ui.glo_at = plat_ms();
     if (press >> B_SAVE & 1u)
         ui.save_at = plat_ms();
-    if (rel >> B_SAVE & 1u) {          /* SAVE tapped: a snapshot of the project; held: the kit */
+    if (rel >> B_SAVE & 1u) {          /* SAVE tapped: the project; held: the kit */
         if (plat_ms() - ui.save_at < 600u)
-            dialog(DLG_SNAP, "SAVE A SNAPSHOT?", "OF THIS PROJECT", 0);
+            dialog(DLG_SAVE, "SAVE THE PROJECT?", "INTO ITS SLOT", 0);
         else
             dialog(DLG_KIT_SAVE, "SAVE THE KIT?", "TO THE LIBRARY", 0);
         return;
@@ -1250,7 +1234,6 @@ static void input(void)
         } else {                       /* GLO held: the projects */
             st_scan_slots();
             ui.br_proj = 0;
-            ui.br_snap = 0;
             ui.screen = SCR_BROWSE;
         }
         ui.redraw = 1;
@@ -1308,7 +1291,6 @@ static void input(void)
         } else if (ui.screen == SCR_BROWSE) {
             uint8_t ids[NSLOT + 1];
             ui.br_proj = (uint8_t)clamp(ui.br_proj + d, 0, br_projects(ids));
-            ui.br_snap = 0;
             ui.redraw_page = 1;
         } else if (ui.screen == SCR_LFO) {
             int idx[NLFO], n = lfo_list(idx);
@@ -1326,17 +1308,9 @@ static void input(void)
             say_int("BPM", song.bpm, 0);
         }
     }
-    if ((d = plat_enc(EN_ALGO)) != 0) {       /* ALGORITHM: the swing; in the browser, the saved states */
-        if (ui.screen == SCR_BROWSE) {
-            uint8_t ids[NSLOT + 1];
-            int8_t sl[NSLOT];
-            int np = br_projects(ids), ns = ui.br_proj < np ? br_slots(ids[ui.br_proj], sl) : 0;
-            ui.br_snap = (uint8_t)clamp(ui.br_snap + d, 0, ns > 0 ? ns - 1 : 0);
-            ui.redraw_page = 1;
-        } else {
-            song.swing = (uint8_t)clamp(song.swing + d, 50, 75);
-            say_int("SWING", song.swing, "%");
-        }
+    if ((d = plat_enc(EN_ALGO)) != 0) {       /* ALGORITHM: the swing */
+        song.swing = (uint8_t)clamp(song.swing + d, 50, 75);
+        say_int("SWING", song.swing, "%");
     }
     if ((d = plat_enc(EN_PRESET)) != 0)       /* PRESET: the kits */
         preset_turn(d);
