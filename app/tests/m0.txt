@@ -1,0 +1,74 @@
+# OP-69 milestone 0 in the host simulator:
+#   python3 base/tools/build.py --host app && app/build/host/op69_host app/tests/m0.txt app/build/host
+wait 700
+shot home.png
+expect screen 0
+expect inst 0
+# the kick
+wav kick.wav
+tapkey b0
+wait 60
+shot home_hit.png
+wait 900
+wavstop
+expect hits0 1
+# the 808, then the tom
+tapkey b1
+wait 20
+expect inst 1
+wav 808.wav
+tapkey b1
+wait 1500
+wavstop
+wav tom.wav
+tapkey b2
+wait 800
+wavstop
+expect inst 2
+# the pages
+tap SEL
+wait 40
+expect screen 1
+expect page 0
+shot engine_tom.png
+tap ENV
+wait 40
+shot env_tom.png
+tap FX
+wait 40
+turn K1 -20 10
+wait 40
+shot fx_tom.png
+expect param8 44
+# back to the kick, ENGINE: the model knob steps
+tapkey b0
+tap SEL
+wait 40
+turn K4 1
+wait 40
+expect param3 64
+turn K4 -1
+wait 40
+expect param3 0
+shot engine_kick.png
+# ARP on the 808
+tapkey b1
+tap ARP
+wait 30
+expect arp 1
+wav arp808.wav
+tapkey 7
+wait 250
+tapkey 9
+wait 250
+tapkey 11
+wait 250
+tapkey 12
+wait 600
+wavstop
+leds
+shot arp.png
+tap HOME
+wait 40
+expect screen 0
+expect arp 0

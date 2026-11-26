@@ -1,0 +1,14 @@
+# OP-69: drum machine firmware for the M-VAVE FM-1 (base/tools/build.py app)
+name = "OP69"
+id_prefix = "FM-1_69"          # package identity: dev FM-1_6900
+usb_manufacturer = "tutelws"
+usb_product = "OP-69 FM-1"
+o2 = ["dsp/*.c"]               # the drum engines at -O2
+words = "words.tsv"
+tagline = "a drum machine for the FM-1"
+repo = "https://github.com/tutelws/fm1-op-69"
+licence = "GPL-3.0-only"
+credits = "Built on fm1-base and felucca-bsp."
+author = "tutelws"
+description = "A drum machine: eleven synthesized instruments, a 16-step sequencer and a performance mode that records the effects you play onto the steps."
+tags = ["drum-machine", "sequencer"]
