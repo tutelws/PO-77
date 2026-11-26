@@ -4,6 +4,7 @@
  * instrument, the mix. Single-precision floats only (the FM-1's FPU). */
 #include "drum.h"
 #include "fastmath.h"
+#include "seq.h"
 
 #define SR 44100.0f
 #define CB 16u                         /* control block: envelopes are computed every CB samples, lines between */
@@ -13,6 +14,8 @@ volatile uint8_t drum_param[NINST][NPARAM];
 const uint8_t drum_engine[NINST] = {ENG_MEMBRANE, ENG_MEMBRANE, ENG_MEMBRANE, ENG_NONE, ENG_NONE, ENG_NONE,
                                     ENG_NONE, ENG_NONE, ENG_NONE, ENG_NONE, ENG_NONE};
 volatile uint32_t drum_hits[NINST];
+volatile uint16_t drum_lock_mask[NINST];
+volatile uint8_t drum_lock_val[NINST][NPARAM];
 volatile float drum_hit_vel[NINST];
 
 static const uint8_t DEFAULTS[NINST][NPARAM] = {
@@ -49,20 +52,17 @@ void drum_hit(uint32_t inst, float vel, float semis)
 }
 
 /* -------------------------------------------------------- the parameters --- */
-static inline float pf(uint32_t inst, uint32_t p) { return (float)drum_param[inst][p] * (1.0f / 127.0f); }
+static inline float pf(uint32_t inst, uint32_t p) { return (float)drum_eff(inst, p) * (1.0f / 127.0f); }
 
-int drum_model(uint32_t inst)
-{
-    int m = drum_param[inst][P_MODEL] / 43;
-    return m > 2 ? 2 : m;
-}
+int model_of(uint32_t v) { return v / 43u > 2u ? 2 : (int)(v / 43u); }
+int drum_model(uint32_t inst) { return model_of(drum_eff(inst, P_MODEL)); }
 
 static float range_exp(float lo, float hi, float x) { return lo * fm_powf(hi / lo, x); }
 
-float membrane_freq(uint32_t inst)
+float m_freq(int model, uint32_t tune)
 {
-    float t = pf(inst, P_TUNE);
-    switch (drum_model(inst)) {
+    float t = (float)tune * (1.0f / 127.0f);
+    switch (model) {
     case MODEL_TOM:
         return range_exp(60.0f, 400.0f, t);
     case MODEL_808: {                  /* C0 .. C2 in semitones */
@@ -74,28 +74,33 @@ float membrane_freq(uint32_t inst)
     }
 }
 
-float membrane_decay_s(uint32_t inst)
+float m_decay(int model, uint32_t v)
 {
-    float d = pf(inst, P_DECAY);
-    switch (drum_model(inst)) {
+    float d = (float)v * (1.0f / 127.0f);
+    switch (model) {
     case MODEL_TOM: return range_exp(0.06f, 2.0f, d);
     case MODEL_808: return range_exp(0.1f, 4.0f, d);
     default: return range_exp(0.04f, 1.5f, d);
     }
 }
 
-float membrane_ptime_s(uint32_t inst) { return range_exp(0.002f, 0.25f, pf(inst, P_PTIME)); }
-float membrane_glide_s(uint32_t inst) { return 0.4f * pf(inst, P_CURVE) * pf(inst, P_CURVE); }
+float m_ptime(uint32_t v) { return range_exp(0.002f, 0.25f, (float)v * (1.0f / 127.0f)); }
+float m_glide(uint32_t v) { float g = (float)v * (1.0f / 127.0f); return 0.4f * g * g; }
 
-float filter_hz(uint32_t inst)
+float filt_hz(uint32_t v)
 {
-    int v = drum_param[inst][P_FILTER];
-    if (v < 60)                        /* left: low-pass, closing from 20 kHz to 60 Hz */
-        return -range_exp(20000.0f, 60.0f, (float)(60 - v) / 60.0f);
-    if (v > 67)                        /* right: high-pass, opening from 20 Hz to 8 kHz */
-        return range_exp(20.0f, 8000.0f, (float)(v - 67) / 60.0f);
+    if (v < 60u)                       /* left: low-pass, closing from 20 kHz to 60 Hz */
+        return -range_exp(20000.0f, 60.0f, (float)(60u - v) / 60.0f);
+    if (v > 67u)                       /* right: high-pass, opening from 20 Hz to 8 kHz */
+        return range_exp(20.0f, 8000.0f, (float)(v - 67u) / 60.0f);
     return 0.0f;
 }
+
+float membrane_freq(uint32_t inst) { return m_freq(drum_model(inst), drum_eff(inst, P_TUNE)); }
+float membrane_decay_s(uint32_t inst) { return m_decay(drum_model(inst), drum_eff(inst, P_DECAY)); }
+float membrane_ptime_s(uint32_t inst) { return m_ptime(drum_eff(inst, P_PTIME)); }
+float membrane_glide_s(uint32_t inst) { return m_glide(drum_eff(inst, P_CURVE)); }
+float filter_hz(uint32_t inst) { return filt_hz(drum_eff(inst, P_FILTER)); }
 
 /* ----------------------------------------------------------------- voice --- */
 typedef struct {
@@ -256,36 +261,43 @@ void drum_silence(void)
     }
 }
 
+static ctl_t ctl[NINST];
+
+void drum_trigger(uint32_t inst, float vel, float semis)
+{
+    if (inst >= NINST)
+        return;
+    if (drum_engine[inst] == ENG_MEMBRANE) {
+        decode(inst, &ctl[inst]);
+        hit_start(inst, vel, semis, &ctl[inst]);
+    } else {
+        drum_hit_vel[inst] = vel;
+        drum_hits[inst]++;
+    }
+}
+
 void drum_render(int32_t *lr, uint32_t n, uint32_t master_q12)
 {
-    static ctl_t ctl[NINST];
     float mix[CB], buf[CB];
     float gain = (float)master_q12 * (1.0f / 4096.0f) * 8300000.0f;
-    uint32_t i, k, done, decoded = 0;
-    /* the hits that came in since the last block */
-    while (hit_r != hit_w) {
-        hit_t h = hitq[hit_r % NHIT];
-        if (drum_engine[h.inst] == ENG_MEMBRANE) {
-            decode(h.inst, &ctl[h.inst]);
-            decoded |= 1u << h.inst;
-            hit_start(h.inst, h.vel, h.semis, &ctl[h.inst]);
-        } else {
-            drum_hit_vel[h.inst] = h.vel;
-            drum_hits[h.inst]++;
-        }
-        hit_r++;
-    }
-    for (i = 0; i < NINST; i++)
-        if (!(decoded >> i & 1u) && (ins[i].v.on || ins[i].tail.on))
-            decode(i, &ctl[i]);
+    uint32_t i, k, done;
     for (done = 0; done < n; done += CB) {
+        while (hit_r != hit_w) {       /* the keys' hits: the knobs' values, no locks */
+            hit_t h = hitq[hit_r % NHIT];
+            drum_lock_mask[h.inst] = 0;
+            drum_trigger(h.inst, h.vel, h.semis);
+            hit_r++;
+        }
+        seq_block(CB);                 /* the sequencer's hits in this block */
         for (k = 0; k < CB; k++)
             mix[k] = 0.0f;
         for (i = 0; i < NINST; i++) {
             inst_t *s = &ins[i];
-            const ctl_t *c = &ctl[i];
+            ctl_t *c = &ctl[i];
             if (!s->v.on && !s->tail.on)
                 continue;
+            if ((done & 63u) == 0u)    /* the knobs, read again every 64 samples */
+                decode(i, c);
             for (k = 0; k < CB; k++)
                 buf[k] = 0.0f;
             if (s->v.on) {

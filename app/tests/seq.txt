@@ -1,0 +1,127 @@
+# the sequencer: step entry, play, live recording, chains, copy and clear, undo, SEQ mode, locks, STEP EDIT
+wait 700
+# step entry: REC, kick on 1 5 9 13
+tap REC
+expect rec 1
+tapkey w0
+tapkey w4
+tapkey w8
+tapkey w12
+expect steps0 4
+# the tom on 3, then off again, then undo brings it back
+tapkey b2
+tapkey w2
+expect steps2 1
+tapkey w2
+expect steps2 0
+tap OCT-
+wait 20
+expect steps2 1
+tap OCT+
+wait 20
+expect steps2 0
+tapkey w2
+expect steps2 1
+shot rec_home.png
+# play: the kick sounds on its steps
+tapkey b0
+expect inst 0
+wav seq.wav
+tap PLAY
+expect playing 1
+wait 2100
+expect hits0 >8
+# live: the 808 recorded while it plays
+tapkey b1
+wait 260
+tapkey b1
+wait 1300
+wavstop
+expect steps1 2
+shot playing.png
+tap PLAY
+expect playing 0
+tap REC
+expect rec 0
+# clear the 808 from the pattern (black + OCT-), undo
+key b1 down
+tap OCT-
+key b1 up
+wait 20
+expect steps1 0
+tap OCT-
+wait 20
+expect steps1 2
+# copy the pattern (SEQ + OCT+): to pattern 2, shown there
+press SEQ
+tap OCT+
+release SEQ
+wait 20
+expect pat 1
+expect steps0 4
+# a chain: SEQ held, patterns 1 then 2
+press SEQ
+tapkey w0
+tapkey w1
+release SEQ
+wait 20
+expect chainlen 2
+expect pat 0
+# clear a step (white + OCT-)
+key w4 down
+tap OCT-
+key w4 up
+wait 20
+expect steps0 3
+tap OCT-
+wait 20
+expect steps0 4
+# SEQ mode: step 5, a lock on the kick's tune, then STEP EDIT
+tap SEQ
+wait 20
+expect seqmode 1
+expect screen 2
+tapkey b0
+wait 20
+expect inst 0
+shot seq_grid.png
+tapkey w4
+wait 20
+expect selstep 4
+tap SEL
+turn K1 10 10
+wait 30
+expect nlock 1
+expect lockv4.0.0 50
+expect param0 40
+shot lock.png
+tap EDIT
+wait 20
+expect page 3
+turn K2 3 10
+turn K1 -2 10
+wait 30
+expect roll4.0 4
+expect micro4.0 -2
+shot step_edit.png
+# a double tap mutes the step
+wait 400
+tapkey w4
+wait 100
+tapkey w4
+wait 20
+expect flags4.0 3
+tap SEQ
+wait 20
+expect seqmode 0
+# tempo and swing
+turn SELECT 4 10
+wait 20
+expect bpm 124
+# mute the tom (HOME + black)
+press HOME
+tapkey b2
+release HOME
+wait 20
+expect mute 4
+expect screen 0

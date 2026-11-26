@@ -29,12 +29,28 @@ void drum_hit(uint32_t inst, float vel, float semis);
 /* audio interrupt: n stereo frames, 24-bit, MASTER's gain in Q12 */
 void drum_render(int32_t *lr, uint32_t n, uint32_t master_q12);
 void drum_silence(void);
+/* audio interrupt (the sequencer): a hit now, with the locks in drum_lock_* applying until the next */
+void drum_trigger(uint32_t inst, float vel, float semis);
+extern volatile uint16_t drum_lock_mask[NINST];          /* bit p: parameter p locked for the sounding hit */
+extern volatile uint8_t drum_lock_val[NINST][NPARAM];
+/* a parameter as the sound uses it now: the lock, else the knob */
+static inline uint32_t drum_eff(uint32_t inst, uint32_t p)
+{
+    return (drum_lock_mask[inst] >> p & 1u) ? drum_lock_val[inst][p] : drum_param[inst][p];
+}
 
 /* for the screen: the hits played so far by each instrument (counts up), and the velocity of the latest */
 extern volatile uint32_t drum_hits[NINST];
 extern volatile float drum_hit_vel[NINST];
 
-/* MEMBRANE's values as the sound uses them (for the screen's numbers) */
+/* MEMBRANE's values from parameter bytes (the screen's numbers) */
+int model_of(uint32_t v);
+float m_freq(int model, uint32_t tune);
+float m_decay(int model, uint32_t v);
+float m_ptime(uint32_t v);
+float m_glide(uint32_t v);
+float filt_hz(uint32_t v);
+/* ... and as the sound uses them now (locks included) */
 int drum_model(uint32_t inst);
 float membrane_freq(uint32_t inst);     /* Hz at the instrument's own tune */
 float membrane_decay_s(uint32_t inst);

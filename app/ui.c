@@ -1,0 +1,741 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 tutelws */
+/* OP-69's interface: the keys, buttons, knobs and lights (docs/design/block-0-controls.md). In the unity build
+ * through app.c, after the platform: gfx.c and announce.c are in scope. The sound is dsp/drum.c, the sequencer
+ * dsp/seq.c; the screens are ui_draw.c, included at the end. */
+#include "fastmath.h"
+#include "dsp/drum.h"
+#include "dsp/seq.h"
+
+static const char *const INST_NAME[NINST] = {"KICK", "808", "TOM", "CLAP", "SNARE", "C.HAT", "O.HAT", "CYMBAL",
+                                             "LO-FI", "RISER", "BASS"};
+static const uint8_t BLACK[NINST] = PLAT_BLACK_KEYS;
+static const uint8_t WHITE[NSTEP] = PLAT_WHITE_KEYS;
+#define KEY_C4 7                       /* key 7 is C4: ARP's untransposed note */
+#define PG_STEP NPAGE                  /* the pages: ENGINE, ENV, FX, then STEP EDIT */
+
+/* the knobs' colours: each knob's parameter is drawn in its colour */
+static const uint16_t KNOB_RGB[4] = {RGB(64, 150, 255), RGB(40, 215, 120), RGB(255, 186, 0), RGB(255, 84, 120)};
+
+/* ----------------------------------------------------------------- state --- */
+enum { SCR_HOME, SCR_PAGE, SCR_SEQ };
+static struct {
+    uint8_t inst;                      /* the instrument chosen (lit on its black key) */
+    uint8_t screen, page;
+    uint8_t arp, rec, seq_mode;
+    int8_t octave;                     /* ARP's octave, -2 .. +2 */
+    int8_t semis[NINST];               /* each instrument's last note in ARP: step entry uses it */
+    int8_t arp_key;                    /* the key ARP played last (-1 none) */
+    int8_t sel_step;                   /* SEQ: the step being edited (-1 none) */
+    uint16_t sel_mask;                 /* SEQ: the instruments of that step being edited */
+    uint32_t keys, btn;                /* held at the last input */
+    uint8_t home_used, seq_used, octdn_used, octup_used;   /* something else happened while held */
+    uint8_t pend[NPAT], pend_n;        /* SEQ held: the patterns pressed, in order */
+    int8_t tap_step;                   /* SEQ: the last step tapped, and when (a double tap mutes) */
+    uint32_t tap_at;
+    uint8_t prop_on, prop_p;           /* proportional editing of several instruments: where each started */
+    int16_t prop_lead0;
+    uint8_t prop_v0[NINST];
+    char msg[2][24];
+    uint32_t msg_until;
+    uint8_t redraw, redraw_page;
+    uint32_t hits_seen[NINST];
+    float glow[NINST];
+    uint32_t anim_at;
+} ui;
+
+static inline float vel_of(uint32_t inst) { return (float)drum_param[inst][P_VEL] * (1.0f / 127.0f); }
+static inline pattern_t *shown(void) { return &song.pat[seq_shown()]; }
+
+/* ------------------------------------------------------------------ sound --- */
+void app_render(int32_t *lr, uint32_t n, uint32_t master_q12) { drum_render(lr, n, master_q12); }
+void app_panic(void) { drum_silence(); }
+void app_init(void)
+{
+    drum_defaults();
+    seq_defaults();
+    ui.arp_key = -1;
+    ui.sel_step = -1;
+    ui.tap_step = -1;
+}
+
+/* ------------------------------------------------------------------- text --- */
+static void text_cat(char *d, const char *s)
+{
+    while (*d)
+        d++;
+    while (*s)
+        *d++ = *s++;
+    *d = 0;
+}
+
+static void int_text(int32_t v, char *b)
+{
+    char t[12];
+    int n = 0;
+    uint32_t u = (uint32_t)(v < 0 ? -v : v);
+    do
+        t[n++] = (char)('0' + u % 10u);
+    while ((u /= 10u) && n < 11);
+    if (v < 0)
+        *b++ = '-';
+    while (n)
+        *b++ = t[--n];
+    *b = 0;
+}
+
+void app_say(const char *a, const char *b)
+{
+    uint32_t i;
+    for (i = 0; i < 23u && a && a[i]; i++)
+        ui.msg[0][i] = a[i];
+    ui.msg[0][i] = 0;
+    for (i = 0; i < 23u && b && b[i]; i++)
+        ui.msg[1][i] = b[i];
+    ui.msg[1][i] = 0;
+    ui.msg_until = plat_ms() + 1300u;
+    ui.redraw = 1;
+}
+
+static void say_int(const char *a, int32_t v, const char *unit)
+{
+    char t[16];
+    int_text(v, t);
+    if (unit)
+        text_cat(t, unit);
+    app_say(a, t);
+}
+
+/* ------------------------------------------------------------------- undo --- */
+/* a pattern as it was before an edit: OCT- (alone) brings it back, OCT+ (alone) goes forward again */
+#define NUNDO 12
+typedef struct {
+    uint8_t pat;
+    pattern_t was;
+} snap_t;
+static snap_t undo_s[NUNDO] __attribute__((section(".pool"))), redo_s[NUNDO] __attribute__((section(".pool")));
+static uint32_t undo_n, redo_n, undo_top;   /* undo_s is a ring: undo_top the next free */
+static uint32_t take_key = 0xFFFFFFFFu;     /* the live take being recorded: a new pass of a pattern is a new take */
+
+static void undo_push(uint32_t pat)
+{
+    snap_t *s = &undo_s[undo_top];
+    s->pat = (uint8_t)pat;
+    s->was = song.pat[pat];
+    undo_top = (undo_top + 1u) % NUNDO;
+    if (undo_n < NUNDO)
+        undo_n++;
+    redo_n = 0;
+}
+
+static void undo_do(int redo)
+{
+    snap_t *from, *to;
+    uint32_t p;
+    if (redo) {
+        if (!redo_n)
+            return;
+        from = &redo_s[--redo_n];
+        p = from->pat;
+        to = &undo_s[undo_top];        /* what it is now goes back on the undo side */
+        undo_top = (undo_top + 1u) % NUNDO;
+        if (undo_n < NUNDO)
+            undo_n++;
+    } else {
+        if (!undo_n)
+            return;
+        undo_top = (undo_top + NUNDO - 1u) % NUNDO;
+        undo_n--;
+        from = &undo_s[undo_top];
+        p = from->pat;
+        to = &redo_s[redo_n < NUNDO ? redo_n++ : NUNDO - 1u];
+    }
+    to->pat = (uint8_t)p;
+    to->was = song.pat[p];
+    song.pat[p] = from->was;
+    take_key = 0xFFFFFFFFu;
+    say_int(redo ? "REDO PAT" : "UNDO PAT", (int32_t)p + 1, 0);
+}
+
+/* ------------------------------------------------------------------ edits --- */
+static void step_set(pattern_t *p, uint32_t s, uint32_t inst, int on)
+{
+    step_t *n = &p->n[s][inst];
+    if (on) {
+        n->flags = N_ON;
+        n->vel = 0;
+        n->pitch = ui.semis[inst];
+        n->micro = 0;
+        n->roll = 0;
+    } else {
+        n->flags = 0;
+        seq_locks_clear(p, (int)s, (int)inst);
+    }
+}
+
+static void clear_step(uint32_t s)    /* white + OCT-: the whole step */
+{
+    pattern_t *p = shown();
+    uint32_t i;
+    undo_push(seq_shown());
+    for (i = 0; i < NINST; i++)
+        p->n[s][i].flags = 0;
+    for (i = 0; i < NROW; i++)
+        p->fx[s][i].fx = 0;
+    seq_locks_clear(p, (int)s, -1);
+    say_int("CLEAR STEP", (int32_t)s + 1, 0);
+}
+
+static void clear_inst(uint32_t inst)  /* black + OCT-: the instrument in this pattern */
+{
+    pattern_t *p = shown();
+    uint32_t s;
+    undo_push(seq_shown());
+    for (s = 0; s < NSTEP; s++)
+        p->n[s][inst].flags = 0;
+    seq_locks_clear(p, -1, (int)inst);
+    app_say("CLEAR", INST_NAME[inst]);
+}
+
+static void clear_pattern(void)        /* SEQ + OCT- */
+{
+    uint32_t p = seq_shown(), i;
+    undo_push(p);
+    for (i = 0; i < sizeof(pattern_t); i++)
+        ((uint8_t *)&song.pat[p])[i] = 0;
+    say_int("CLEAR PAT", (int32_t)p + 1, 0);
+}
+
+static void copy_pattern(void)         /* SEQ + OCT+: into the first empty one, and there */
+{
+    uint32_t from = seq_shown(), to;
+    char t[16], n[4];
+    uint8_t c;
+    for (to = 0; to < NPAT; to++)
+        if (to != from && seq_pattern_empty(to))
+            break;
+    if (to >= NPAT)
+        return;
+    undo_push(to);
+    song.pat[to] = song.pat[from];
+    c = (uint8_t)to;
+    seq_set_chain(&c, 1);
+    int_text((int32_t)from + 1, t);
+    text_cat(t, " > ");
+    int_text((int32_t)to + 1, n);
+    text_cat(t, n);
+    app_say("COPIED", t);
+}
+
+/* a hit played live while REC records: onto the nearest step (a new pass of a pattern is a new take) */
+static void live_record(uint32_t inst)
+{
+    uint32_t pat, step, key;
+    int ahead;
+    step_t *n;
+    seq_quantize(&pat, &step, &ahead);
+    key = pat << 24 | ((play.pass + (ahead && step == 0u ? 1u : 0u)) & 0xFFFFFFu);
+    if (key != take_key) {
+        undo_push(pat);
+        take_key = key;
+    }
+    n = &song.pat[pat].n[step][inst];
+    n->flags = N_ON;
+    n->vel = 0;
+    n->pitch = ui.semis[inst];
+    n->micro = 0;
+    n->roll = 0;
+    if (ahead)
+        seq_skip_once(inst, pat, step);
+}
+
+static void play_inst(uint32_t inst)   /* a black key (or ARP's key): heard now, recorded when REC records */
+{
+    drum_hit(inst, vel_of(inst), (float)ui.semis[inst]);
+    if (ui.rec && play.playing && !ui.seq_mode)
+        live_record(inst);
+}
+
+/* --------------------------------------------------- parameters on knobs --- */
+static int param_now(uint32_t inst, uint32_t p)   /* the value a knob shows: the step's lock, else the kit's */
+{
+    if (ui.seq_mode && ui.sel_step >= 0) {
+        int v = seq_lock_get(shown(), (uint32_t)ui.sel_step, inst, p);
+        if (v >= 0)
+            return v;
+    }
+    return drum_param[inst][p];
+}
+
+static void param_put(uint32_t inst, uint32_t p, int32_t v)
+{
+    v = clamp(v, 0, 127);
+    if (ui.seq_mode && ui.sel_step >= 0) {
+        if (seq_lock_set(shown(), (uint32_t)ui.sel_step, inst, p, (uint32_t)v) < 0)
+            app_say("LOCKS", "FULL");
+    } else {
+        drum_param[inst][p] = (uint8_t)v;
+    }
+}
+
+/* the instruments a knob edits: the chosen one, or the step's selected ones in SEQ */
+static uint32_t edit_mask(void)
+{
+    if (ui.seq_mode && ui.sel_step >= 0 && ui.sel_mask)
+        return ui.sel_mask;
+    return 1u << ui.inst;
+}
+
+static uint32_t lead_inst(void)
+{
+    uint32_t m = edit_mask(), i;
+    if (m >> ui.inst & 1u)
+        return ui.inst;
+    for (i = 0; i < NINST; i++)
+        if (m >> i & 1u)
+            return i;
+    return ui.inst;
+}
+
+static void knob_param(uint32_t p, int32_t d)
+{
+    uint32_t m = edit_mask(), lead = lead_inst(), i;
+    int32_t l0, l1;
+    if (drum_engine[lead] == ENG_MEMBRANE && p == P_MODEL) {   /* three models: a detent each */
+        for (i = 0; i < NINST; i++)
+            if ((m >> i & 1u) && drum_engine[i] == ENG_MEMBRANE) {
+                int32_t mo = clamp(model_of((uint32_t)param_now(i, p)) + (d > 0 ? 1 : -1), 0, 2);
+                param_put(i, p, mo == 0 ? 0 : mo == 1 ? 64 : 127);
+            }
+        ui.redraw_page = 1;
+        return;
+    }
+    if (!ui.prop_on || ui.prop_p != p) {   /* a new gesture: where everyone starts */
+        ui.prop_on = 1;
+        ui.prop_p = (uint8_t)p;
+        ui.prop_lead0 = (int16_t)param_now(lead, p);
+        for (i = 0; i < NINST; i++)
+            ui.prop_v0[i] = (uint8_t)param_now(i, p);
+    }
+    l0 = ui.prop_lead0;
+    l1 = clamp(param_now(lead, p) + d, 0, 127);
+    param_put(lead, p, l1);
+    for (i = 0; i < NINST; i++) {      /* the others: the same share of what is left of their range */
+        int32_t v0 = ui.prop_v0[i], v;
+        if (!(m >> i & 1u) || i == lead)
+            continue;
+        if (l1 >= l0)
+            v = l0 >= 127 ? v0 : v0 + (127 - v0) * (l1 - l0) / (127 - l0);
+        else
+            v = l0 <= 0 ? v0 : v0 - v0 * (l0 - l1) / l0;
+        param_put(i, p, v);
+    }
+    ui.redraw_page = 1;
+}
+
+static void knob_step(uint32_t k, int32_t d)   /* STEP EDIT: micro, roll, pitch, velocity of the selected */
+{
+    uint32_t m = edit_mask(), i;
+    pattern_t *p = shown();
+    if (ui.sel_step < 0)
+        return;
+    for (i = 0; i < NINST; i++) {
+        step_t *n = &p->n[ui.sel_step][i];
+        if (!(m >> i & 1u) || !(n->flags & N_ON))
+            continue;
+        switch (k) {
+        case 0: n->micro = (int8_t)clamp(n->micro + d, -MICRO_MAX, MICRO_MAX); break;
+        case 1: n->roll = (uint8_t)clamp((n->roll ? n->roll : 1) + d, 1, 16); break;
+        case 2: n->pitch = (int8_t)clamp(n->pitch + d, -24, 24); break;
+        default: {
+            int32_t v = n->vel ? n->vel : drum_param[i][P_VEL];
+            n->vel = (uint8_t)clamp(v + d, 1, 127);
+        }
+        }
+    }
+    ui.redraw_page = 1;
+}
+
+static void show_page(uint32_t page)
+{
+    ui.screen = SCR_PAGE;
+    ui.page = (uint8_t)page;
+    ui.prop_on = 0;
+    ui.redraw = 1;
+}
+
+/* ------------------------------------------------------------------ lights --- */
+static void lights(void)
+{
+    static const uint8_t PAGE_BTN[NPAGE] = {B_SEL, B_ENV, B_FX};
+    uint32_t bb = 0, bk = 0, dk = 0, mk = 0, i, now = plat_ms(), blink = (now / 200u) & 1u;
+    const pattern_t *p = shown();
+    if (ui.screen == SCR_HOME)
+        bb |= 1u << B_HOME;
+    else if (ui.screen == SCR_PAGE)
+        bb |= ui.page == PG_STEP ? 1u << B_EDIT : 1u << PAGE_BTN[ui.page];
+    if (ui.arp)
+        bb |= 1u << B_ARP;
+    if (ui.rec)
+        bb |= 1u << B_REC;
+    if (ui.seq_mode)
+        bb |= 1u << B_SEQ;
+    if (play.playing)
+        bb |= 1u << B_PLAY | LED_PLAY_GREEN;
+    bb |= ui.btn;
+    if (ui.btn >> B_SEQ & 1u) {         /* SEQ held: the white keys are the patterns */
+        for (i = 0; i < NPAT; i++) {
+            uint32_t k = 1u << WHITE[i], j, in = 0;
+            for (j = 0; j < ui.pend_n; j++)
+                in |= ui.pend[j] == i;
+            if (!ui.pend_n)
+                for (j = 0; j < song.chain_len; j++)
+                    in |= song.chain[j] == i;
+            if (i == play.pat && (!play.playing || blink))
+                bk |= k;
+            else if (in)
+                mk |= k;
+            else if (!seq_pattern_empty(i))
+                dk |= k;
+        }
+    } else if (ui.arp) {               /* ARP: every key a note; the instrument stays lit */
+        bk |= 1u << BLACK[ui.inst];
+        if (ui.arp_key >= 0)
+            mk |= 1u << ui.arp_key;
+    } else {
+        int stepsel = ui.seq_mode && ui.sel_step >= 0;
+        for (i = 0; i < NINST; i++) {  /* the instruments */
+            if (stepsel) {             /* the step's: dim, the selected bright */
+                if (p->n[ui.sel_step][i].flags & N_ON) {
+                    if (ui.sel_mask >> i & 1u)
+                        bk |= 1u << BLACK[i];
+                    else
+                        dk |= 1u << BLACK[i];
+                }
+            } else if (!(song.mute >> i & 1u) && drum_engine[i] != ENG_NONE) {
+                dk |= 1u << BLACK[i];
+            }
+        }
+        if (!stepsel)
+            bk |= 1u << BLACK[ui.inst];
+        for (i = 0; i < NSTEP; i++)     /* the steps of the chosen instrument */
+            if (p->n[i][ui.inst].flags & N_ON)
+                dk |= 1u << WHITE[i];
+        if (stepsel)
+            mk |= 1u << WHITE[ui.sel_step];
+        if (play.playing)
+            bk |= 1u << WHITE[play.step];
+    }
+    bk |= ui.keys & ~mk;
+    plat_lights(bb, bk, 0, dk & ~bk & ~mk, 1);
+    plat_lights_mid(0, mk & ~bk);
+}
+
+/* ------------------------------------------------------------------ input --- */
+static void seq_step_tap(uint32_t s)   /* SEQ: a step tapped */
+{
+    pattern_t *p = shown();
+    uint32_t now = plat_ms();
+    step_t *n = &p->n[s][ui.inst];
+    if (ui.tap_step == (int)s && now - ui.tap_at < 350u && (n->flags & N_ON)) {   /* a double tap: mute */
+        undo_push(seq_shown());
+        n->flags ^= N_MUTE;
+        app_say(INST_NAME[ui.inst], (n->flags & N_MUTE) ? "MUTED" : "UNMUTED");
+        ui.tap_step = -1;
+        return;
+    }
+    ui.tap_step = (int8_t)s;
+    ui.tap_at = now;
+    if (!(n->flags & N_ON)) {          /* not on the step: put it there */
+        undo_push(seq_shown());
+        step_set(p, s, ui.inst, 1);
+        drum_hit(ui.inst, vel_of(ui.inst), (float)ui.semis[ui.inst]);
+    }
+    ui.sel_step = (int8_t)s;
+    ui.sel_mask = (uint16_t)(1u << ui.inst);
+    ui.prop_on = 0;
+    ui.redraw = 1;
+}
+
+static void black_key(uint32_t i)
+{
+    if (ui.btn >> B_HOME & 1u) {       /* HOME + black: mute the instrument */
+        song.mute ^= (uint16_t)(1u << i);
+        ui.home_used = 1;
+        app_say(INST_NAME[i], (song.mute >> i & 1u) ? "MUTED" : "ON");
+        return;
+    }
+    if (ui.btn >> B_OCTDN & 1u) {      /* black + OCT-: clear it from the pattern (it still sounds) */
+        drum_hit(i, vel_of(i), (float)ui.semis[i]);
+        clear_inst(i);
+        ui.octdn_used = 1;
+        return;
+    }
+    if (ui.seq_mode && ui.sel_step >= 0) {   /* SEQ, a step chosen: the step's instruments, tapped in turn */
+        if (shown()->n[ui.sel_step][i].flags & N_ON) {
+            ui.sel_mask ^= (uint16_t)(1u << i);
+            if (!ui.sel_mask)
+                ui.sel_mask = (uint16_t)(1u << i);
+            ui.prop_on = 0;
+            ui.redraw = 1;
+        }
+        return;
+    }
+    if (ui.inst != i) {
+        ui.inst = (uint8_t)i;
+        ui.prop_on = 0;
+        ui.redraw = 1;
+    }
+    play_inst(i);
+}
+
+static void white_key(uint32_t s)
+{
+    if (ui.btn >> B_SEQ & 1u) {        /* SEQ held: the chain */
+        if (ui.pend_n < NPAT)
+            ui.pend[ui.pend_n++] = (uint8_t)s;
+        ui.seq_used = 1;
+        return;
+    }
+    if (ui.btn >> B_OCTDN & 1u) {      /* white + OCT-: clear the step */
+        clear_step(s);
+        ui.octdn_used = 1;
+        return;
+    }
+    if (ui.seq_mode) {
+        seq_step_tap(s);
+        return;
+    }
+    if (ui.rec) {                      /* REC: step entry, as the PO-12 */
+        pattern_t *p = shown();
+        int on = !(p->n[s][ui.inst].flags & N_ON);
+        undo_push(seq_shown());
+        step_set(p, s, ui.inst, on);
+        if (on)
+            drum_hit(ui.inst, vel_of(ui.inst), (float)ui.semis[ui.inst]);
+        ui.redraw = 1;
+    }
+}
+
+static void input(void)
+{
+    uint32_t btn = plat_buttons(), keys = plat_keys(), press = btn & ~ui.btn, rel = ui.btn & ~btn;
+    uint32_t down = keys & ~ui.keys, k, i;
+    int32_t d;
+    ui.btn = btn;                      /* (the handlers see the buttons held now) */
+    if (press >> B_HOME & 1u)
+        ui.home_used = 0;
+    if (press >> B_SEQ & 1u) {
+        ui.seq_used = 0;
+        ui.pend_n = 0;
+    }
+    if (press >> B_OCTDN & 1u) {
+        ui.octdn_used = 0;
+        if (ui.arp && !(btn >> B_HOME & 1u)) {
+            ui.octave = (int8_t)clamp(ui.octave - 1, -2, 2);
+            ui.octdn_used = 1;
+            say_int("OCTAVE", ui.octave, 0);
+        } else if (btn >> B_SEQ & 1u) {
+            clear_pattern();
+            ui.octdn_used = ui.seq_used = 1;
+        } else if (!ui.arp) {          /* a key already held + OCT-: clear it */
+            for (k = 0; k < NSTEP; k++)
+                if (keys >> WHITE[k] & 1u) {
+                    clear_step(k);
+                    ui.octdn_used = 1;
+                }
+            for (k = 0; k < NINST; k++)
+                if (keys >> BLACK[k] & 1u) {
+                    clear_inst(k);
+                    ui.octdn_used = 1;
+                }
+        }
+    }
+    if (press >> B_OCTUP & 1u) {
+        ui.octup_used = 0;
+        if (ui.arp && !(btn >> B_HOME & 1u)) {
+            ui.octave = (int8_t)clamp(ui.octave + 1, -2, 2);
+            ui.octup_used = 1;
+            say_int("OCTAVE", ui.octave, 0);
+        } else if (btn >> B_SEQ & 1u) {
+            copy_pattern();
+            ui.octup_used = ui.seq_used = 1;
+        }
+    }
+    /* the octave buttons alone: UNDO / REDO when let go (in ARP with HOME held) */
+    if (rel >> B_OCTDN & 1u) {
+        if (!ui.octdn_used && (!ui.arp || (btn >> B_HOME & 1u)))
+            undo_do(0);
+        if (btn >> B_HOME & 1u)
+            ui.home_used = 1;
+    }
+    if (rel >> B_OCTUP & 1u) {
+        if (!ui.octup_used && (!ui.arp || (btn >> B_HOME & 1u)))
+            undo_do(1);
+        if (btn >> B_HOME & 1u)
+            ui.home_used = 1;
+    }
+    if (press >> B_PLAY & 1u) {
+        if (play.playing)
+            seq_stop();
+        else
+            seq_start();
+        take_key = 0xFFFFFFFFu;
+        ui.redraw = 1;
+    }
+    if (press >> B_REC & 1u) {
+        ui.rec = (uint8_t)!ui.rec;
+        if (ui.rec && ui.seq_mode) {
+            ui.seq_mode = 0;
+            ui.sel_step = -1;
+            if (ui.screen == SCR_SEQ)
+                ui.screen = SCR_HOME;
+        }
+        take_key = 0xFFFFFFFFu;
+        ui.redraw = 1;
+    }
+    if (press >> B_ARP & 1u) {
+        ui.arp = (uint8_t)!ui.arp;
+        if (ui.arp && ui.seq_mode) {
+            ui.seq_mode = 0;
+            ui.sel_step = -1;
+            if (ui.screen == SCR_SEQ)
+                ui.screen = SCR_HOME;
+        }
+        app_say("ARP", ui.arp ? "ON" : "OFF");
+    }
+    if (press >> B_SEL & 1u)
+        show_page(PG_ENGINE);
+    if (press >> B_ENV & 1u)
+        show_page(PG_ENV);
+    if (press >> B_FX & 1u)
+        show_page(PG_FX);
+    if ((press >> B_EDIT & 1u) && ui.seq_mode && ui.sel_step >= 0)
+        show_page(PG_STEP);
+    for (k = 0; k < NKEYS; k++) {      /* the keys */
+        if (!(down >> k & 1u))
+            continue;
+        if (btn >> B_OCTDN & 1u)
+            ui.octdn_used = 1;
+        if (ui.arp && !(btn >> B_SEQ & 1u)) {   /* ARP: the instrument, chromatic from C4 */
+            ui.semis[ui.inst] = (int8_t)((int32_t)k - KEY_C4 + 12 * ui.octave);
+            ui.arp_key = (int8_t)k;
+            play_inst(ui.inst);
+            continue;
+        }
+        for (i = 0; i < NINST; i++)
+            if (BLACK[i] == k)
+                black_key(i);
+        for (i = 0; i < NSTEP; i++)
+            if (WHITE[i] == k)
+                white_key(i);
+    }
+    if (rel >> B_SEQ & 1u) {           /* SEQ let go: the chain pressed, or SEQ tapped: step editing on / off */
+        if (ui.pend_n)
+            seq_set_chain(ui.pend, ui.pend_n);
+        else if (!ui.seq_used) {
+            ui.seq_mode = (uint8_t)!ui.seq_mode;
+            ui.sel_step = -1;
+            if (ui.seq_mode) {
+                ui.rec = 0;
+                ui.arp = 0;
+                ui.screen = SCR_SEQ;
+            } else if (ui.screen == SCR_SEQ || ui.page == PG_STEP) {
+                ui.screen = SCR_HOME;
+                if (ui.page == PG_STEP)
+                    ui.page = PG_ENGINE;
+            }
+        }
+        ui.pend_n = 0;
+        ui.redraw = 1;
+    }
+    if ((rel >> B_HOME & 1u) && !ui.home_used) {   /* HOME tapped: the main screen */
+        ui.screen = ui.seq_mode ? SCR_SEQ : SCR_HOME;
+        if (!ui.seq_mode)
+            ui.arp = 0;
+        ui.sel_step = -1;
+        if (ui.page == PG_STEP)
+            ui.page = PG_ENGINE;
+        ui.redraw = 1;
+    }
+    if ((d = plat_enc(EN_SELECT)) != 0) {     /* SELECT: the tempo */
+        song.bpm = (uint8_t)clamp(song.bpm + d, 30, 250);
+        say_int("BPM", song.bpm, 0);
+    }
+    if ((d = plat_enc(EN_ALGO)) != 0) {       /* ALGORITHM: the swing */
+        song.swing = (uint8_t)clamp(song.swing + d, 50, 75);
+        say_int("SWING", song.swing, "%");
+    }
+    (void)plat_enc(EN_PRESET);
+    for (k = 0; k < 4u; k++) {
+        d = plat_enc(EN_K1 + (int)k);
+        if (!d)
+            continue;
+        if (btn >> B_HOME & 1u)
+            ui.home_used = 1;
+        if (ui.screen != SCR_PAGE)     /* a knob turned elsewhere: back to the last page */
+            show_page(ui.page == PG_STEP && ui.sel_step < 0 ? PG_ENGINE : ui.page);
+        if (ui.page == PG_STEP)
+            knob_step(k, d);
+        else
+            knob_param(ui.page * 4u + k, d);
+    }
+    if (ui.keys != keys)
+        ui.redraw_page = 1;
+    ui.keys = keys;
+    lights();
+}
+
+void app_input_only(void) { input(); }
+
+#include "ui_draw.c"
+
+#ifdef PLAT_HOST
+static int arg2(const char *s, int which)    /* "S.I.P": the which-th number */
+{
+    int v = atoi(s);
+    while (which-- > 0) {
+        s = strchr(s, '.');
+        if (!s)
+            return 0;
+        v = atoi(++s);
+    }
+    return v;
+}
+
+int app_expect(const char *what, int *got)
+{
+    const pattern_t *p = shown();
+    if (!strcmp(what, "inst")) *got = ui.inst;
+    else if (!strcmp(what, "screen")) *got = ui.screen;
+    else if (!strcmp(what, "page")) *got = ui.page;
+    else if (!strcmp(what, "arp")) *got = ui.arp;
+    else if (!strcmp(what, "rec")) *got = ui.rec;
+    else if (!strcmp(what, "seqmode")) *got = ui.seq_mode;
+    else if (!strcmp(what, "selstep")) *got = ui.sel_step;
+    else if (!strcmp(what, "selmask")) *got = ui.sel_mask;
+    else if (!strcmp(what, "octave")) *got = ui.octave;
+    else if (!strcmp(what, "playing")) *got = play.playing;
+    else if (!strcmp(what, "pat")) *got = (int)play.pat;
+    else if (!strcmp(what, "chainlen")) *got = song.chain_len;
+    else if (!strcmp(what, "bpm")) *got = song.bpm;
+    else if (!strcmp(what, "mute")) *got = song.mute;
+    else if (!strcmp(what, "undo")) *got = (int)undo_n;
+    else if (!strcmp(what, "nlock")) *got = p->nlock;
+    else if (!strncmp(what, "flags", 5)) *got = p->n[arg2(what + 5, 0) % NSTEP][arg2(what + 5, 1) % NINST].flags;
+    else if (!strncmp(what, "micro", 5)) *got = p->n[arg2(what + 5, 0) % NSTEP][arg2(what + 5, 1) % NINST].micro;
+    else if (!strncmp(what, "roll", 4)) *got = p->n[arg2(what + 4, 0) % NSTEP][arg2(what + 4, 1) % NINST].roll;
+    else if (!strncmp(what, "steps", 5)) {     /* stepsI: instrument I's steps in the shown pattern */
+        int c = 0, s;
+        for (s = 0; s < NSTEP; s++)
+            c += p->n[s][atoi(what + 5) % NINST].flags & N_ON;
+        *got = c;
+    } else if (!strncmp(what, "param", 5)) *got = drum_param[ui.inst][atoi(what + 5) % NPARAM];
+    else if (!strncmp(what, "lockv", 5))
+        *got = seq_lock_get(p, (uint32_t)arg2(what + 5, 0), (uint32_t)arg2(what + 5, 1), (uint32_t)arg2(what + 5, 2));
+    else if (!strncmp(what, "hits", 4)) *got = (int)drum_hits[atoi(what + 4) % NINST];
+    else
+        return 0;
+    return 1;
+}
+#endif

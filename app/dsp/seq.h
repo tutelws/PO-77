@@ -1,0 +1,80 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 tutelws */
+/* OP-69's sequencer: the project (16 patterns of 16 steps, a chain of them), played by the audio interrupt
+ * (seq_block, from drum_render), edited by the main loop. */
+#pragma once
+#include <stdint.h>
+#include "drum.h"
+
+#define NSTEP 16
+#define NPAT 16
+#define NROW 4                         /* Performance FX rows: colour, filters, rolls, chaos */
+#define NLOCK 96                       /* parameter locks per pattern */
+#define MICRO_MAX 11                   /* micro-timing: -11 .. +11 twenty-fourths of a step */
+
+enum { N_ON = 1u, N_MUTE = 2u };       /* step_t.flags */
+typedef struct {
+    uint8_t flags;
+    uint8_t vel;                       /* 0: the instrument's VEL knob; 1..127 its own */
+    int8_t pitch;                      /* semitones from the instrument's tune */
+    int8_t micro;                      /* twenty-fourths of a step, -11 .. +11 */
+    uint8_t roll;                      /* 0/1: one hit; 2..16: that many in the step */
+} step_t;
+
+#define FX_MUTE 0x80u                  /* fxstep_t.fx: the effect (1..4 in its row, 0 none) | FX_MUTE */
+typedef struct {
+    uint8_t fx;
+    uint8_t v[4];                      /* the effect's four knobs */
+} fxstep_t;
+
+typedef struct {
+    uint8_t step, inst, param, val;
+} lock_t;
+
+typedef struct {
+    step_t n[NSTEP][NINST];
+    fxstep_t fx[NSTEP][NROW];
+    uint8_t nlock, rsv[3];
+    lock_t lock[NLOCK];
+} pattern_t;
+
+typedef struct {
+    uint8_t bpm;                       /* 30 .. 250 */
+    uint8_t swing;                     /* 50 .. 75 (% of a pair of steps given to the first) */
+    uint8_t chain_len;                 /* 1 .. 16 */
+    uint8_t chain[NPAT];
+    uint16_t mute;                     /* instruments muted (HOME + black key) */
+    pattern_t pat[NPAT];
+} song_t;
+
+extern song_t song;                    /* the project's patterns (in the platform's pool section) */
+
+/* the play state, written by the audio interrupt, read by the main loop */
+typedef struct {
+    volatile uint8_t playing;
+    volatile uint8_t step;             /* the step playing (0..15) */
+    volatile uint8_t pat;              /* the pattern playing (or shown, stopped) */
+    volatile uint8_t chain_i;          /* its place in the chain */
+    volatile float frac;               /* how far into the step, 0..1 */
+    volatile uint32_t pass;            /* counts every start of a pattern */
+} play_t;
+extern play_t play;
+
+void seq_defaults(void);
+/* main loop */
+void seq_start(void);
+void seq_stop(void);
+void seq_set_chain(const uint8_t *pats, uint32_t n);   /* takes over at the end of the playing pattern */
+int seq_pattern_empty(uint32_t p);
+uint32_t seq_shown(void);              /* the pattern the keys show and edit: the playing one */
+/* live recording: where a hit now lands (pattern, step), rounded to the nearest step; 1 if it rounded forward (the
+ * step's own hit is then skipped once: it has just sounded) */
+void seq_quantize(uint32_t *pat, uint32_t *step, int *ahead);
+void seq_skip_once(uint32_t inst, uint32_t pat, uint32_t step);
+/* parameter locks of a pattern */
+int seq_lock_get(const pattern_t *p, uint32_t step, uint32_t inst, uint32_t param);   /* -1 none */
+int seq_lock_set(pattern_t *p, uint32_t step, uint32_t inst, uint32_t param, uint32_t val);   /* 0 ok, -1 full */
+void seq_locks_clear(pattern_t *p, int step, int inst);   /* -1: any */
+
+/* audio interrupt: advance CB samples; plays the hits through drum_trigger */
+void seq_block(uint32_t frames);
