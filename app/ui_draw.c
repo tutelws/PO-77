@@ -533,6 +533,82 @@ static void draw_pfx(void)
          held ? (ui.rec ? "REC: WRITTEN ON THE STEPS" : "REC ON TO RECORD") : "WHITE: MUTE A STEP'S FX");
 }
 
+/* -------------------------------------------------------------- LFO --- */
+static void lfo_rate_text(uint32_t r, char *b)
+{
+    static const char *const SYNC[8] = {"4 BAR", "2 BAR", "1 BAR", "1/2", "1/4", "1/8", "1/16", "1/32"};
+    b[0] = 0;
+    if (r < 64u) {
+        text_cat(b, SYNC[r / 8u]);
+    } else {
+        float hz = lfo_rate_hz(r);
+        int32_t c = (int32_t)(hz * 100.0f + 0.5f);
+        char t[8];
+        int_text(c / 100, b);
+        text_cat(b, ".");
+        int_text(c % 100 / 10, t);
+        text_cat(b, t);
+        text_cat(b, "HZ");
+    }
+}
+
+static void draw_lfo(void)
+{
+    static const char *const SHAPE[NSHAPE] = {"SINE", "TRI", "SAW UP", "SAW DN", "SQUARE", "S&H", "ENV"};
+    int idx[NLFO], n = lfo_list(idx), i, sel = ui.lfo_sel < n ? ui.lfo_sel : n - 1, first;
+    char t[24], u[8];
+    cv_begin(240, 144, C_BLACK);
+    if (!n) {
+        cv_text(10, 40, &FONT_B, "NO LFO HERE YET", C_GRAY);
+        cv_text(10, 70, &FONT_XS, "HOLD LFO AND TURN A KNOB", C_DIM);
+        cv_text(10, 86, &FONT_XS, "ON ENGINE / ENV / FX: ITS PARAMETER", C_DIM);
+        cv_text(10, 102, &FONT_XS, "GETS AN LFO. IN SEQ: ON THE STEP", C_DIM);
+    } else {
+        const lfo_t *l = &song.lfo[idx[sel]];
+        uint8_t pv[NPARAM];
+        pinfo_t pi;
+        int32_t x, py = 0;
+        for (i = 0; i < NPARAM; i++)
+            pv[i] = drum_param[ui.inst][i];
+        drum_pinfo(ui.inst, l->param, pv, &pi);
+        lfo_rate_text(l->rate, t);
+        card(0, "RATE", t, l->rate, 0);
+        card(1, "SHAPE", SHAPE[l->shape], (uint32_t)l->shape * 127u / (NSHAPE - 1u), 0);
+        pct_text(l->depth, t);
+        card(2, "DEPTH", t, l->depth, 0);
+        card(3, "TARGET", pi.name, (uint32_t)l->param * 127u / 11u, 0);
+        for (x = 0; x <= 110; x++) {   /* the shape */
+            float w = lfo_wave(l->shape, (float)x / 110.0f, (uint32_t)x / 14u);
+            int32_t y = 80 - (int32_t)(w * 16.0f);
+            if (x)
+                cv_line(8 + x - 1, py, 8 + x, y, KNOB_RGB[1]);
+            py = y;
+        }
+        first = sel > 3 ? sel - 3 : 0;  /* the list */
+        for (i = first; i < n && i < first + 4; i++) {
+            const lfo_t *q = &song.lfo[idx[i]];
+            int32_t y = 60 + (i - first) * 20;
+            drum_pinfo(ui.inst, q->param, pv, &pi);
+            t[0] = 0;
+            text_cat(t, pi.name);
+            cv_text(130, y, &FONT_XS, t, i == sel ? C_WHITE : C_GRAY);
+            t[0] = 0;
+            if (q->step == LFO_ALL)
+                text_cat(t, "ALL");
+            else {
+                text_cat(t, "S");
+                int_text(q->step + 1, u);
+                text_cat(t, u);
+            }
+            cv_text(200, y, &FONT_XS, t, i == sel ? KNOB_RGB[2] : C_DIM);
+            if (i == sel)
+                cv_rect(124, y + 2, 3, 10, C_WHITE);
+        }
+    }
+    cv_blit(0, 34);
+    foot(186, "SELECT: CHOOSE   K1-K4: EDIT", "OCT-: DELETE   LFO HELD + KNOB: ADD");
+}
+
 /* ------------------------------------------------------------ the frame --- */
 void app_ui_init(void)
 {
@@ -604,6 +680,11 @@ void app_frame(void)
             header(GLO_NAME[ui.glo_page], KNOB_RGB[2]);
         if (ui.redraw || ui.redraw_page)
             draw_glo();
+    } else if (scr == SCR_LFO) {
+        if (ui.redraw)
+            header("LFO", KNOB_RGB[1]);
+        if (ui.redraw || ui.redraw_page)
+            draw_lfo();
     } else if (scr == SCR_PFX) {
         if (ui.redraw)
             header((ui.btn >> B_EDIT & 1u) ? "PERFORMANCE" : "PERF FX SEQ", KNOB_RGB[3]);

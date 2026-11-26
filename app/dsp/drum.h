@@ -37,10 +37,13 @@ void drum_silence(void);
 void drum_trigger(uint32_t inst, float vel, float semis);
 extern volatile uint16_t drum_lock_mask[NINST];          /* bit p: parameter p locked for the sounding hit */
 extern volatile uint8_t drum_lock_val[NINST][NPARAM];
-/* a parameter as the sound uses it now: the lock, else the knob */
+extern volatile int16_t drum_mod[NINST][NPARAM];         /* the LFOs' offsets, -127 .. 127 */
+/* a parameter as the sound uses it now: the lock, else the knob, and the LFOs on it */
 static inline uint32_t drum_eff(uint32_t inst, uint32_t p)
 {
-    return (drum_lock_mask[inst] >> p & 1u) ? drum_lock_val[inst][p] : drum_param[inst][p];
+    int32_t v = (drum_lock_mask[inst] >> p & 1u) ? drum_lock_val[inst][p] : drum_param[inst][p];
+    v += drum_mod[inst][p];
+    return (uint32_t)(v < 0 ? 0 : v > 127 ? 127 : v);
 }
 
 /* for the screen: the hits played so far by each instrument (counts up), and the velocity of the latest */

@@ -19,7 +19,7 @@ static const uint8_t WHITE[NSTEP] = PLAT_WHITE_KEYS;
 static const uint16_t KNOB_RGB[4] = {RGB(64, 150, 255), RGB(40, 215, 120), RGB(255, 186, 0), RGB(255, 84, 120)};
 
 /* ----------------------------------------------------------------- state --- */
-enum { SCR_HOME, SCR_PAGE, SCR_SEQ, SCR_GLO, SCR_PFX };
+enum { SCR_HOME, SCR_PAGE, SCR_SEQ, SCR_GLO, SCR_PFX, SCR_LFO };
 static struct {
     uint8_t inst;                      /* the instrument chosen (lit on its black key) */
     uint8_t screen, page;
@@ -35,6 +35,7 @@ static struct {
     uint8_t pfx_mem[16][4];            /* each effect's knobs as last set */
     uint8_t pfx_rec_pat[NPROW], pfx_rec_step[NPROW];   /* where each row last recorded */
     uint8_t glo_page;
+    uint8_t lfo_used, lfo_sel;          /* LFO held: turned a knob; the LFO page's chosen one */
     uint32_t glo_at;                   /* GLO went down */
     uint8_t pend[NPAT], pend_n;        /* SEQ held: the patterns pressed, in order */
     int8_t tap_step;                   /* SEQ: the last step tapped, and when (a double tap mutes) */
@@ -363,6 +364,96 @@ static void pfx_step_mute(uint32_t s)  /* PERFORMANCE FX SEQ: a step tapped mute
     say_int(live ? "FX MUTED" : "FX ON", (int32_t)s + 1, 0);
 }
 
+/* -------------------------------------------------------------------- LFO --- */
+/* LFO held + a knob turned: an LFO on that parameter (on the step being edited in SEQ, else on the instrument);
+ * the turn sets its depth. The LFO page lists the chosen instrument's: SELECT picks, K1-K4 rate, shape, depth,
+ * target; OCT- deletes */
+static int lfo_list(int *idx)          /* the chosen instrument's LFOs (the shown pattern's steps among them) */
+{
+    int n = 0, i;
+    for (i = 0; i < NLFO; i++) {
+        const lfo_t *l = &song.lfo[i];
+        if (l->on && l->inst == ui.inst && (l->step == LFO_ALL || l->pat == seq_shown()))
+            idx[n++] = i;
+    }
+    return n;
+}
+
+static void lfo_turn(uint32_t param, int32_t d)
+{
+    int i, free_i = -1;
+    uint8_t step = ui.seq_mode && ui.sel_step >= 0 ? (uint8_t)ui.sel_step : LFO_ALL;
+    lfo_t *l = 0;
+    for (i = 0; i < NLFO; i++) {
+        lfo_t *q = &song.lfo[i];
+        if (q->on && q->inst == ui.inst && q->param == param && q->step == step &&
+            (step == LFO_ALL || q->pat == seq_shown()))
+            l = q;
+        else if (!q->on && free_i < 0)
+            free_i = i;
+    }
+    if (!l) {
+        if (free_i < 0) {
+            app_say("LFO", "ALL USED");
+            return;
+        }
+        l = &song.lfo[free_i];
+        l->inst = ui.inst;
+        l->param = (uint8_t)param;
+        l->step = step;
+        l->pat = (uint8_t)seq_shown();
+        l->rate = 32;                  /* a cycle a beat */
+        l->shape = SH_SINE;
+        l->depth = 0;
+        l->on = 1;
+    }
+    l->depth = (uint8_t)clamp(l->depth + (d < 0 ? -d : d) * 3, 0, 127);
+    {
+        uint8_t pv[NPARAM];
+        pinfo_t pi;
+        uint32_t j;
+        for (j = 0; j < NPARAM; j++)
+            pv[j] = drum_param[ui.inst][j];
+        drum_pinfo(ui.inst, param, pv, &pi);
+        say_int(pi.name, l->depth * 100 / 127, "% LFO");
+    }
+    ui.redraw_page = 1;
+}
+
+static void lfo_knob(uint32_t k, int32_t d)
+{
+    int idx[NLFO], n = lfo_list(idx);
+    lfo_t *l;
+    if (!n)
+        return;
+    if (ui.lfo_sel >= n)
+        ui.lfo_sel = (uint8_t)(n - 1);
+    l = &song.lfo[idx[ui.lfo_sel]];
+    switch (k) {
+    case 0: l->rate = (uint8_t)clamp(l->rate + (l->rate < 64u ? d * 8 : d), 0, 127);
+        if (l->rate < 64u)
+            l->rate = (uint8_t)(l->rate / 8u * 8u);
+        break;
+    case 1: l->shape = (uint8_t)clamp(l->shape + (d > 0 ? 1 : -1), 0, NSHAPE - 1); break;
+    case 2: l->depth = (uint8_t)clamp(l->depth + d, 0, 127); break;
+    default: l->param = (uint8_t)clamp(l->param + (d > 0 ? 1 : -1), 0, P_FILTER + 2); break;
+    }
+    ui.redraw_page = 1;
+}
+
+static void lfo_delete(void)
+{
+    int idx[NLFO], n = lfo_list(idx);
+    if (!n)
+        return;
+    if (ui.lfo_sel >= n)
+        ui.lfo_sel = (uint8_t)(n - 1);
+    song.lfo[idx[ui.lfo_sel]].on = 0;
+    if (ui.lfo_sel)
+        ui.lfo_sel--;
+    app_say("LFO", "DELETED");
+}
+
 /* --------------------------------------------------- parameters on knobs --- */
 static int param_now(uint32_t inst, uint32_t p)   /* the value a knob shows: the step's lock, else the kit's */
 {
@@ -507,6 +598,8 @@ static void lights(void)
         bb |= 1u << B_EDIT;
     if (ui.screen == SCR_GLO)
         bb |= 1u << B_GLO;
+    if (ui.screen == SCR_LFO)
+        bb |= 1u << B_LFO;
     if (ui.btn >> B_EDIT & 1u) {        /* EDIT held: the effects; the held ones bright */
         for (i = 0; i < NSTEP; i++) {
             const volatile pfx_t *a = pfx_active(i / 4u);
@@ -725,7 +818,9 @@ static void input(void)
     }
     /* the octave buttons alone: UNDO / REDO when let go (in ARP with HOME held) */
     if (rel >> B_OCTDN & 1u) {
-        if (!ui.octdn_used && (!ui.arp || (btn >> B_HOME & 1u)))
+        if (!ui.octdn_used && ui.screen == SCR_LFO)
+            lfo_delete();
+        else if (!ui.octdn_used && (!ui.arp || (btn >> B_HOME & 1u)))
             undo_do(0);
         if (btn >> B_HOME & 1u)
             ui.home_used = 1;
@@ -773,6 +868,8 @@ static void input(void)
         show_page(PG_FX);
     if (press >> B_EDIT & 1u)
         ui.edit_used = 0;
+    if (press >> B_LFO & 1u)
+        ui.lfo_used = 0;
     if (press >> B_GLO & 1u)
         ui.glo_at = plat_ms();
     for (k = 0; k < NKEYS; k++) {      /* the keys */
@@ -815,6 +912,12 @@ static void input(void)
             ui.redraw = 1;
         }
     }
+    if ((rel >> B_LFO & 1u) && !ui.lfo_used) {   /* LFO tapped: its page */
+        ui.screen = ui.screen == SCR_LFO ? SCR_PAGE : SCR_LFO;
+        if (ui.page == PG_STEP && ui.screen == SCR_PAGE)
+            ui.page = PG_ENGINE;
+        ui.redraw = 1;
+    }
     pfx_follow();
     if (rel >> B_SEQ & 1u) {           /* SEQ let go: the chain pressed, or SEQ tapped: step editing on / off */
         if (ui.pend_n)
@@ -849,7 +952,11 @@ static void input(void)
         for (i = 0; i < NINST; i++)
             if (keys >> BLACK[i] & 1u)
                 held |= 1u << i;
-        if (ui.screen == SCR_GLO && held && ui.glo_page != G_COMP) {
+        if (ui.screen == SCR_LFO) {
+            int idx[NLFO], n = lfo_list(idx);
+            ui.lfo_sel = (uint8_t)clamp(ui.lfo_sel + d, 0, n > 0 ? n - 1 : 0);
+            ui.redraw_page = 1;
+        } else if (ui.screen == SCR_GLO && held && ui.glo_page != G_COMP) {
             for (i = 0; i < NINST; i++)
                 if (held >> i & 1u) {
                     volatile uint8_t *v = ui.glo_page == G_SC ? &drum_duck[i] : &drum_send[i][ui.glo_page];
@@ -872,6 +979,18 @@ static void input(void)
             continue;
         if (btn >> B_HOME & 1u)
             ui.home_used = 1;
+        if (btn >> B_LFO & 1u) {       /* LFO held: an LFO on the parameter */
+            uint32_t pg = ui.page == PG_STEP ? PG_ENGINE : ui.page;
+            ui.lfo_used = 1;
+            if (ui.screen != SCR_PAGE)
+                show_page(pg);
+            lfo_turn(pg * 4u + k, d);
+            continue;
+        }
+        if (ui.screen == SCR_LFO) {
+            lfo_knob(k, d);
+            continue;
+        }
         if ((btn >> B_EDIT & 1u) && ui.pfx_key >= 0) {   /* an effect held: its knobs */
             pfx_knob(k, d);
             continue;
@@ -930,6 +1049,13 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "mute")) *got = song.mute;
     else if (!strcmp(what, "undo")) *got = (int)undo_n;
     else if (!strcmp(what, "nlock")) *got = p->nlock;
+    else if (!strcmp(what, "nlfo")) {
+        int idx[NLFO];
+        *got = lfo_list(idx);
+    } else if (!strcmp(what, "lfodepth")) {
+        int idx[NLFO], n = lfo_list(idx);
+        *got = n ? song.lfo[idx[ui.lfo_sel < n ? ui.lfo_sel : 0]].depth : -1;
+    } else if (!strcmp(what, "mod0")) *got = drum_mod[ui.inst][0];
     else if (!strncmp(what, "flags", 5)) *got = p->n[arg2(what + 5, 0) % NSTEP][arg2(what + 5, 1) % NINST].flags;
     else if (!strncmp(what, "micro", 5)) *got = p->n[arg2(what + 5, 0) % NSTEP][arg2(what + 5, 1) % NINST].micro;
     else if (!strncmp(what, "roll", 4)) *got = p->n[arg2(what + 4, 0) % NSTEP][arg2(what + 4, 1) % NINST].roll;

@@ -215,6 +215,7 @@ static void fire(uint32_t pat, uint32_t step, uint32_t inst, float len)
             }
         drum_lock_mask[inst] = (uint16_t)mask;
     }
+    lfo_step_on[inst] = (uint16_t)((pat << 4 | step) + 1u);
     drum_trigger(inst, vel, (float)n->pitch);
     last_mask |= (uint16_t)(1u << inst);
     if (n->roll > 1u) {

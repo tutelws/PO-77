@@ -38,12 +38,24 @@ typedef struct {
     lock_t lock[NLOCK];
 } pattern_t;
 
+/* an LFO on an instrument's parameter: on the whole instrument (step 0xFF), or on one step of one pattern (while
+ * that step's hit sounds) */
+#define NLFO 24
+#define LFO_ALL 0xFFu
+enum { SH_SINE, SH_TRI, SH_SAWUP, SH_SAWDN, SH_SQUARE, SH_SH, SH_ENV, NSHAPE };
+typedef struct {
+    uint8_t on, inst, param, pat, step;
+    uint8_t rate;                      /* 0..63 synced to the tempo (4 bars .. 1/32), 64..127 free (0.05 .. 20 Hz) */
+    uint8_t shape, depth;              /* depth 0..127: up to the parameter's whole range either way */
+} lfo_t;
+
 typedef struct {
     uint8_t bpm;                       /* 30 .. 250 */
     uint8_t swing;                     /* 50 .. 75 (% of a pair of steps given to the first) */
     uint8_t chain_len;                 /* 1 .. 16 */
     uint8_t chain[NPAT];
     uint16_t mute;                     /* instruments muted (HOME + black key) */
+    lfo_t lfo[NLFO];
     pattern_t pat[NPAT];
 } song_t;
 
@@ -75,6 +87,12 @@ void seq_skip_once(uint32_t inst, uint32_t pat, uint32_t step);
 int seq_lock_get(const pattern_t *p, uint32_t step, uint32_t inst, uint32_t param);   /* -1 none */
 int seq_lock_set(pattern_t *p, uint32_t step, uint32_t inst, uint32_t param, uint32_t val);   /* 0 ok, -1 full */
 void seq_locks_clear(pattern_t *p, int step, int inst);   /* -1: any */
+
+/* LFOs (dsp/lfo.c) */
+void lfo_block(uint32_t frames);       /* audio interrupt: the modulations, into drum_mod */
+float lfo_rate_hz(uint32_t rate);      /* the rate as Hz at the tempo */
+float lfo_wave(uint32_t shape, float ph, uint32_t seed);   /* -1 .. 1 */
+extern volatile uint16_t lfo_step_on[NINST];   /* (pattern << 4 | step) + 1 of the instrument's sounding step hit */
 
 /* audio interrupt: advance CB samples; plays the hits through drum_trigger */
 void seq_block(uint32_t frames);

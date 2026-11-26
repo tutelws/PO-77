@@ -19,6 +19,7 @@ volatile uint32_t drum_hits[NINST];
 volatile float drum_hit_vel[NINST];
 volatile uint16_t drum_lock_mask[NINST];
 volatile uint8_t drum_lock_val[NINST][NPARAM];
+volatile int16_t drum_mod[NINST][NPARAM];
 
 static const uint8_t DEFAULTS[NINST][NPARAM] = {
     {40, 50, 20, 0, 55, 70, 40, 60, 64, 20, 30, 110},       /* KICK: tune click body model | decay pitch ptime curve */
@@ -889,10 +890,13 @@ void drum_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         while (hit_r != hit_w) {       /* the keys' hits: the knobs' values, no locks */
             hit_t h = hitq[hit_r % NHIT];
             drum_lock_mask[h.inst] = 0;
+            lfo_step_on[h.inst] = 0;
             drum_trigger(h.inst, h.vel, h.semis);
             hit_r++;
         }
         seq_block(CB);                 /* the sequencer's hits in this block */
+        if ((done & 63u) == 0u)
+            lfo_block(64);             /* the LFOs move every 64 samples */
         fx_bus_clear();
         for (k = 0; k < CB; k++)
             dry[k] = 0.0f;
