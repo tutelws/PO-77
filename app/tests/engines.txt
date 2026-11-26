@@ -1,0 +1,59 @@
+# every instrument sounds, and its pages draw
+wait 700
+wav clap.wav
+tapkey b3
+wait 600
+wavstop
+expect hits3 1
+tap SEL
+wait 30
+shot e_clap.png
+wav snare.wav
+tapkey b4
+wait 700
+wavstop
+shot e_snare.png
+wav chh.wav
+tapkey b5
+wait 300
+wavstop
+wav ohh.wav
+tapkey b6
+wait 120
+tapkey b5
+wait 600
+wavstop
+shot e_hat.png
+wav cym.wav
+tapkey b7
+wait 2000
+wavstop
+wav trash.wav
+tapkey b8
+wait 1200
+wavstop
+tap ENV
+wait 30
+shot e_trash.png
+wav riser.wav
+tapkey b9
+wait 2500
+wavstop
+shot e_riser.png
+tap SEL
+wav bass.wav
+tapkey b10
+expect inst 10
+tap ARP
+tapkey 7
+wait 300
+tapkey 10
+wait 300
+tapkey 14
+wait 500
+wavstop
+tap ARP
+shot e_bass.png
+tap FX
+wait 30
+shot e_bass_fx.png

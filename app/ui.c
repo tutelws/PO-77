@@ -6,6 +6,7 @@
 #include "fastmath.h"
 #include "dsp/drum.h"
 #include "dsp/seq.h"
+#include "dsp/fx.h"
 
 static const char *const INST_NAME[NINST] = {"KICK", "808", "TOM", "CLAP", "SNARE", "C.HAT", "O.HAT", "CYMBAL",
                                              "LO-FI", "RISER", "BASS"};
@@ -18,7 +19,7 @@ static const uint8_t WHITE[NSTEP] = PLAT_WHITE_KEYS;
 static const uint16_t KNOB_RGB[4] = {RGB(64, 150, 255), RGB(40, 215, 120), RGB(255, 186, 0), RGB(255, 84, 120)};
 
 /* ----------------------------------------------------------------- state --- */
-enum { SCR_HOME, SCR_PAGE, SCR_SEQ };
+enum { SCR_HOME, SCR_PAGE, SCR_SEQ, SCR_GLO, SCR_PFX };
 static struct {
     uint8_t inst;                      /* the instrument chosen (lit on its black key) */
     uint8_t screen, page;
@@ -29,7 +30,12 @@ static struct {
     int8_t sel_step;                   /* SEQ: the step being edited (-1 none) */
     uint16_t sel_mask;                 /* SEQ: the instruments of that step being edited */
     uint32_t keys, btn;                /* held at the last input */
-    uint8_t home_used, seq_used, octdn_used, octup_used;   /* something else happened while held */
+    uint8_t home_used, seq_used, octdn_used, octup_used, edit_used;   /* something else happened while held */
+    int8_t pfx_key;                    /* EDIT held: the effect's key pressed last (-1 none) */
+    uint8_t pfx_mem[16][4];            /* each effect's knobs as last set */
+    uint8_t pfx_rec_pat[NPROW], pfx_rec_step[NPROW];   /* where each row last recorded */
+    uint8_t glo_page;
+    uint32_t glo_at;                   /* GLO went down */
     uint8_t pend[NPAT], pend_n;        /* SEQ held: the patterns pressed, in order */
     int8_t tap_step;                   /* SEQ: the last step tapped, and when (a double tap mutes) */
     uint32_t tap_at;
@@ -54,6 +60,11 @@ void app_init(void)
 {
     drum_defaults();
     seq_defaults();
+    fx_defaults();
+    for (uint32_t i = 0; i < 16u; i++)
+        for (uint32_t j = 0; j < 4u; j++)
+            ui.pfx_mem[i][j] = 64;
+    ui.pfx_key = -1;
     ui.arp_key = -1;
     ui.sel_step = -1;
     ui.tap_step = -1;
@@ -228,17 +239,22 @@ static void copy_pattern(void)         /* SEQ + OCT+: into the first empty one, 
 }
 
 /* a hit played live while REC records: onto the nearest step (a new pass of a pattern is a new take) */
-static void live_record(uint32_t inst)
+static void take_mark(uint32_t pat, int next_pass)   /* the first write of a take keeps the pattern for UNDO */
 {
-    uint32_t pat, step, key;
-    int ahead;
-    step_t *n;
-    seq_quantize(&pat, &step, &ahead);
-    key = pat << 24 | ((play.pass + (ahead && step == 0u ? 1u : 0u)) & 0xFFFFFFu);
+    uint32_t key = pat << 24 | ((play.pass + (next_pass ? 1u : 0u)) & 0xFFFFFFu);
     if (key != take_key) {
         undo_push(pat);
         take_key = key;
     }
+}
+
+static void live_record(uint32_t inst)
+{
+    uint32_t pat, step;
+    int ahead;
+    step_t *n;
+    seq_quantize(&pat, &step, &ahead);
+    take_mark(pat, ahead && step == 0u);
     n = &song.pat[pat].n[step][inst];
     n->flags = N_ON;
     n->vel = 0;
@@ -254,6 +270,97 @@ static void play_inst(uint32_t inst)   /* a black key (or ARP's key): heard now,
     drum_hit(inst, vel_of(inst), (float)ui.semis[inst]);
     if (ui.rec && play.playing && !ui.seq_mode)
         live_record(inst);
+}
+
+/* --------------------------------------------------------- Performance FX --- */
+/* EDIT held: the white keys are the sixteen effects, four rows of four; one per row at a time. With REC while it
+ * plays, the steps passed while one is held get it (from the nearest step), replacing what they had */
+static void pfx_write(uint32_t row, uint32_t pat, uint32_t step)
+{
+    fxstep_t *f = &song.pat[pat].fx[step][row];
+    uint32_t j;
+    for (j = 0; j < 4u; j++)
+        f->v[j] = pfx_live[row].v[j];
+    f->fx = pfx_live[row].fx;          /* (FX_MUTE off: a new take unmutes) */
+    ui.pfx_rec_pat[row] = (uint8_t)pat;
+    ui.pfx_rec_step[row] = (uint8_t)step;
+}
+
+static void pfx_press(uint32_t k)
+{
+    uint32_t row = k / 4u, j;
+    ui.edit_used = 1;
+    ui.pfx_key = (int8_t)k;
+    for (j = 0; j < 4u; j++)
+        pfx_live[row].v[j] = ui.pfx_mem[k][j];
+    pfx_live[row].fx = (uint8_t)(k % 4u + 1u);
+    if (ui.rec && play.playing) {
+        uint32_t pat, step;
+        int ahead;
+        seq_quantize(&pat, &step, &ahead);
+        take_mark(pat, ahead && step == 0u);
+        pfx_write(row, pat, step);
+    }
+    ui.redraw = 1;
+}
+
+static void pfx_release(uint32_t k)
+{
+    uint32_t row = k / 4u;
+    if (pfx_live[row].fx == k % 4u + 1u)
+        pfx_live[row].fx = 0;
+    if (ui.pfx_key == (int)k)
+        ui.pfx_key = -1;
+    ui.redraw = 1;
+}
+
+static void pfx_all_off(void)
+{
+    uint32_t r;
+    for (r = 0; r < NPROW; r++)
+        pfx_live[r].fx = 0;
+    ui.pfx_key = -1;
+}
+
+static void pfx_follow(void)           /* recording: each new step while held */
+{
+    uint32_t r;
+    if (!(ui.rec && play.playing))
+        return;
+    for (r = 0; r < NPROW; r++)
+        if (pfx_live[r].fx && (play.pat != ui.pfx_rec_pat[r] || play.step != ui.pfx_rec_step[r])) {
+            take_mark(play.pat, 0);
+            pfx_write(r, play.pat, play.step);
+        }
+}
+
+static void pfx_knob(uint32_t k, int32_t d)
+{
+    uint32_t key = (uint32_t)ui.pfx_key, row = key / 4u;
+    int32_t v = clamp(pfx_live[row].v[k] + d, 0, 127);
+    pfx_live[row].v[k] = (uint8_t)v;
+    ui.pfx_mem[key][k] = (uint8_t)v;
+    if (ui.rec && play.playing && pfx_live[row].fx)
+        pfx_write(row, play.pat, play.step);
+    ui.redraw_page = 1;
+}
+
+static void pfx_step_mute(uint32_t s)  /* PERFORMANCE FX SEQ: a step tapped mutes its effects, or unmutes them */
+{
+    fxstep_t *f = shown()->fx[s];
+    uint32_t r, any = 0, live = 0;
+    for (r = 0; r < NROW; r++)
+        if (f[r].fx & 0x7Fu) {
+            any = 1;
+            live |= !(f[r].fx & FX_MUTE);
+        }
+    if (!any)
+        return;
+    undo_push(seq_shown());
+    for (r = 0; r < NROW; r++)
+        if (f[r].fx & 0x7Fu)
+            f[r].fx = (uint8_t)(live ? f[r].fx | FX_MUTE : f[r].fx & ~FX_MUTE);
+    say_int(live ? "FX MUTED" : "FX ON", (int32_t)s + 1, 0);
 }
 
 /* --------------------------------------------------- parameters on knobs --- */
@@ -301,14 +408,27 @@ static void knob_param(uint32_t p, int32_t d)
 {
     uint32_t m = edit_mask(), lead = lead_inst(), i;
     int32_t l0, l1;
-    if (drum_engine[lead] == ENG_MEMBRANE && p == P_MODEL) {   /* three models: a detent each */
-        for (i = 0; i < NINST; i++)
-            if ((m >> i & 1u) && drum_engine[i] == ENG_MEMBRANE) {
-                int32_t mo = clamp(model_of((uint32_t)param_now(i, p)) + (d > 0 ? 1 : -1), 0, 2);
-                param_put(i, p, mo == 0 ? 0 : mo == 1 ? 64 : 127);
-            }
-        ui.redraw_page = 1;
-        return;
+    {                                  /* a choice, not a range: a detent each */
+        uint8_t pv[NPARAM];
+        pinfo_t pi;
+        for (i = 0; i < NPARAM; i++)
+            pv[i] = (uint8_t)param_now(lead, i);
+        drum_pinfo(lead, p, pv, &pi);
+        if (pi.kind == K_MODEL || pi.kind == K_ONOFF) {
+            for (i = 0; i < NINST; i++)
+                if ((m >> i & 1u) && drum_engine[i] == drum_engine[lead]) {
+                    int32_t v;
+                    if (pi.kind == K_MODEL) {
+                        int32_t mo = clamp(model_of((uint32_t)param_now(i, p)) + (d > 0 ? 1 : -1), 0, 2);
+                        v = mo == 0 ? 0 : mo == 1 ? 64 : 127;
+                    } else {
+                        v = d > 0 ? 127 : 0;
+                    }
+                    param_put(i, p, v);
+                }
+            ui.redraw_page = 1;
+            return;
+        }
     }
     if (!ui.prop_on || ui.prop_p != p) {   /* a new gesture: where everyone starts */
         ui.prop_on = 1;
@@ -383,7 +503,40 @@ static void lights(void)
     if (play.playing)
         bb |= 1u << B_PLAY | LED_PLAY_GREEN;
     bb |= ui.btn;
-    if (ui.btn >> B_SEQ & 1u) {         /* SEQ held: the white keys are the patterns */
+    if (ui.screen == SCR_PFX)
+        bb |= 1u << B_EDIT;
+    if (ui.screen == SCR_GLO)
+        bb |= 1u << B_GLO;
+    if (ui.btn >> B_EDIT & 1u) {        /* EDIT held: the effects; the held ones bright */
+        for (i = 0; i < NSTEP; i++) {
+            const volatile pfx_t *a = pfx_active(i / 4u);
+            if (pfx_live[i / 4u].fx == i % 4u + 1u)
+                bk |= 1u << WHITE[i];
+            else if (a->fx == i % 4u + 1u)
+                mk |= 1u << WHITE[i];
+            else
+                dk |= 1u << WHITE[i];
+        }
+        bk |= 1u << BLACK[ui.inst];
+    } else if (ui.screen == SCR_PFX) { /* the effects' steps: dim, muted ones mid */
+        for (i = 0; i < NSTEP; i++) {
+            uint32_t r, on = 0, muted = 0;
+            for (r = 0; r < NROW; r++)
+                if (p->fx[i][r].fx & 0x7Fu) {
+                    if (p->fx[i][r].fx & FX_MUTE)
+                        muted = 1;
+                    else
+                        on = 1;
+                }
+            if (on)
+                dk |= 1u << WHITE[i];
+            else if (muted)
+                mk |= 1u << WHITE[i];
+        }
+        if (play.playing)
+            bk |= 1u << WHITE[play.step];
+        bk |= 1u << BLACK[ui.inst];
+    } else if (ui.btn >> B_SEQ & 1u) {  /* SEQ held: the white keys are the patterns */
         for (i = 0; i < NPAT; i++) {
             uint32_t k = 1u << WHITE[i], j, in = 0;
             for (j = 0; j < ui.pend_n; j++)
@@ -491,6 +644,14 @@ static void black_key(uint32_t i)
 
 static void white_key(uint32_t s)
 {
+    if (ui.btn >> B_EDIT & 1u) {       /* EDIT held: an effect */
+        pfx_press(s);
+        return;
+    }
+    if (ui.screen == SCR_PFX && !(ui.btn >> B_OCTDN & 1u) && !(ui.btn >> B_SEQ & 1u)) {
+        pfx_step_mute(s);
+        return;
+    }
     if (ui.btn >> B_SEQ & 1u) {        /* SEQ held: the chain */
         if (ui.pend_n < NPAT)
             ui.pend[ui.pend_n++] = (uint8_t)s;
@@ -610,14 +771,16 @@ static void input(void)
         show_page(PG_ENV);
     if (press >> B_FX & 1u)
         show_page(PG_FX);
-    if ((press >> B_EDIT & 1u) && ui.seq_mode && ui.sel_step >= 0)
-        show_page(PG_STEP);
+    if (press >> B_EDIT & 1u)
+        ui.edit_used = 0;
+    if (press >> B_GLO & 1u)
+        ui.glo_at = plat_ms();
     for (k = 0; k < NKEYS; k++) {      /* the keys */
         if (!(down >> k & 1u))
             continue;
         if (btn >> B_OCTDN & 1u)
             ui.octdn_used = 1;
-        if (ui.arp && !(btn >> B_SEQ & 1u)) {   /* ARP: the instrument, chromatic from C4 */
+        if (ui.arp && !(btn >> B_SEQ & 1u) && !(btn >> B_EDIT & 1u)) {   /* ARP: chromatic from C4 */
             ui.semis[ui.inst] = (int8_t)((int32_t)k - KEY_C4 + 12 * ui.octave);
             ui.arp_key = (int8_t)k;
             play_inst(ui.inst);
@@ -630,6 +793,29 @@ static void input(void)
             if (WHITE[i] == k)
                 white_key(i);
     }
+    for (k = 0; k < NSTEP; k++)        /* an effect's key let go */
+        if ((ui.keys & ~keys) >> WHITE[k] & 1u)
+            pfx_release(k);
+    if (rel >> B_EDIT & 1u) {          /* EDIT let go: the effects stop; tapped: STEP EDIT or the effects' steps */
+        pfx_all_off();
+        if (!ui.edit_used) {
+            if (ui.seq_mode && ui.sel_step >= 0)
+                show_page(PG_STEP);
+            else {
+                ui.screen = ui.screen == SCR_PFX ? (ui.seq_mode ? SCR_SEQ : SCR_HOME) : SCR_PFX;
+                ui.redraw = 1;
+            }
+        }
+    }
+    if (rel >> B_GLO & 1u) {           /* GLO tapped: the global effects, a page a tap */
+        if (plat_ms() - ui.glo_at < 600u) {
+            if (ui.screen == SCR_GLO)
+                ui.glo_page = (uint8_t)((ui.glo_page + 1u) % NGLO);
+            ui.screen = SCR_GLO;
+            ui.redraw = 1;
+        }
+    }
+    pfx_follow();
     if (rel >> B_SEQ & 1u) {           /* SEQ let go: the chain pressed, or SEQ tapped: step editing on / off */
         if (ui.pend_n)
             seq_set_chain(ui.pend, ui.pend_n);
@@ -658,9 +844,22 @@ static void input(void)
             ui.page = PG_ENGINE;
         ui.redraw = 1;
     }
-    if ((d = plat_enc(EN_SELECT)) != 0) {     /* SELECT: the tempo */
-        song.bpm = (uint8_t)clamp(song.bpm + d, 30, 250);
-        say_int("BPM", song.bpm, 0);
+    if ((d = plat_enc(EN_SELECT)) != 0) {     /* SELECT: the tempo; on GLO with black keys held, their sends */
+        uint32_t held = 0;
+        for (i = 0; i < NINST; i++)
+            if (keys >> BLACK[i] & 1u)
+                held |= 1u << i;
+        if (ui.screen == SCR_GLO && held && ui.glo_page != G_COMP) {
+            for (i = 0; i < NINST; i++)
+                if (held >> i & 1u) {
+                    volatile uint8_t *v = ui.glo_page == G_SC ? &drum_duck[i] : &drum_send[i][ui.glo_page];
+                    *v = (uint8_t)clamp(*v + d, 0, 127);
+                }
+            ui.redraw_page = 1;
+        } else {
+            song.bpm = (uint8_t)clamp(song.bpm + d, 30, 250);
+            say_int("BPM", song.bpm, 0);
+        }
     }
     if ((d = plat_enc(EN_ALGO)) != 0) {       /* ALGORITHM: the swing */
         song.swing = (uint8_t)clamp(song.swing + d, 50, 75);
@@ -673,6 +872,15 @@ static void input(void)
             continue;
         if (btn >> B_HOME & 1u)
             ui.home_used = 1;
+        if ((btn >> B_EDIT & 1u) && ui.pfx_key >= 0) {   /* an effect held: its knobs */
+            pfx_knob(k, d);
+            continue;
+        }
+        if (ui.screen == SCR_GLO) {
+            glo_param[ui.glo_page][k] = (uint8_t)clamp(glo_param[ui.glo_page][k] + d, 0, 127);
+            ui.redraw_page = 1;
+            continue;
+        }
         if (ui.screen != SCR_PAGE)     /* a knob turned elsewhere: back to the last page */
             show_page(ui.page == PG_STEP && ui.sel_step < 0 ? PG_ENGINE : ui.page);
         if (ui.page == PG_STEP)

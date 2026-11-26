@@ -1,0 +1,38 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 tutelws */
+/* OP-69's effects: the global ones on GLO (DELAY, REVERB, LO-FI on sends; COMP / DRIVE and SIDECHAIN on the master)
+ * and the Performance FX on the white keys (docs/design/block-3-performance-fx.md). Audio interrupt, except the
+ * parameters the main loop writes. */
+#pragma once
+#include <stdint.h>
+#include "drum.h"
+
+enum { G_DELAY, G_REVERB, G_LOFI, G_COMP, G_SC, NGLO };
+enum { S_DELAY, S_REVERB, S_LOFI, NSEND };
+extern volatile uint8_t glo_param[NGLO][4];
+extern volatile uint8_t drum_send[NINST][NSEND];   /* each instrument's sends, 0..127 */
+extern volatile uint8_t drum_duck[NINST];          /* how much the kick's sidechain ducks each, 0..127 */
+void fx_defaults(void);
+
+/* Performance FX: four rows of four, one active per row; the player's held one wins over the step's */
+enum { ROW_COLOR, ROW_FILTER, ROW_ROLL, ROW_CHAOS, NPROW };
+enum { PF_LORATE = 1, PF_DRIVE, PF_CRUSH, PF_THROW };       /* ROW_COLOR */
+enum { PF_LP = 1, PF_LPSWEEP, PF_HP, PF_HPSWEEP };         /* ROW_FILTER */
+enum { PF_ROLL = 1, PF_ROLL3, PF_REPEAT8, PF_REPEAT6 };     /* ROW_ROLL */
+enum { PF_SHUFFLE = 1, PF_FEEDBACK, PF_TAPESTOP, PF_WARBLE };   /* ROW_CHAOS */
+typedef struct {
+    uint8_t fx;                        /* 0 none, 1..4 */
+    uint8_t v[4];
+} pfx_t;
+extern volatile pfx_t pfx_live[NPROW];   /* the main loop: what the player holds */
+extern volatile pfx_t pfx_step[NPROW];   /* the sequencer: the playing step's, recorded */
+static inline const volatile pfx_t *pfx_active(uint32_t row)
+{
+    return pfx_live[row].fx ? &pfx_live[row] : &pfx_step[row];
+}
+
+void fx_silence(void);
+void fx_hit(uint32_t inst, float vel);                 /* a hit: the kick starts the sidechain */
+void fx_bus_clear(void);
+void fx_inst(uint32_t inst, const float *x, float *dry, uint32_t n);   /* an instrument into the mix and sends */
+void fx_master(float *mix, uint32_t n);                /* the returns, the master, the performance effects */

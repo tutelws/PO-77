@@ -1,0 +1,53 @@
+# GLO pages and sends; Performance FX played and recorded
+wait 700
+tap GLO
+wait 30
+expect screen 3
+shot g_delay.png
+key b4 down
+turn SELECT 20 10
+key b4 up
+wait 30
+shot g_delay_send.png
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+wait 30
+shot g_sc.png
+tap HOME
+# a beat
+tap REC
+tapkey b0
+tapkey w0
+tapkey w4
+tapkey w8
+tapkey w12
+tapkey b5
+tapkey w2
+tapkey w6
+tapkey w10
+tapkey w14
+tap PLAY
+wait 500
+# EDIT held + ROLL (key 9 = w8), recorded
+wav perf.wav
+press EDIT
+key w8 down
+wait 30
+shot p_roll.png
+turn K2 20 5
+wait 900
+key w8 up
+key w4 down
+wait 600
+key w4 up
+release EDIT
+wait 1500
+wavstop
+tap PLAY
+tap REC
+tap EDIT
+wait 30
+expect screen 4
+shot p_seq.png

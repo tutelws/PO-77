@@ -1,16 +1,28 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 tutelws */
-/* OP-69's screens (docs/design/block-4-ui-screens.md): HOME, the pages of the knobs, STEP EDIT, the SEQ grid.
- * Included by ui.c. */
+/* OP-69's screens (docs/design/block-4-ui-screens.md): HOME, the pages of the knobs, STEP EDIT, the SEQ grid, GLO,
+ * the Performance FX. Included by ui.c. */
 
 static const char *const PAGE_NAME[NPAGE + 1] = {"ENGINE", "ENV", "FX", "STEP EDIT"};
 static const char *const INST_SHORT[NINST] = {"KCK", "808", "TOM", "CLP", "SNR", "CH", "OH", "CYM", "LOF", "RSR",
                                               "BAS"};
-/* each group of black keys its colour */
 static const uint16_t GROUP_RGB[NINST] = {RGB(255, 96, 32), RGB(255, 96, 32), RGB(255, 96, 32),
                                           RGB(255, 186, 0), RGB(255, 186, 0),
                                           RGB(64, 150, 255), RGB(64, 150, 255), RGB(64, 150, 255),
                                           RGB(40, 215, 120), RGB(40, 215, 120), RGB(255, 84, 120)};
+static const char *const PFX_NAME[16] = {"LO-RATE", "DRIVE", "CRUSH", "THROW", "LP", "LP SWEEP", "HP", "HP SWEEP",
+                                         "ROLL", "ROLL 3", "REPEAT 8", "REPEAT 6", "SHUFFLE", "FEEDBACK", "TAPE STOP",
+                                         "WARBLE"};
+static const char *const PFX_KNOB[16][4] = {
+    {"DEPTH", "", "", ""}, {"DEPTH", "TONE", "", ""}, {"DEPTH", "", "", ""}, {"TIME", "FEEDBK", "", ""},
+    {"CUTOFF", "RESO", "", ""}, {"SPEED", "DIR", "", ""}, {"CUTOFF", "RESO", "", ""}, {"SPEED", "DIR", "", ""},
+    {"RATE", "VEL RMP", "PITCH RMP", "ACCEL"}, {"RATE", "VEL RMP", "PITCH RMP", "ACCEL"}, {"LENGTH", "", "", ""},
+    {"LENGTH", "", "", ""}, {"AMOUNT", "", "", ""}, {"DEPTH", "TONE", "", ""}, {"SPEED", "", "", ""},
+    {"RATE", "DEPTH", "", ""}};
+static const char *const GLO_NAME[NGLO] = {"DELAY", "REVERB", "LO-FI", "COMP / DRIVE", "SIDECHAIN"};
+static const char *const GLO_KNOB[NGLO][4] = {{"TIME", "FEEDBK", "TONE", "WOW"}, {"SIZE", "DECAY", "DAMP", "PRE"},
+                                              {"BITS", "RATE", "WOW", "HISS"}, {"AMOUNT", "RELEASE", "DRIVE", "OUTPUT"},
+                                              {"AMOUNT", "RELEASE", "SHAPE", ""}};
 
 /* ------------------------------------------------------------- values --- */
 static void note_name(int32_t note, char *b)
@@ -31,7 +43,15 @@ static void pct_text(uint32_t v, char *b)
 
 static void time_text(float s, char *b)
 {
-    if (s < 1.0f) {
+    if (s < 0.0095f) {
+        int32_t d = (int32_t)(s * 10000.0f + 0.5f);
+        char t[8];
+        int_text(d / 10, b);
+        text_cat(b, ".");
+        int_text(d % 10, t);
+        text_cat(b, t);
+        text_cat(b, "MS");
+    } else if (s < 1.0f) {
         int_text((int32_t)(s * 1000.0f + 0.5f), b);
         text_cat(b, "MS");
     } else {
@@ -62,59 +82,33 @@ static void hz_text(float hz, char *b)
     }
 }
 
-static const char *param_name(uint32_t inst, uint32_t p, int model)
-{
-    static const char *const N[NPARAM] = {"TUNE", "CLICK", "BODY", "MODEL", "DECAY", "PITCH", "P.TIME", "CURVE",
-                                          "FILTER", "RESO", "DRIVE", "VEL"};
-    if (drum_engine[inst] == ENG_MEMBRANE) {
-        if (p == P_CLICK && model == MODEL_TOM)
-            return "STICK";
-        if (p == P_CURVE && model == MODEL_808)
-            return "GLIDE";
-    }
-    return N[p];
-}
-
-static void param_value(uint32_t inst, uint32_t p, uint32_t v, int model, char *b)
+static void pinfo_text(const pinfo_t *pi, uint32_t v, char *b)
 {
     static const char *const MODEL[3] = {"KICK", "TOM", "808"};
+    char t[12];
     b[0] = 0;
-    if (drum_engine[inst] != ENG_MEMBRANE) {
-        int_text((int32_t)v, b);
-        return;
-    }
-    switch (p) {
-    case P_TUNE:
-        if (model == MODEL_808) {
-            note_name(12 + (int32_t)((v * 24u + 63u) / 127u), b);
-        } else {
-            hz_text(m_freq(model, v), b);
-            text_cat(b, "HZ");
-        }
-        break;
-    case P_MODEL: text_cat(b, MODEL[model_of(v)]); break;
-    case P_DECAY: time_text(m_decay(model, v), b); break;
-    case P_PTIME: time_text(m_ptime(v), b); break;
-    case P_CURVE:
-        if (model == MODEL_808)
-            time_text(m_glide(v), b);
-        else
-            pct_text(v, b);
-        break;
-    case P_FILTER: {
-        float f = filt_hz(v);
-        if (f == 0.0f)
+    switch (pi->kind) {
+    case K_HZ: hz_text(pi->val, b); text_cat(b, "HZ"); break;
+    case K_TIME: time_text(pi->val, b); break;
+    case K_MODEL: text_cat(b, MODEL[(int)pi->val]); break;
+    case K_FILTER:
+        if (pi->val == 0.0f)
             text_cat(b, "OFF");
         else {
-            char t[12];
-            text_cat(b, f < 0.0f ? "LP " : "HP ");
-            hz_text(fm_fabsf(f), t);
+            text_cat(b, pi->val < 0.0f ? "LP " : "HP ");
+            hz_text(fm_fabsf(pi->val), t);
             text_cat(b, t);
         }
         break;
-    }
-    case P_VEL: int_text((int32_t)v, b); break;
-    default: pct_text(v, b); break;
+    case K_NUM: int_text((int32_t)pi->val, b); break;
+    case K_NOTE: note_name((int32_t)pi->val, b); break;
+    case K_STEPS: int_text((int32_t)pi->val, b); text_cat(b, " STP"); break;
+    case K_BITS: int_text((int32_t)pi->val, b); text_cat(b, " BIT"); break;
+    case K_X: text_cat(b, "/"); int_text((int32_t)pi->val, t); text_cat(b, t); break;
+    case K_ONOFF: text_cat(b, pi->val > 0.0f ? "ON" : "OFF"); break;
+    case K_WAVE: text_cat(b, v < 16u ? "SUB" : v < 48u ? "SUB-SAW" : v < 70u ? "SAW" : v < 100u ? "SQUARE" :
+                             v < 120u ? "SQ-NOISE" : "NOISE"); break;
+    default: pct_text(v, b);
     }
 }
 
@@ -187,7 +181,6 @@ static void header(const char *right, uint16_t right_c)
     cv_blit(0, 0);
 }
 
-/* the play line: the pattern and the chain, the tempo, REC */
 static void status_line(int32_t y)
 {
     char t[24], n[8];
@@ -221,7 +214,6 @@ static void status_line(int32_t y)
     cv_blit(0, (uint32_t)y);
 }
 
-/* sixteen dots: the chosen instrument's steps, the playing one, the one being edited */
 static void step_dots(int32_t y)
 {
     const pattern_t *p = shown();
@@ -240,6 +232,29 @@ static void step_dots(int32_t y)
     cv_blit(0, (uint32_t)y);
 }
 
+static void card(int32_t k, const char *name, const char *value, uint32_t bar, int locked)
+{
+    int32_t x = 4 + k * 59, w = 55;
+    if (!name[0])
+        return;
+    cv_text(x + 2, 6, &FONT_XS, name, KNOB_RGB[k]);
+    cv_text(x + 2, 24, &FONT_B, value, locked ? KNOB_RGB[k] : C_WHITE);
+    cv_rect(x + 2, 46, w - 4, 3, C_LINE);
+    cv_rect(x + 2, 46, (int32_t)((uint32_t)(w - 4) * bar / 127u), 3, KNOB_RGB[k]);
+    if (locked)
+        cv_rect(x + 2, 51, 6, 2, KNOB_RGB[k]);
+}
+
+static void foot(int32_t y, const char *a, const char *b)
+{
+    cv_begin(240, (uint32_t)(240 - y), C_BLACK);
+    cv_rect(0, 0, 240, 1, C_LINE);
+    cv_text(10, 4, &FONT_XS, a, C_DIM);
+    if (b)
+        cv_text(10, 18, &FONT_XS, b, C_DIM);
+    cv_blit(0, (uint32_t)y);
+}
+
 /* -------------------------------------------------------------- HOME --- */
 static int32_t node_x(uint32_t i)
 {
@@ -250,14 +265,13 @@ static int32_t node_x(uint32_t i)
 static void draw_home(void)
 {
     uint32_t i, band;
-    const int32_t top = 50, h = 70, cy = 70;   /* rows 50 .. 190 in two bands */
+    const int32_t top = 50, h = 70, cy = 70;
     for (band = 0; band < 2u; band++) {
         cv_begin(240, (uint32_t)h, C_BLACK);
         for (i = 0; i < NINST; i++) {
             float g = ui.glow[i];
             int32_t x = node_x(i), y = cy - (int32_t)band * h;
-            uint16_t c = (song.mute >> i & 1u) ? C_LINE : i == ui.inst ? C_WHITE : drum_engine[i] == ENG_NONE ? C_LINE
-                                                                                                             : C_GRAY;
+            uint16_t c = (song.mute >> i & 1u) ? C_LINE : i == ui.inst ? C_WHITE : C_GRAY;
             if (g > 0.02f) {
                 uint16_t hc = GROUP_RGB[i];
                 ring(x, y, 8 + (int32_t)((1.0f - g) * 34.0f), scale_rgb(hc, g));
@@ -279,7 +293,7 @@ static void home_foot(void)
     cv_begin(240, 34, C_BLACK);
     cv_text(10, 2, &FONT_XS, ui.arp ? "ARP: KEYS PLAY THE INSTRUMENT" :
                              ui.rec ? "WHITE KEYS: STEPS   BLACK: LIVE" : "BLACK KEYS: INSTRUMENTS", C_GRAY);
-    cv_text(10, 18, &FONT_XS, "SEL / ENV / FX: SOUND", C_DIM);
+    cv_text(10, 18, &FONT_XS, "EDIT HELD: PERFORMANCE FX", C_DIM);
     int_text((int32_t)plat_cpu_pct(), t);
     text_cat(t, "% CPU");
     cv_text(230 - text_w(&FONT_XS, t), 18, &FONT_XS, t, C_DIM);
@@ -287,20 +301,17 @@ static void home_foot(void)
 }
 
 /* -------------------------------------------------------------- pages --- */
-static void draw_curves(uint32_t inst, int32_t y0, int32_t h)
+static void draw_curves(uint32_t inst, const uint8_t *pv, int32_t y0, int32_t h)
 {
-    int model = model_of((uint32_t)param_now(inst, P_MODEL));
-    float dec = m_decay(model, (uint32_t)param_now(inst, P_DECAY)), span = dec * 1.2f;
-    float pt = m_ptime((uint32_t)param_now(inst, P_PTIME));
-    float k = model == MODEL_808 ? 1.3f : 1.0f + 2.0f * (float)param_now(inst, P_CURVE) / 127.0f;
-    float pa = (float)param_now(inst, P_PAMT) / 127.0f;
+    float span = 1.0f, pitch;
     int32_t x, pax = 0, pay = 0, ppx = 0, ppy = 0;
+    (void)drum_shape(inst, pv, 0.0f, &pitch, &span);
     cv_rect(8, y0 + h, 224, 1, C_LINE);
     for (x = 0; x <= 224; x += 2) {
-        float t = span * (float)x / 224.0f, xr = t / dec;
-        float a = xr > 1.6f ? 0.0f : fm_expf(-6.9f * fm_powf(xr, k));
-        float p = pa * fm_expf(-t / pt);
-        int32_t ay = y0 + h - (int32_t)(a * (float)(h - 2)), py = y0 + h - (int32_t)(p * (float)(h - 2));
+        float t = span * (float)x / 224.0f, sp;
+        float a = drum_shape(inst, pv, t, &pitch, &sp);
+        int32_t ay = y0 + h - (int32_t)(fm_clampf(a, 0.0f, 1.0f) * (float)(h - 2));
+        int32_t py = y0 + h - (int32_t)(fm_clampf(pitch, 0.0f, 1.0f) * (float)(h - 2));
         if (x) {
             cv_line(ppx, ppy, x + 8, py, KNOB_RGB[1]);
             cv_line(pax, pay, x + 8, ay, C_WHITE);
@@ -310,18 +321,8 @@ static void draw_curves(uint32_t inst, int32_t y0, int32_t h)
         ppy = py;
     }
     cv_text(8, y0 - 14, &FONT_XS, "LEVEL", C_WHITE);
-    cv_text(60, y0 - 14, &FONT_XS, "PITCH", KNOB_RGB[1]);
-}
-
-static void card(int32_t k, const char *name, const char *value, uint32_t bar, int locked)
-{
-    int32_t x = 4 + k * 59, w = 55;
-    cv_text(x + 2, 6, &FONT_XS, name, KNOB_RGB[k]);
-    cv_text(x + 2, 24, &FONT_B, value, locked ? KNOB_RGB[k] : C_WHITE);
-    cv_rect(x + 2, 46, w - 4, 3, C_LINE);
-    cv_rect(x + 2, 46, (int32_t)((uint32_t)(w - 4) * bar / 127u), 3, KNOB_RGB[k]);
-    if (locked)
-        cv_rect(x + 2, 51, 6, 2, KNOB_RGB[k]);
+    cv_text(60, y0 - 14, &FONT_XS, drum_engine[inst] == ENG_RISER ? "RISE" : drum_engine[inst] == ENG_BASS ? "FILTER" : "PITCH",
+            KNOB_RGB[1]);
 }
 
 static void draw_step_edit(void)
@@ -377,37 +378,38 @@ static void draw_page(void)
 {
     char t[24];
     uint32_t k, inst = lead_inst();
+    uint8_t pv[NPARAM];
     int locks = ui.seq_mode && ui.sel_step >= 0;
-    int model = model_of((uint32_t)param_now(inst, P_MODEL));
+    for (k = 0; k < NPARAM; k++)
+        pv[k] = (uint8_t)param_now(inst, k);
     cv_begin(240, 144, C_BLACK);
     if (ui.page == PG_STEP) {
         draw_step_edit();
     } else {
         for (k = 0; k < 4u; k++) {
-            uint32_t p = ui.page * 4u + k, v = (uint32_t)param_now(inst, p);
-            param_value(inst, p, v, model, t);
-            card((int32_t)k, param_name(inst, p, model), t, v,
-                 locks && seq_lock_get(shown(), (uint32_t)ui.sel_step, inst, p) >= 0);
+            uint32_t p = ui.page * 4u + k;
+            pinfo_t pi;
+            drum_pinfo(inst, p, pv, &pi);
+            pinfo_text(&pi, pv[p], t);
+            card((int32_t)k, pi.name, t, pv[p], locks && seq_lock_get(shown(), (uint32_t)ui.sel_step, inst, p) >= 0);
         }
+        draw_curves(inst, pv, 82, 58);
     }
-    if (ui.page != PG_STEP && drum_engine[inst] == ENG_MEMBRANE)
-        draw_curves(inst, 82, 58);
-    else if (drum_engine[inst] == ENG_NONE)
-        cv_text(70, 90, &FONT_B, "COMING SOON", C_DIM);
     cv_blit(0, 34);
-    cv_begin(240, 28, C_BLACK);
-    cv_rect(0, 0, 240, 1, C_LINE);
     if (locks) {
         uint32_t i, n = 0;
-        t[0] = 0;
         for (i = 0; i < NINST; i++)
             n += ui.sel_mask >> i & 1u;
-        text_cat(t, n > 1u ? "LOCKS ON THE SELECTED" : "LOCK ON THIS STEP");
-        cv_text(10, 8, &FONT_XS, t, KNOB_RGB[2]);
+        cv_begin(240, 28, C_BLACK);
+        cv_rect(0, 0, 240, 1, C_LINE);
+        cv_text(10, 8, &FONT_XS, n > 1u ? "LOCKS ON THE SELECTED" : "LOCK ON THIS STEP", KNOB_RGB[2]);
+        cv_blit(0, 178);
     } else {
+        cv_begin(240, 28, C_BLACK);
+        cv_rect(0, 0, 240, 1, C_LINE);
         cv_text(10, 8, &FONT_XS, "K1-K4: EDIT   BLACK KEYS: PLAY", C_DIM);
+        cv_blit(0, 178);
     }
-    cv_blit(0, 178);
 }
 
 /* -------------------------------------------------------------- SEQ --- */
@@ -416,7 +418,7 @@ static void draw_seq(void)
     const pattern_t *p = shown();
     uint32_t band, i, s;
     const int32_t x0 = 30, cw = 13, rh = 13;
-    for (band = 0; band < 2u; band++) {     /* 11 rows, two bands */
+    for (band = 0; band < 2u; band++) {
         uint32_t r0 = band ? 6u : 0u, r1 = band ? NINST : 6u;
         cv_begin(240, (uint32_t)((r1 - r0) * (uint32_t)rh), C_BLACK);
         for (i = r0; i < r1; i++) {
@@ -426,11 +428,10 @@ static void draw_seq(void)
             for (s = 0; s < NSTEP; s++) {
                 int32_t x = x0 + (int32_t)s * cw;
                 uint32_t f = p->n[s][i].flags;
-                uint16_t c = (f & N_ON) ? ((f & N_MUTE) ? C_DIM : GROUP_RGB[i]) : (s % 4u ? C_BLACK : C_LINE);
                 if (f & N_ON)
-                    cv_rect(x + 1, y + 2, cw - 3, rh - 4, c);
+                    cv_rect(x + 1, y + 2, cw - 3, rh - 4, (f & N_MUTE) ? C_DIM : GROUP_RGB[i]);
                 else
-                    cv_rect(x + 5, y + 5, 2, 2, c == C_BLACK ? C_LINE : C_GRAY);
+                    cv_rect(x + 5, y + 5, 2, 2, s % 4u ? C_LINE : C_GRAY);
                 if ((f & N_ON) && p->n[s][i].roll > 1u)
                     cv_rect(x + 1, y + rh - 3, cw - 3, 1, C_WHITE);
                 if ((int)s == ui.sel_step && (ui.sel_mask >> i & 1u))
@@ -441,11 +442,95 @@ static void draw_seq(void)
         }
         cv_blit(0, (uint32_t)(52 + (int32_t)r0 * rh));
     }
-    cv_begin(240, 30, C_BLACK);
-    cv_rect(0, 0, 240, 1, C_LINE);
-    cv_text(10, 4, &FONT_XS, ui.sel_step < 0 ? "WHITE: CHOOSE A STEP" : "BLACK: SELECT   EDIT: STEP EDIT", C_DIM);
-    cv_text(10, 16, &FONT_XS, "TAP TWICE: MUTE   +OCT-: CLEAR", C_DIM);
-    cv_blit(0, 198);
+    foot(198, ui.sel_step < 0 ? "WHITE: CHOOSE A STEP" : "BLACK: SELECT   EDIT: STEP EDIT",
+         "TAP TWICE: MUTE   +OCT-: CLEAR");
+}
+
+/* -------------------------------------------------------------- GLO --- */
+static void draw_glo(void)
+{
+    char t[24];
+    uint32_t k, i, g = ui.glo_page;
+    cv_begin(240, 144, C_BLACK);
+    for (k = 0; k < 4u; k++) {
+        uint32_t v = glo_param[g][k];
+        if (!GLO_KNOB[g][k][0])
+            continue;
+        if (g == G_DELAY && k == 0u) {
+            static const char *const T[6] = {"1/16", "1/8", "3/16", "1/4", "3/8", "1/2"};
+            t[0] = 0;
+            text_cat(t, T[v * 6u / 128u]);
+        } else {
+            pct_text(v, t);
+        }
+        card((int32_t)k, GLO_KNOB[g][k], t, v, 0);
+    }
+    /* the instruments' sends to it (the sidechain: how much each ducks) */
+    if (g != G_COMP) {
+        cv_text(8, 62, &FONT_XS, g == G_SC ? "DUCKED BY THE KICK" : "SENDS", C_GRAY);
+        for (i = 0; i < NINST; i++) {
+            uint32_t v = g == G_SC ? drum_duck[i] : drum_send[i][g];
+            int32_t x = 8 + (int32_t)i * 21, h = (int32_t)(v * 50u / 127u);
+            cv_rect(x, 132 - 50, 16, 50, C_LINE);
+            cv_rect(x, 132 - h, 16, h, (plat_keys() >> BLACK[i] & 1u) ? C_WHITE : GROUP_RGB[i]);
+            cv_text(x, 132, &FONT_T, INST_SHORT[i], i == ui.inst ? C_WHITE : C_DIM);
+        }
+    }
+    cv_blit(0, 34);
+    foot(186, "GLO: NEXT PAGE   K1-K4: EDIT", g == G_COMP ? "ON THE WHOLE MIX" : "HOLD BLACK KEYS + SELECT: SEND");
+}
+
+/* --------------------------------------------------- Performance FX --- */
+static void draw_pfx(void)
+{
+    const pattern_t *p = shown();
+    char t[16];
+    uint32_t r, s;
+    int held = (ui.btn >> B_EDIT & 1u) && ui.pfx_key >= 0;
+    cv_begin(240, 144, C_BLACK);
+    if (held) {                        /* an effect held: its name and knobs */
+        uint32_t key = (uint32_t)ui.pfx_key, row = key / 4u, k;
+        cv_text(10, 64, &FONT_M, PFX_NAME[key], C_WHITE);
+        for (k = 0; k < 4u; k++) {
+            uint32_t v = pfx_live[row].v[k];
+            pct_text(v, t);
+            card((int32_t)k, PFX_KNOB[key][k], t, v, 0);
+        }
+        if (ui.rec && play.playing)
+            cv_text(10, 100, &FONT_XS, "RECORDING ONTO THE STEPS", RGB(255, 40, 40));
+    } else if (ui.btn >> B_EDIT & 1u) {   /* EDIT held: the sixteen, as the keys */
+        for (s = 0; s < 16u; s++) {
+            int32_t x = 6 + (int32_t)(s % 4u) * 58, y = 8 + (int32_t)(s / 4u) * 32;
+            const volatile pfx_t *a = pfx_active(s / 4u);
+            uint16_t c = a->fx == s % 4u + 1u ? C_WHITE : C_GRAY;
+            frame(x, y, 54, 26, a->fx == s % 4u + 1u ? KNOB_RGB[s / 4u] : C_LINE);
+            cv_text(x + 4, y + 6, &FONT_XS, PFX_NAME[s], c);
+        }
+    } else {                           /* PERFORMANCE FX SEQ: the recorded effects on the steps */
+        static const char *const ROW[NROW] = {"COLOR", "FILTER", "ROLL", "CHAOS"};
+        for (r = 0; r < NROW; r++) {
+            int32_t y = 10 + (int32_t)r * 26;
+            cv_text(4, y + 2, &FONT_T, ROW[r], C_GRAY);
+            for (s = 0; s < NSTEP; s++) {
+                uint32_t f = p->fx[s][r].fx;
+                int32_t x = 46 + (int32_t)s * 12;
+                if (f & 0x7Fu) {
+                    uint16_t c = (f & FX_MUTE) ? C_DIM : KNOB_RGB[r];
+                    cv_rect(x, y, 10, 14, c);
+                    t[0] = (char)('0' + (f & 0x7Fu));
+                    t[1] = 0;
+                    cv_text(x + 2, y + 1, &FONT_T, t, C_BLACK);
+                } else {
+                    cv_rect(x + 4, y + 6, 2, 2, s % 4u ? C_LINE : C_GRAY);
+                }
+            }
+            if (play.playing)
+                cv_rect(46 + (int32_t)play.step * 12, y + 16, 10, 2, C_WHITE);
+        }
+    }
+    cv_blit(0, 34);
+    foot(186, held ? "K1-K4: THE EFFECT'S KNOBS" : "EDIT HELD + WHITE KEY: PLAY AN FX",
+         held ? (ui.rec ? "REC: WRITTEN ON THE STEPS" : "REC ON TO RECORD") : "WHITE: MUTE A STEP'S FX");
 }
 
 /* ------------------------------------------------------------ the frame --- */
@@ -457,8 +542,8 @@ void app_ui_init(void)
 
 void app_frame(void)
 {
-    static uint32_t shown_screen = 0xFFu, msg_was, last_step = 0xFFu, last_pat = 0xFFu, last_play;
-    uint32_t now = plat_ms(), i, ps;
+    static uint32_t shown_screen = 0xFFu, msg_was, last_step = 0xFFu, last_pat = 0xFFu, last_play, last_btn;
+    uint32_t now = plat_ms(), i, ps, scr;
     int anim = 0, moved;
     input();
     for (i = 0; i < NINST; i++) {
@@ -478,8 +563,12 @@ void app_frame(void)
         msg_was = ui.msg_until;
         ui.redraw = 1;
     }
-    if (ui.screen != shown_screen) {
-        shown_screen = ui.screen;
+    scr = (ui.btn >> B_EDIT & 1u) ? SCR_PFX : ui.screen;   /* EDIT held: the effects' screen */
+    if ((ui.btn ^ last_btn) >> B_EDIT & 1u)
+        ui.redraw = 1;
+    last_btn = ui.btn;
+    if (scr != shown_screen) {
+        shown_screen = scr;
         lcd_fill(0, 0, 240, 240, C_BLACK);
         ui.redraw = 1;
     }
@@ -488,12 +577,12 @@ void app_frame(void)
     last_step = ps;
     last_pat = play.pat;
     last_play = play.playing;
-    if (ui.screen == SCR_HOME) {
+    if (scr == SCR_HOME) {
         if (ui.redraw)
             header(ui.arp ? "ARP" : "HOME", ui.arp ? KNOB_RGB[2] : C_GRAY);
         if (ui.redraw || moved)
             status_line(30);
-        if (ui.redraw || (anim && now - ui.anim_at >= 33u)) {   /* the lights at 30 frames a second */
+        if (ui.redraw || (anim && now - ui.anim_at >= 33u)) {
             ui.anim_at = now;
             draw_home();
             for (i = 0; i < NINST; i++)
@@ -503,24 +592,33 @@ void app_frame(void)
             step_dots(190);
         if (ui.redraw)
             home_foot();
-    } else if (ui.screen == SCR_SEQ) {
+    } else if (scr == SCR_SEQ) {
         if (ui.redraw)
             header("SEQ", KNOB_RGB[0]);
         if (ui.redraw || moved)
             status_line(30);
         if (ui.redraw || ui.redraw_page || moved)
             draw_seq();
+    } else if (scr == SCR_GLO) {
+        if (ui.redraw)
+            header(GLO_NAME[ui.glo_page], KNOB_RGB[2]);
+        if (ui.redraw || ui.redraw_page)
+            draw_glo();
+    } else if (scr == SCR_PFX) {
+        if (ui.redraw)
+            header((ui.btn >> B_EDIT & 1u) ? "PERFORMANCE" : "PERF FX SEQ", KNOB_RGB[3]);
+        if (ui.redraw || ui.redraw_page || moved)
+            draw_pfx();
     } else if (ui.redraw || ui.redraw_page) {
         if (ui.redraw) {
             char t[24];
+            t[0] = 0;
             if (ui.seq_mode && ui.sel_step >= 0) {
                 char n[4];
-                t[0] = 0;
                 text_cat(t, ui.page == PG_STEP ? "STEP EDIT " : "STEP ");
                 int_text(ui.sel_step + 1, n);
                 text_cat(t, n);
             } else {
-                t[0] = 0;
                 text_cat(t, PAGE_NAME[ui.page]);
             }
             header(t, KNOB_RGB[ui.page & 3u]);

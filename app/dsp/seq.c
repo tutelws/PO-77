@@ -4,6 +4,7 @@
  * the audio interrupt, once per control block, before the voices. */
 #include "seq.h"
 #include "fastmath.h"
+#include "fx.h"
 
 #define SR 44100.0f
 
@@ -19,8 +20,15 @@ typedef struct {
     uint8_t left;                      /* hits still to come */
     float wait;                        /* samples to the next */
     float every, vel, semis;
+    float vel_step, semis_step, accel; /* the Performance roll's ramps (CyDrums Dash) */
 } roll_t;
 static roll_t rolls[NINST];
+static uint16_t last_mask;             /* the instruments that hit last: a roll on an empty step rolls them */
+static uint8_t src_step;               /* SHUFFLE: the step whose hits play now */
+static uint32_t rnd = 0x13579BDu;
+static float ramp_vel, ramp_semis;     /* the roll's ramps, from the moment it is held */
+static uint8_t roll_was;
+static void load_step_fx(void);
 
 void seq_defaults(void)
 {
@@ -110,6 +118,7 @@ void seq_start(void)
     play.pat = song.chain[0];
     play.frac = 0.0f;
     play.pass++;
+    load_step_fx();
     play.playing = 1;
 }
 
@@ -117,6 +126,8 @@ void seq_stop(void)
 {
     uint32_t i;
     play.playing = 0;
+    for (i = 0; i < NROW; i++)
+        pfx_step[i].fx = 0;
     for (i = 0; i < NINST; i++)
         rolls[i].left = 0;
     play.step = 0;
@@ -205,14 +216,58 @@ static void fire(uint32_t pat, uint32_t step, uint32_t inst, float len)
         drum_lock_mask[inst] = (uint16_t)mask;
     }
     drum_trigger(inst, vel, (float)n->pitch);
+    last_mask |= (uint16_t)(1u << inst);
     if (n->roll > 1u) {
         rolls[inst].left = (uint8_t)(n->roll - 1u);
         rolls[inst].every = len / (float)n->roll;
         rolls[inst].wait = rolls[inst].every;
         rolls[inst].vel = vel;
         rolls[inst].semis = (float)n->pitch;
+        rolls[inst].vel_step = rolls[inst].semis_step = 0.0f;
+        rolls[inst].accel = 1.0f;
     } else {
         rolls[inst].left = 0;
+    }
+}
+
+/* the Performance roll on an instrument from the step's start: RATE hits a step, the ramps carry on while held */
+static void perf_roll(uint32_t inst, float vel, float semis, float len)
+{
+    const volatile pfx_t *r = pfx_active(ROW_ROLL);
+    static const uint8_t RATE[5] = {2, 3, 4, 6, 8}, RATE3[3] = {3, 6, 12};
+    uint32_t cnt = r->fx == PF_ROLL3 ? RATE3[r->v[0] * 3u / 128u] : RATE[r->v[0] * 5u / 128u];
+    roll_t *q = &rolls[inst];
+    q->left = (uint8_t)(cnt - 1u);
+    q->every = len / (float)cnt;
+    q->wait = q->every;
+    q->vel_step = ((float)r->v[1] - 64.0f) * (0.12f / 64.0f);     /* VELOCITY RAMP: fading in or out */
+    q->semis_step = ((float)r->v[2] - 64.0f) * (0.5f / 64.0f);     /* PITCH RAMP: falling or rising */
+    q->accel = 1.0f + ((float)r->v[3] - 64.0f) * (0.08f / 64.0f);  /* ACCEL: hits closing up or opening */
+    q->vel = vel + ramp_vel;
+    q->semis = semis + ramp_semis;
+    ramp_vel += q->vel_step * (float)cnt;
+    ramp_semis += q->semis_step * (float)cnt;
+}
+
+static void load_step_fx(void)         /* the playing step's recorded Performance FX */
+{
+    const pattern_t *p = &song.pat[play.pat];
+    uint32_t r, j;
+    for (r = 0; r < NROW; r++) {
+        const fxstep_t *f = &p->fx[play.step][r];
+        if ((f->fx & 0x7Fu) && !(f->fx & FX_MUTE)) {
+            for (j = 0; j < 4u; j++)
+                pfx_step[r].v[j] = f->v[j];
+            pfx_step[r].fx = f->fx & 0x7Fu;
+        } else {
+            pfx_step[r].fx = 0;
+        }
+    }
+    src_step = play.step;
+    if (pfx_active(ROW_CHAOS)->fx == PF_SHUFFLE) {   /* SHUFFLE: now and then another step's hits */
+        rnd = rnd * 1664525u + 1013904223u;
+        if ((rnd >> 25) < pfx_active(ROW_CHAOS)->v[0])
+            src_step = (uint8_t)((rnd >> 8) % NSTEP);
     }
 }
 
@@ -220,21 +275,48 @@ static void fire(uint32_t pat, uint32_t step, uint32_t inst, float len)
  * step's early ones (micro < 0) */
 static void fire_window(float from, float n, float len)
 {
-    uint32_t s = play.step, p = play.pat, i, ns = s + 1u, np = p;
+    uint32_t s = src_step, p = play.pat, i, ns = play.step + 1u, np = p, rolling;
     float nlen;
+    const volatile pfx_t *r = pfx_active(ROW_ROLL);
     if (ns >= NSTEP) {
         ns = 0;
         np = next_pat();
     }
     nlen = step_len(ns);
+    rolling = r->fx == PF_ROLL || r->fx == PF_ROLL3;
+    if (rolling != roll_was) {
+        roll_was = (uint8_t)rolling;
+        ramp_vel = ramp_semis = 0.0f;
+    }
+    if (from == 0.0f && rolling) {     /* the step's start: the rolled ones */
+        uint16_t m = 0;
+        for (i = 0; i < NINST; i++)
+            if ((song.pat[p].n[s][i].flags & N_ON) && !(song.pat[p].n[s][i].flags & N_MUTE))
+                m |= (uint16_t)(1u << i);
+        if (!m)
+            m = last_mask;
+        m &= (uint16_t)~song.mute;
+        for (i = 0; i < NINST; i++)
+            if (m >> i & 1u) {
+                const step_t *a = &song.pat[p].n[s][i];
+                float vel = (float)((a->flags & N_ON) && a->vel ? a->vel : drum_param[i][P_VEL]) * (1.0f / 127.0f);
+                float semis = (a->flags & N_ON) ? (float)a->pitch : 0.0f;
+                drum_lock_mask[i] = 0;
+                drum_trigger(i, fm_clampf(vel + ramp_vel, 0.05f, 1.0f), semis + ramp_semis);
+                perf_roll(i, vel, semis, len);
+            }
+        return;
+    }
     for (i = 0; i < NINST; i++) {
         const step_t *a = &song.pat[p].n[s][i], *b = &song.pat[np].n[ns][i];
         if ((a->flags & N_ON) && a->micro >= 0) {
             float t = (float)a->micro * len * (1.0f / 24.0f);
+            if (s != play.step)        /* a shuffled step plays on the beat */
+                t = 0.0f;
             if (t >= from && t < from + n)
                 fire(p, s, i, len);
         }
-        if ((b->flags & N_ON) && b->micro < 0) {
+        if ((b->flags & N_ON) && b->micro < 0 && !rolling) {
             float t = len + (float)b->micro * nlen * (1.0f / 24.0f);
             if (t >= from && t < from + n)
                 fire(np, ns, i, nlen);
@@ -262,6 +344,8 @@ static void next_step(void)
     play.pass++;
 }
 
+static void step_begins(void) { load_step_fx(); }
+
 void seq_block(uint32_t frames)
 {
     float left = (float)frames;
@@ -272,8 +356,11 @@ void seq_block(uint32_t frames)
             continue;
         r->wait -= left;
         if (r->wait <= 0.0f) {
-            drum_trigger(i, r->vel, r->semis);
+            r->vel += r->vel_step;
+            r->semis += r->semis_step;
+            drum_trigger(i, fm_clampf(r->vel, 0.05f, 1.0f), r->semis);
             r->left--;
+            r->every *= r->accel;
             r->wait += r->every;
         }
     }
@@ -291,6 +378,7 @@ void seq_block(uint32_t frames)
             if (spos < 0.0f)
                 spos = 0.0f;
             next_step();
+            step_begins();
         }
     }
     play.frac = spos / step_len(play.step);
