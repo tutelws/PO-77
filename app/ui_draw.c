@@ -609,6 +609,79 @@ static void draw_lfo(void)
     foot(186, "SELECT: CHOOSE   K1-K4: EDIT", "OCT-: DELETE   LFO HELD + KNOB: ADD");
 }
 
+/* ----------------------------------------------------------- dialogs --- */
+static void draw_dialog(void)
+{
+    cv_begin(240, 144, C_BLACK);
+    frame(6, 10, 228, 124, KNOB_RGB[2]);
+    cv_text(18, 30, &FONT_B, dlg.l1, C_WHITE);
+    cv_text(18, 56, &FONT_XS, dlg.l2, C_GRAY);
+    cv_rect(18, 92, 96, 26, C_LINE);
+    cv_text(26, 98, &FONT_XS, "OCT-  NO", C_WHITE);
+    cv_rect(126, 92, 96, 26, KNOB_RGB[1]);
+    cv_text(134, 98, &FONT_XS, "OCT+  YES", C_BLACK);
+    cv_blit(0, 48);
+}
+
+static void draw_browse(void)
+{
+    uint8_t ids[NSLOT + 1];
+    int8_t sl[NSLOT];
+    int np = br_projects(ids), ns = 0, i, used = 0;
+    char t[24], n[8];
+    cv_begin(240, 144, C_BLACK);
+    cv_text(8, 4, &FONT_XS, "PROJECTS", KNOB_RGB[0]);
+    cv_text(124, 4, &FONT_XS, "SAVED", KNOB_RGB[1]);
+    for (i = 0; i <= np && i < 7; i++) {   /* the projects, then NEW PROJECT */
+        int32_t y = 22 + i * 17;
+        int sel = i == ui.br_proj;
+        t[0] = 0;
+        if (i == np)
+            text_cat(t, "+ NEW PROJECT");
+        else {
+            text_cat(t, "PROJECT ");
+            int_text(ids[i] + 1, n);
+            text_cat(t, n);
+            if (ids[i] == proj_id)
+                text_cat(t, " *");
+        }
+        if (sel)
+            cv_rect(6, y - 1, 110, 16, C_LINE);
+        cv_text(10, y, &FONT_XS, t, sel ? C_WHITE : C_GRAY);
+    }
+    if (ui.br_proj < np) {             /* its saved states */
+        ns = br_slots(ids[ui.br_proj], sl);
+        if (!ns)
+            cv_text(124, 22, &FONT_XS, "NOTHING SAVED", C_DIM);
+        for (i = 0; i < ns && i < 7; i++) {
+            int32_t y = 22 + i * 17;
+            int sel = i == ui.br_snap;
+            t[0] = 0;
+            if (slot_head[sl[i]].kind == SK_LAST)
+                text_cat(t, "LAST STATE");
+            else {
+                text_cat(t, "SNAP ");
+                int_text(slot_head[sl[i]].snap + 1, n);
+                text_cat(t, n);
+            }
+            if (sel)
+                cv_rect(120, y - 1, 114, 16, C_LINE);
+            cv_text(124, y, &FONT_XS, t, sel ? C_WHITE : C_GRAY);
+        }
+    }
+    for (i = 0; i < (int)NSLOT; i++)
+        used += slot_head[i].kind != SK_NONE;
+    t[0] = 0;
+    int_text(used, t);
+    text_cat(t, "/8 SLOTS   ");
+    int_text(kit_count(), n);
+    text_cat(t, n);
+    text_cat(t, "/16 KITS");
+    cv_text(8, 130, &FONT_T, t, C_DIM);
+    cv_blit(0, 34);
+    foot(186, "SELECT: PROJECT   ALGORITHM: SAVED", "OCT+: LOAD   OCT-: DELETE   HOME: BACK");
+}
+
 /* ------------------------------------------------------------ the frame --- */
 void app_ui_init(void)
 {
@@ -639,7 +712,13 @@ void app_frame(void)
         msg_was = ui.msg_until;
         ui.redraw = 1;
     }
+    if (!play.playing && !dlg.id && now - ui.saved_at > 2000u) {   /* the work kept, while nothing plays */
+        ui.saved_at = now;
+        st_save_work(0);
+    }
     scr = (ui.btn >> B_EDIT & 1u) ? SCR_PFX : ui.screen;   /* EDIT held: the effects' screen */
+    if (dlg.id)
+        scr = 0x80u;
     if ((ui.btn ^ last_btn) >> B_EDIT & 1u)
         ui.redraw = 1;
     last_btn = ui.btn;
@@ -653,7 +732,17 @@ void app_frame(void)
     last_step = ps;
     last_pat = play.pat;
     last_play = play.playing;
-    if (scr == SCR_HOME) {
+    if (scr == 0x80u) {                /* a question */
+        if (ui.redraw) {
+            header("?", KNOB_RGB[2]);
+            draw_dialog();
+        }
+    } else if (scr == SCR_BROWSE) {
+        if (ui.redraw)
+            header("PROJECTS", KNOB_RGB[0]);
+        if (ui.redraw || ui.redraw_page)
+            draw_browse();
+    } else if (scr == SCR_HOME) {
         if (ui.redraw)
             header(ui.arp ? "ARP" : "HOME", ui.arp ? KNOB_RGB[2] : C_GRAY);
         if (ui.redraw || moved)

@@ -1,0 +1,358 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 tutelws */
+/* OP-69's flash: the working state (kept as it changes, two copies so a power cut leaves the last one), the kit
+ * library, and eight slots for projects and their snapshots (plat_data's area, 0x97000 ..). Main loop only.
+ * Included by ui.c. */
+
+#define ST_MAGIC 0x3936504Fu           /* "OP69" */
+#define ST_VER 1u
+#define SECT 4096u
+#define WORK_A 0x97000u                /* 6 sectors each */
+#define WORK_B 0x9D000u
+#define BLOB_MAX (6u * SECT)
+#define KITS_A 0xA3000u                /* 2 sectors each */
+#define KITS_B 0xA5000u
+#define SLOT0 0xA7000u
+#define NSLOT 8u
+#define NKIT 16u
+
+enum { SK_NONE, SK_SNAP, SK_LAST };    /* a slot: a snapshot, or a project's last state (kept when leaving it) */
+typedef struct {
+    uint32_t magic;
+    uint8_t ver, kind, proj, snap;
+    uint32_t seq, len, crc;
+} st_head_t;
+
+typedef struct {                       /* a kit: the eleven instruments' sound */
+    uint8_t used, rsv[3];
+    uint8_t param[NINST][NPARAM];
+    uint8_t send[NINST][NSEND];
+    uint8_t duck[NINST];
+    int8_t semis[NINST];
+} kit_t;
+
+static uint8_t blob[BLOB_MAX] __attribute__((section(".pool")));
+static kit_t kits[NKIT];
+static st_head_t slot_head[NSLOT];
+static uint32_t work_seq, work_crc, kits_seq;
+static uint8_t proj_id;                /* the project being worked on */
+
+static uint32_t crc32(const uint8_t *p, uint32_t n)
+{
+    uint32_t c = 0xFFFFFFFFu, k;
+    while (n--) {
+        c ^= *p++;
+        for (k = 0; k < 8u; k++)
+            c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1u)));
+    }
+    return ~c;
+}
+
+static int st_read_head(uint32_t at, st_head_t *h)
+{
+    const uint8_t *p = plat_data(at);
+    if (!p)
+        return 0;
+    memcpy(h, p, sizeof *h);
+    if (h->magic != ST_MAGIC || h->ver != ST_VER || h->len > BLOB_MAX - sizeof *h)
+        return 0;
+    return crc32(p + sizeof *h, h->len) == h->crc;
+}
+
+static int st_write(uint32_t at, uint32_t nsect, st_head_t *h, const uint8_t *body, uint32_t len)
+{
+    uint32_t s, need = (len + sizeof *h + SECT - 1u) / SECT;
+    if (need > nsect)
+        return -1;
+    h->magic = ST_MAGIC;
+    h->ver = ST_VER;
+    h->len = len;
+    h->crc = crc32(body, len);
+    for (s = 0; s < need; s++)
+        if (plat_data_erase(at + s * SECT))
+            return -2;
+    if (plat_data_write(at + sizeof *h, body, len))   /* the body first, the head last: a cut leaves no valid head */
+        return -3;
+    return plat_data_write(at, h, sizeof *h) ? -4 : 0;
+}
+
+/* -------------------------------------------------------------- the blob --- */
+static uint32_t put(uint32_t n, const void *src, uint32_t len)
+{
+    if (n + len <= BLOB_MAX - sizeof(st_head_t))
+        memcpy(blob + sizeof(st_head_t) + n, src, len);
+    return n + len;
+}
+
+static uint32_t ser_project(void)      /* the project into blob (after the head's room): its length */
+{
+    uint32_t n = 0, p, s, i, r;
+    uint8_t b = 0;
+    n = put(n, &proj_id, 1);
+    n = put(n, &song.bpm, 1);
+    n = put(n, &song.swing, 1);
+    n = put(n, &song.chain_len, 1);
+    n = put(n, song.chain, NPAT);
+    n = put(n, (const void *)&song.mute, 2);
+    n = put(n, (const void *)drum_param, sizeof drum_param);
+    n = put(n, (const void *)drum_send, sizeof drum_send);
+    n = put(n, (const void *)drum_duck, sizeof drum_duck);
+    n = put(n, ui.semis, sizeof ui.semis);
+    n = put(n, (const void *)glo_param, sizeof glo_param);
+    n = put(n, song.lfo, sizeof song.lfo);
+    for (p = 0; p < NPAT; p++) {       /* the patterns, sparse: their notes, effects and locks */
+        const pattern_t *q = &song.pat[p];
+        uint32_t cnt = 0, at = n;
+        n = put(n, &b, 1);             /* (the count, filled in below) */
+        for (s = 0; s < NSTEP; s++)
+            for (i = 0; i < NINST; i++)
+                if (q->n[s][i].flags & N_ON) {
+                    uint8_t e[7] = {(uint8_t)s, (uint8_t)i, q->n[s][i].flags, q->n[s][i].vel, (uint8_t)q->n[s][i].pitch,
+                                    (uint8_t)q->n[s][i].micro, q->n[s][i].roll};
+                    n = put(n, e, 7);
+                    cnt++;
+                }
+        b = (uint8_t)cnt;
+        put(at, &b, 1);
+        cnt = 0;
+        at = n;
+        n = put(n, &b, 1);
+        for (s = 0; s < NSTEP; s++)
+            for (r = 0; r < NROW; r++)
+                if (q->fx[s][r].fx & 0x7Fu) {
+                    uint8_t e[7] = {(uint8_t)s, (uint8_t)r, q->fx[s][r].fx, q->fx[s][r].v[0], q->fx[s][r].v[1],
+                                    q->fx[s][r].v[2], q->fx[s][r].v[3]};
+                    n = put(n, e, 7);
+                    cnt++;
+                }
+        b = (uint8_t)cnt;
+        put(at, &b, 1);
+        n = put(n, &q->nlock, 1);
+        n = put(n, q->lock, (uint32_t)q->nlock * sizeof(lock_t));
+    }
+    return n;
+}
+
+static int de_project(const uint8_t *d, uint32_t len)   /* a blob's body into the project */
+{
+    uint32_t n = 0, p, i, cnt;
+#define GET(dst, l) do { if (n + (l) > len) return -1; memcpy((void *)(dst), d + n, (l)); n += (l); } while (0)
+    seq_stop();
+    drum_silence();
+    seq_defaults();
+    GET(&proj_id, 1);
+    GET(&song.bpm, 1);
+    GET(&song.swing, 1);
+    GET(&song.chain_len, 1);
+    GET(song.chain, NPAT);
+    GET(&song.mute, 2);
+    GET(drum_param, sizeof drum_param);
+    GET(drum_send, sizeof drum_send);
+    GET(drum_duck, sizeof drum_duck);
+    GET(ui.semis, sizeof ui.semis);
+    GET(glo_param, sizeof glo_param);
+    GET(song.lfo, sizeof song.lfo);
+    for (p = 0; p < NPAT; p++) {
+        pattern_t *q = &song.pat[p];
+        uint8_t c, e[7];
+        GET(&c, 1);
+        for (cnt = 0; cnt < c; cnt++) {
+            GET(e, 7);
+            if (e[0] < NSTEP && e[1] < NINST) {
+                step_t *s = &q->n[e[0]][e[1]];
+                s->flags = e[2];
+                s->vel = e[3];
+                s->pitch = (int8_t)e[4];
+                s->micro = (int8_t)e[5];
+                s->roll = e[6];
+            }
+        }
+        GET(&c, 1);
+        for (cnt = 0; cnt < c; cnt++) {
+            GET(e, 7);
+            if (e[0] < NSTEP && e[1] < NROW) {
+                fxstep_t *f = &q->fx[e[0]][e[1]];
+                f->fx = e[2];
+                for (i = 0; i < 4u; i++)
+                    f->v[i] = e[3 + i];
+            }
+        }
+        GET(&q->nlock, 1);
+        if (q->nlock > NLOCK)
+            return -1;
+        GET(q->lock, (uint32_t)q->nlock * sizeof(lock_t));
+    }
+#undef GET
+    if (song.chain_len < 1u || song.chain_len > NPAT || song.bpm < 30u || song.bpm > 250u)
+        return -1;
+    play.pat = song.chain[0];
+    return 0;
+}
+
+/* ------------------------------------------------------------ the work --- */
+static void st_load_work(void)
+{
+    st_head_t a, b;
+    int va = st_read_head(WORK_A, &a), vb = st_read_head(WORK_B, &b);
+    uint32_t at;
+    if (!va && !vb)
+        return;
+    at = va && (!vb || a.seq >= b.seq) ? WORK_A : WORK_B;
+    {
+        st_head_t *h = at == WORK_A ? &a : &b;
+        if (de_project(plat_data(at) + sizeof *h, h->len) == 0) {
+            work_seq = h->seq;
+            work_crc = h->crc;
+        } else {                       /* a bad one: start afresh */
+            drum_defaults();
+            seq_defaults();
+            fx_defaults();
+        }
+    }
+}
+
+static void st_save_work(int force)
+{
+    uint32_t len = ser_project(), crc;
+    st_head_t h;
+    if (len > BLOB_MAX - sizeof h)
+        return;
+    crc = crc32(blob + sizeof h, len);
+    if (crc == work_crc && !force)
+        return;
+    memset(&h, 0, sizeof h);
+    h.kind = SK_LAST;
+    h.proj = proj_id;
+    h.seq = ++work_seq;
+    if (st_write(work_seq & 1u ? WORK_B : WORK_A, 6, &h, blob + sizeof h, len) == 0)
+        work_crc = crc;
+}
+
+/* ------------------------------------------------------------ the kits --- */
+static void st_load_kits(void)
+{
+    st_head_t a, b;
+    int va = st_read_head(KITS_A, &a), vb = st_read_head(KITS_B, &b);
+    uint32_t at;
+    memset(kits, 0, sizeof kits);
+    if (!va && !vb)
+        return;
+    at = va && (!vb || a.seq >= b.seq) ? KITS_A : KITS_B;
+    kits_seq = at == KITS_A ? a.seq : b.seq;
+    memcpy(kits, plat_data(at) + sizeof(st_head_t), sizeof kits);
+}
+
+static int st_save_kits(void)
+{
+    st_head_t h;
+    memset(&h, 0, sizeof h);
+    h.seq = ++kits_seq;
+    return st_write(kits_seq & 1u ? KITS_B : KITS_A, 2, &h, (const uint8_t *)kits, sizeof kits);
+}
+
+static void kit_from_now(kit_t *k)
+{
+    k->used = 1;
+    memcpy(k->param, (const void *)drum_param, sizeof k->param);
+    memcpy(k->send, (const void *)drum_send, sizeof k->send);
+    memcpy(k->duck, (const void *)drum_duck, sizeof k->duck);
+    memcpy(k->semis, ui.semis, sizeof k->semis);
+}
+
+static void kit_to_now(const kit_t *k)
+{
+    memcpy((void *)drum_param, k->param, sizeof k->param);
+    memcpy((void *)drum_send, k->send, sizeof k->send);
+    memcpy((void *)drum_duck, k->duck, sizeof k->duck);
+    memcpy(ui.semis, k->semis, sizeof k->semis);
+}
+
+static int kit_count(void)
+{
+    int i, n = 0;
+    for (i = 0; i < (int)NKIT; i++)
+        n += kits[i].used;
+    return n;
+}
+
+static int kit_nth(int n)              /* the n-th kit in use (0 ..), its index; -1 none */
+{
+    int i;
+    for (i = 0; i < (int)NKIT; i++)
+        if (kits[i].used && n-- == 0)
+            return i;
+    return -1;
+}
+
+/* ------------------------------------------------------------ the slots --- */
+static void st_scan_slots(void)
+{
+    uint32_t i;
+    for (i = 0; i < NSLOT; i++)
+        if (!st_read_head(SLOT0 + i * BLOB_MAX, &slot_head[i]))
+            slot_head[i].kind = SK_NONE;
+}
+
+static int slot_free(void)
+{
+    uint32_t i;
+    for (i = 0; i < NSLOT; i++)
+        if (slot_head[i].kind == SK_NONE)
+            return (int)i;
+    return -1;
+}
+
+static int st_save_slot(int kind)      /* the project now into a slot: 0 ok, -1 none free, -2 too big / flash */
+{
+    int i, snap = 0;
+    uint32_t len, k;
+    st_head_t h;
+    if (kind == SK_LAST)               /* a project's last state replaces its previous one */
+        for (k = 0; k < NSLOT; k++)
+            if (slot_head[k].kind == SK_LAST && slot_head[k].proj == proj_id) {
+                i = (int)k;
+                goto have;
+            }
+    i = slot_free();
+    if (i < 0)
+        return -1;
+have:
+    for (k = 0; k < NSLOT; k++)
+        if (slot_head[k].kind == SK_SNAP && slot_head[k].proj == proj_id && slot_head[k].snap >= snap)
+            snap = slot_head[k].snap + 1;
+    len = ser_project();
+    if (len > BLOB_MAX - sizeof h)
+        return -2;
+    memset(&h, 0, sizeof h);
+    h.kind = (uint8_t)kind;
+    h.proj = proj_id;
+    h.snap = (uint8_t)(kind == SK_SNAP ? snap : 0);
+    h.seq = ++work_seq;
+    if (st_write(SLOT0 + (uint32_t)i * BLOB_MAX, 6, &h, blob + sizeof h, len))
+        return -2;
+    slot_head[i] = h;
+    return 0;
+}
+
+static int st_load_slot(int i)
+{
+    const st_head_t *h = &slot_head[i];
+    if (h->kind == SK_NONE)
+        return -1;
+    return de_project(plat_data(SLOT0 + (uint32_t)i * BLOB_MAX) + sizeof *h, h->len);
+}
+
+static void st_delete_slot(int i)
+{
+    uint32_t s;
+    for (s = 0; s < 6u; s++)
+        plat_data_erase(SLOT0 + (uint32_t)i * BLOB_MAX + s * SECT);
+    slot_head[i].kind = SK_NONE;
+}
+
+static void st_init(void)
+{
+    st_load_kits();
+    st_scan_slots();
+    st_load_work();
+}
