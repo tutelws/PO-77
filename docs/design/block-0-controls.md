@@ -1,24 +1,24 @@
-# ТЗ FM-1 Drum Firmware — Блок 0: база, железо, управление
+# FM-1 Drum Firmware spec — Block 0: base, hardware, controls
 
-Статус: согласовано 2026-11-26 (ред. 8).
+Status: agreed 2026-11-26 (rev. 8), updated 2026-11-28.
 
-## 0.1 База и инструменты разработки
-- Железо: M-VAVE FM-1. Чип JieLi AC791N (CPU pi32v2), флеш 1 МиБ на прошивку и данные, экран 240×240, аудио 44,1 кГц. 7 энкодеров + аналоговый MASTER, 14 кнопок (на корпусе: FX, SEL, ENV, LFO, EDIT, GLO, HOME, SAVE, ARP, SEQ, PLAY, REC + 2 октавные; в коде FM1 Open кнопка SEL называется SCL), 27 клавиш (16 белых, 11 чёрных группами 3+2+3+2+1). Светодиоды на всех 41 кнопке/клавише.
-- Нижний слой — felucca-bsp (MPL-2.0), аппаратный слой прошивок сообщества (Felucca, Hortator и др.). Официальный FM1 Open — только как справочник. Интерфейс, секвенсор, движки, данные — пишем с нуля.
-- Сборка: Linux-тулчейн JieLi (clang 4.0.1 для pi32v2) + три файла JieLi AC79 SDK. Подробности — `status-dev-setup.md`.
-- Разработка и тесты: эмулятор сообщества fm1-emu / fm1-live (headless: скрипт нажатий, снимок панели и LED, запись звука).
-- Прошивка на железо — только после MVP. Откат: M-VAVE updater, M-Flasher (на FM-1 ещё не проверен), FM-1 Transporter. Перед первой прошивкой — полный бэкап.
+## 0.1 Base and development tools
+- Hardware: M-VAVE FM-1. JieLi AC791N chip (pi32v2 CPU), 1 MiB of flash for firmware and data, 240×240 screen, 44.1 kHz audio. 7 encoders + the analog MASTER pot, 14 buttons (on the case: FX, SEL, ENV, LFO, EDIT, GLO, HOME, SAVE, ARP, SEQ, PLAY, REC + 2 octave buttons; FM1 Open's code calls SEL "SCL"), 27 keys (16 white, 11 black in groups of 3+2+3+2+1). LEDs on all 41 buttons/keys.
+- The lowest layer is felucca-bsp (MPL-2.0), the hardware layer of the community firmwares (Felucca, Hortator and others). The official FM1 Open is a reference only. The interface, sequencer, engines and data are written from scratch.
+- Build: JieLi's Linux toolchain (clang 4.0.1 for pi32v2) + three files of the JieLi AC79 SDK. Details: `status-dev-setup.md`.
+- Development and tests: the community emulator fm1-emu / fm1-live (headless: a script of presses, a picture of the panel and LEDs, recorded sound).
+- Flashing the hardware only after the MVP. Rollback: M-VAVE updater, M-Flasher (not yet tried on the FM-1), FM-1 Transporter. A full backup before the first flash.
 
-## 0.2 Структура данных
-- **Проект (SEQ)**: до 16 паттернов по 16 шагов + копия кита. Снапшотов нет: проект — это одна сохранённая версия.
-- **Паттерн**: 16 шагов; любое сочетание инструментов на шаге; внутри инструмента полифонии нет. Длинный звук звучит дальше своего шага; повторный удар того же инструмента быстро гасит прошлый (5–10 мс) — для всех, включая райзер.
-- **Кит**: 11 инструментов + последний питч каждого. Проект хранит копию кита; библиотека китов — пресеты.
-- **Хранение**: 13 слотов проектов по 16 КБ (вместо снапшотов), 16 китов; текущая работа сохраняется сама. Проект, который не влезает в слот, — «TOO BIG TO SAVE».
-- Лимиты — по свободному флешу. При переполнении: «Delete at least one KIT/SEQ pls :3».
-- UNDO/REDO — в ОЗУ.
+## 0.2 Data
+- **Project (SEQ)**: up to 16 patterns of 16 steps + a copy of the kit. No snapshots: a project is one saved version.
+- **Pattern**: 16 steps; any combination of instruments on a step; no polyphony within an instrument. A long sound rings past its step; a new hit of the same instrument quickly fades the previous one (5–10 ms) — for all, the riser included.
+- **Kit**: 11 instruments + each one's last pitch. A project keeps a copy of its kit; the kit library holds the presets.
+- **Storage**: 13 project slots of 16 KB (instead of snapshots), 16 kits; the current work is saved by itself. A project that does not fit a slot: "TOO BIG TO SAVE".
+- Limits follow the free flash. When full: "Delete at least one KIT/SEQ pls :3".
+- UNDO/REDO lives in RAM.
 
-## 0.3 Инструменты (чёрные клавиши)
-| # | Группа | Инструмент | Движок |
+## 0.3 Instruments (black keys)
+| # | Group | Instrument | Engine |
 |---|---|---|---|
 | 1 | A | Kick | MEMBRANE (KICK) |
 | 2 | A | 808 | MEMBRANE (808) |
@@ -28,81 +28,82 @@
 | 6 | C | Closed Hat | METAL |
 | 7 | C | Open Hat | METAL |
 | 8 | C | Cymbal | METAL |
-| 9 | D | Lo-fi тарелка | TRASH |
+| 9 | D | Lo-fi cymbal | TRASH |
 | 10 | D | Riser | RISER |
 | 11 | E | Bass | BASS |
 
-Чёрные клавиши выбирают и играют инструмент из любого меню, кроме ARP.
+The black keys choose and play an instrument from any menu but ARP.
 
-## 0.4 Энкодеры
-- **MASTER** — громкость, всегда (в том числе в диалогах).
-- **SELECT** — BPM; в браузере — проекты; в GLO с зажатым инструментом — посыл.
-- **ALGORITHM** — Swing.
-- **PRESET** — киты (вправо библиотека с прослушиванием, назад текущий, влево «Create new KIT?»; изменённый кит — сохранить? → перезаписать?).
-- **4 правых** — параметры текущей страницы.
+## 0.4 Encoders
+- **MASTER** — volume, always (dialogs included).
+- **SELECT** — BPM; in the browser, the projects; on GLO with an instrument held, its send.
+- **ALGORITHM** — swing.
+- **PRESET** — kits (right: the library, auditioned; back: the current one; left: "Create new KIT?"; a changed kit: save it? → overwrite?).
+- **The 4 right knobs** — the current page's parameters.
 
-## 0.5 Кнопки
-- **HOME**: нажать — главный экран, выход из ARP. Зажать + октава — UNDO/REDO в ARP. Зажать + крутить SELECT — тема HOME (пасхалка).
-- **ARP**: toggle хроматического режима выбранного инструмента; октавы — октавы.
-- **SEQ**: нажать — режим редактирования шагов. В режиме SEQ: тап по белой — mute/unmute шага текущего инструмента (пустой шаг — поставить инструмент); зажать белую — шаг выбран, пока держишь: ручки пишут локи, чёрные — мультивыбор, EDIT — STEP EDIT (шаг остаётся выбранным после отпускания).
-  - Зажать SEQ + белые (в любом режиме) — порядок паттернов, пока SEQ зажата: тапы по одной, повторы можно, до 16.
-  - Зажать SEQ + SELECT — паттерн для редактирования (на экране «EDIT n»); порядок не сбрасывается. Новый порядок возвращает клавиши к играющему паттерну.
-  - Зажать SEQ + чёрная — mute/unmute инструмента (везде).
-  - Зажать SEQ + EDIT — экран VELOCITY текущего инструмента в этом паттерне (0.13). Зажать + OCT+ — копирование паттерна; зажать + OCT− — очистка паттерна.
-- **REC**: toggle. Белые — поставить/снять шаг текущего инструмента. В игре чёрные (HOME) или клавиши (ARP) пишут вживую с квантайзом. Сохраняется при HOME↔ARP, выключается при входе в SEQ.
-- **EDIT**: шаг + EDIT — «STEP EDIT» (микросдвиг, roll 0–16, pitch, velocity; микросдвиг — K1 или SELECT). Зажать в игре — Performance FX на белых (блок 3). Нажать — «PERFORMANCE FX SEQ» (mute/unmute точек).
-- **FX / SEL (страница ENGINE) / ENV / LFO** — страницы правых энкодеров.
-- **LFO**: зажать LFO + покрутить параметр — создаётся LFO. Страница: SELECT листает LFO; Rate (часть хода синхр., часть свободно, как OP-1 Field), Shape, Depth, Target. Октава вниз — удалить. Из SEQ — LFO на шаг.
-- **GLO**: нажать — страницы глобальных эффектов по кругу. Зажать — браузер проектов (один список: SELECT — проект, OCT+ — загрузить / новый, OCT− — удалить; уходя из проекта, он сохраняется в свой слот).
-- **SAVE**: нажать — сохранить проект в его слот (диалог); зажать — сохранить кит.
-- **PLAY** — старт/стоп. Каждый старт начинает цепочку паттернов с первого.
-- **Октавные**: одиночное нажатие вне ARP и диалогов — UNDO (вниз) / REDO (вверх); срабатывает на отпускании, если за время нажатия не была зажата другая клавиша. В аккорде с зажатой клавишей/кнопкой: OCT− — удаление, OCT+ — копирование.
+## 0.5 Buttons
+- **HOME**: tap — the main screen, leaves ARP. Hold + an octave button — UNDO/REDO in ARP. Hold + turn SELECT — the HOME theme (easter egg).
+- **ARP**: toggles the chosen instrument's chromatic mode; the octave buttons change octave.
+- **SEQ**: tap — step editing mode. In SEQ mode: tap a white key — mute/unmute the current instrument's step (an empty step gets the instrument); hold a white key — the step is chosen while held: the knobs write locks, black keys multi-select, EDIT opens STEP EDIT (the step stays chosen after release).
+  - Hold SEQ + white keys (in any mode) — the pattern order, while SEQ is held: one tap each, repeats allowed, up to 16.
+  - Hold SEQ + SELECT — the pattern to edit ("EDIT n" on the screen); the order is kept. A new order brings the keys back to the playing pattern.
+  - Hold SEQ + black key — mute/unmute the instrument (anywhere).
+  - Hold SEQ + EDIT — the VELOCITY screen for the current instrument in this pattern (0.13).
+  - Hold SEQ + OCT+ — copy the pattern; hold SEQ + OCT− — clear the pattern.
+- **REC**: toggle. White keys set/clear a step of the current instrument. While playing, black keys (HOME) or the keys (ARP) record live, quantized. Kept across HOME↔ARP, turned off when entering SEQ.
+- **EDIT**: step + EDIT — "STEP EDIT" (micro-timing, roll 0–16, pitch, velocity; micro-timing on K1 or SELECT). Held while playing — Performance FX on the white keys (block 3). Tap — "PERFORMANCE FX SEQ" (mute/unmute the dots).
+- **FX / SEL (the ENGINE page) / ENV / LFO** — pages of the right knobs.
+- **LFO**: hold LFO + turn a parameter — an LFO is created. Its page: SELECT goes through the LFOs; Rate (part of the travel synced, part free, as on the OP-1 Field), Shape, Depth, Target. OCT− deletes. From SEQ — an LFO on the step.
+- **GLO**: tap — the global effects' pages in turn. Hold — the project browser (one list: SELECT — a project, OCT+ — load / new, OCT− — delete; a project left is saved into its slot).
+- **SAVE**: tap — save the project into its slot (a dialog); hold — save the kit.
+- **PLAY** — start/stop. Each start begins the pattern chain from the first.
+- **Octave buttons**: alone, outside ARP and dialogs — UNDO (down) / REDO (up); on release, if nothing else was pressed meanwhile. In a chord with a key/button held: OCT− deletes, OCT+ copies.
 
 ## 0.6 UNDO/REDO
-- Пошаговая запись (REC + белые): отмена по одному шагу.
-- Живая запись (REC в HOME или ARP): каждый круг паттерна — отдельный тейк, UNDO стирает последний круг. В цепочке паттернов — по паттерну.
-- Копирование и все удаления отменяются через UNDO.
-- В диалогах UNDO нет.
+- Step entry (REC + white keys): undone one step at a time.
+- Live recording (REC on HOME or in ARP): each pass of the pattern is a take; UNDO erases the last pass. In a pattern chain — per pattern.
+- Copies and all deletions are undone with UNDO.
+- No UNDO in dialogs.
 
-## 0.7 Запись поверх цепочки паттернов
-- Живая запись идёт по всей длине цепочки; каждый паттерн получает свою часть тейка.
-- Белые клавиши показывают играющий паттерн; на экране «PAT n/N».
+## 0.7 Recording over a pattern chain
+- Live recording runs over the whole chain; each pattern gets its part of the take.
+- The white keys show the playing pattern; "PAT n/N" on the screen.
 
-## 0.8 Удаление (всё на OCT−, как аккорд)
-- Срабатывает только когда обе клавиши зажаты одновременно (как Ctrl+Shift), без порога по времени и в любом порядке нажатия.
-- Шаг целиком: белая + OCT−.
-- Инструмент в текущем паттерне: чёрная + OCT− (вне ARP). Нажатие чёрной само по себе проигрывает звук, как обычно.
-- Паттерн: SEQ + OCT−.
-- LFO: OCT− на странице LFO.
-- Проект: OCT− в браузере (с подтверждением).
-- Шаги и паттерны удаляются без диалога (страховка — UNDO).
+## 0.8 Deleting (all on OCT−, as a chord)
+- Works only when both are held at once (like Ctrl+Shift), with no time threshold and in any order.
+- A whole step: white key + OCT−.
+- An instrument in the current pattern: black key + OCT− (outside ARP). A black key alone plays its sound as usual.
+- A pattern: SEQ + OCT−.
+- An LFO: OCT− on the LFO page.
+- A project: OCT− in the browser (confirmed).
+- Steps and patterns go without a dialog (UNDO is the safety net).
 
-## 0.9 Мультивыбор (только STEP EDIT)
-- На шаге тапами по очереди выделяем инструменты; отсутствующие на шаге не горят.
-- Пропорциональное движение параметров.
+## 0.9 Multi-select (STEP EDIT only)
+- On a step, tap instruments in turn to select them; those not on the step stay dark.
+- Parameters move proportionally.
 
-## 0.10 Диалоги
-- Модальные: пока нет ответа, работают только октавные (вниз «нет», вверх «да») и MASTER.
+## 0.10 Dialogs
+- Modal: until answered, only the octave buttons (down "no", up "yes") and MASTER work.
 
-## 0.11 Индикация и подсказки
-- Название экрана — наше название меню; в подсказках — реальные названия кнопок с корпуса.
-- 3 уровня яркости + мигание (программный ШИМ; аппаратно LED — только вкл/выкл).
+## 0.11 Lights and hints
+- A screen's title is our menu name; hints use the real button names from the case.
+- 3 brightness levels + blinking (software PWM; the LEDs are on/off in hardware).
 
-| Яркость | Что показывает |
+| Brightness | What it shows |
 |---|---|
-| Яркая | Бегущий шаг (только во время игры); выбранный для правки шаг (как каретка); в ARP — последняя сыгранная нота; текущий инструмент (все выделенные; в ARP тоже); кнопки текущего меню и всего пути вложенности (например SEQ + EDIT + клавиша шага) |
-| Средняя | Шаги с текущим инструментом |
-| Тусклая | Шаги, где есть любой другой инструмент; паттерны с данными (SEQ зажат) |
-| Мигание | Играющий паттерн (SEQ зажат) |
+| Bright | The running step (only while playing); the step being edited (as a cursor); in ARP, the last note played; the current instrument (all selected ones; in ARP too); the buttons of the current menu and its whole path (e.g. SEQ + EDIT + the step key) |
+| Mid | Steps with the current instrument |
+| Dim | Steps with any other instrument; patterns with data (SEQ held) |
+| Blinking | The playing pattern (SEQ held) |
 
-## 0.12 Копирование паттерна
-- SEQ + OCT+ — копия текущего паттерна в первую свободную ячейку; на экране «COPIED 3 → 7».
-- Свободных ячеек нет — ничего не происходит.
+## 0.12 Pattern copy
+- SEQ + OCT+ — the current pattern copied into the first free slot; "COPIED 3 → 7" on the screen.
+- No free slot — nothing happens.
 
 ## 0.13 VELOCITY (SEQ + EDIT)
-- Работает на текущий инструмент в редактируемом паттерне; сканирует все его удары.
-- K1 — форма (паттерн громкостей): ACCENT 4, OFFBEAT, BACKBEAT, EIGHTHS, GHOSTS, HALF TIME, 3-3-2, GALLOP, CRESCENDO, FADE, SWELL, HUMANIZE, FLAT. На экране — точки, как в секвенсоре OP-1 Field: размер = уровень, цветные — где есть удар.
-- K2 / K3 / K4 — velocity уровней HIGH / MID / LOW (по умолчанию 127 / 85 / 45, запоминаются между заходами).
-- SELECT — «RUSHING OR DRAGGING?!»: сдвиг всех ударов инструмента от бита, −11…+11 /24 шага (поверх их микросдвига).
-- Изменения слышны сразу. OCT+ — применить, OCT− — отменить, без диалога, с возвратом на прошлый экран. Уход с экрана другой кнопкой или выбор другого инструмента — диалог «APPLY VELOCITY?».
-- Применённое снимается одним UNDO.
+- Works on the current instrument in the pattern being edited; goes through all its hits.
+- K1 — the shape (a pattern of levels): ACCENT 4, OFFBEAT, BACKBEAT, EIGHTHS, GHOSTS, HALF TIME, 3-3-2, GALLOP, CRESCENDO, FADE, SWELL, HUMANIZE, FLAT. Shown as dots, as in the OP-1 Field's sequencer: size = level, coloured where there is a hit.
+- K2 / K3 / K4 — the velocity of the HIGH / MID / LOW levels (127 / 85 / 45 by default, remembered between visits).
+- SELECT — "RUSHING OR DRAGGING?!": all the instrument's hits moved off the beat, −11…+11 /24 of a step (on top of their own micro-timing).
+- Changes are heard at once. OCT+ applies, OCT− cancels, with no dialog, back to the previous screen. Leaving with another button or choosing another instrument asks "APPLY VELOCITY?".
+- What was applied is undone with one UNDO.

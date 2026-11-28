@@ -1,40 +1,40 @@
-# ТЗ FM-1 Drum Firmware — Блок 4: UI и экраны
+# FM-1 Drum Firmware spec — Block 4: UI and screens
 
-Статус: черновик 2026-11-26.
+Status: draft 2026-11-26.
 
-## 4.1 Общий стиль
-- Меню (ENGINE, ENV, FX, LFO, STEP EDIT, GLO, браузер): чистый стиль TE / OP-XY — чёрный фон, мало ярких цветов, мелкий аккуратный шрифт, много воздуха.
-- У каждой из 4 правых ручек свой цвет; параметр на экране подписан тем же цветом.
-- Название экрана — наше название меню; в подсказках — реальные названия кнопок с корпуса.
+## 4.1 General style
+- Menus (ENGINE, ENV, FX, LFO, STEP EDIT, GLO, the browser): the clean TE / OP-XY style — black background, few bright colours, a small neat font, lots of air.
+- Each of the 4 right knobs has its own colour; its parameter is labelled on the screen in the same colour.
+- A screen's title is our menu name; hints use the real button names from the case.
 
 ## 4.2 HOME
-Раскладка 240×240:
-- Верх: тонкая строка статуса — имя кита, BPM, PAT n/N, индикатор REC.
-- Центр: анимация на весь экран.
-- Низ: 16 точек шагов с бегущим шагом.
+Layout, 240×240:
+- Top: a thin status line — the kit's name, BPM, PAT n/N, the REC indicator.
+- Centre: a full-screen animation.
+- Bottom: 16 step dots with the running step.
 
-Анимация берёт данные напрямую из секвенсора и движков (какой инструмент ударил, velocity, огибающая) — без анализа звука. 11 объектов стоят группами 3+2+3+2+1, как чёрные клавиши; выбранный инструмент выделен.
+The animation takes its data straight from the sequencer and the engines (which instrument hit, velocity, envelope) — no audio analysis. The 11 objects stand in groups of 3+2+3+2+1, like the black keys; the chosen instrument is highlighted.
 
-### Две темы (пасхалка)
-Переключение: зажать HOME + крутить SELECT. Выбор — глобальная настройка устройства, не проекта. Архитектура допускает добавление новых тем.
+### Two themes (easter egg)
+Switched by holding HOME and turning SELECT. The choice is a device setting, not a project's. More themes can be added.
 
-**Тема 1 — «Созвездие» (TE, по умолчанию).** Игривые яркие фигуры на чёрном:
-кик — ударная волна-кольцо; 808 — вибрирующая волна; томы — капли; клэп — разлёт осколков; снейр — щелчок; хэты — искры; тарелки — мерцающая пыль; lo-fi тарелка — глитч; райзер — линия вверх; бас — синусоида внизу.
+**Theme 1 — "Constellation" (TE, the default).** Playful bright shapes on black:
+kick — a shock-wave ring; 808 — a vibrating wave; toms — drops; clap — flying shards; snare — a click; hats — sparks; cymbals — shimmering dust; lo-fi cymbal — a glitch; riser — a line going up; bass — a sine wave at the bottom.
 
-**Тема 2 — «UMAMI» (по мотивам атмосферы Interface Джастина Томчука).** Тёмное пустое пространство, полосы развёртки, свет — главный инструмент:
-кик — вспышка, освещающая всё пространство; 808 — дрожащий гаснущий гул; томы — лампы по очереди; клэп/снейр — щелчок выключателя; хэты — мерцание неисправной лампы; тарелки — оседающая пыль; lo-fi тарелка — объект распадается на пиксели; райзер — свет приближается из глубины; бас — колышущийся «пол».
-На стопе сцена «засыпает», изредка — короткие загадочные фразы. Намеренно низкий fps (12–15) как часть эстетики.
-Берём настроение и приёмы, не персонажей автора.
+**Theme 2 — "UMAMI" (after the mood of Justin Tomchuk's Interface).** A dark empty space, scan lines, light as the main instrument:
+kick — a flash lighting the whole space; 808 — a trembling fading hum; toms — lamps in turn; clap/snare — a switch clicking; hats — a faulty lamp flickering; cymbals — settling dust; lo-fi cymbal — an object falling apart into pixels; riser — light approaching from the depth; bass — a swaying "floor".
+When stopped the scene "falls asleep", with short cryptic phrases now and then. A deliberately low frame rate (12–15 fps) as part of the look.
+We take the mood and the techniques, not the author's characters.
 
-### Реакция на Performance FX (обе темы)
-CRUSH / LO-RATE — пикселизация; TAPE STOP — замедление и проседание; ROLL / REPEAT — повтор кадров; LP / HP — затемнение, размытие, контур; WARBLE — волна; SHUFFLE — объекты меняются местами.
+### Reacting to Performance FX (both themes)
+CRUSH / LO-RATE — pixelation; TAPE STOP — slowing and sagging; ROLL / REPEAT — repeated frames; LP / HP — darkening, blur, outline; WARBLE — a wave; SHUFFLE — objects swap places.
 
-## 4.3 Ограничения
-- Звук всегда в приоритете: при нагрузке анимация снижает fps.
-- Перерисовываются только изменившиеся участки экрана.
-- Цель: 25–30 fps для темы 1, 12–15 fps для темы 2.
+## 4.3 Limits
+- Sound always comes first: under load the animation lowers its frame rate.
+- Only the parts of the screen that changed are redrawn.
+- Target: 25–30 fps for theme 1, 12–15 fps for theme 2.
 
-## Открыто
-- Тема UMAMI: уровень жути (уютно-странно ↔ реально не по себе).
-- Тема UMAMI: объекты абстрактные (сферы, лампы) или «живые» (глаза, силуэты, существа из простых фигур).
-- Мокапы трёх состояний HOME для каждой темы: удар кика, ролл, CRUSH.
+## Open
+- UMAMI: how eerie (cosy-strange ↔ really unsettling).
+- UMAMI: abstract objects (spheres, lamps) or "living" ones (eyes, silhouettes, creatures of simple shapes).
+- Mock-ups of three HOME states per theme: a kick hit, a roll, CRUSH.

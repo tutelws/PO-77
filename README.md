@@ -1,49 +1,50 @@
 # FM1 OP-69
 
-Кастомная прошивка драм-машины для M-VAVE FM-1: 11 синтезированных инструментов, 16-шаговый секвенсор с цепочками паттернов и Performance Mode, где сыгранные эффекты записываются на шаги (по мотивам PO-12, роллы — по мотивам CyDrums Dash, звук — ориентир Erica Synths Pērkons HD-01 и Syntakt).
+Custom drum-machine firmware for the M-VAVE FM-1: 11 synthesized instruments, a 16-step sequencer with pattern chains, and a Performance Mode where the effects you play are recorded onto the steps (after the PO-12; rolls after the CyDrums Dash; the sound aims at the Erica Synths Pērkons HD-01 and the Syntakt).
 
-Лицензия: GPL-3.0-only. Построено на [fm1-base](https://github.com/charlesvestal/fm1-base) и [felucca-bsp](https://github.com/hugelton/felucca-bsp) (MPL-2.0).
+Licence: GPL-3.0-only. Built on [fm1-base](https://github.com/charlesvestal/fm1-base) and [felucca-bsp](https://github.com/hugelton/felucca-bsp) (MPL-2.0).
 
-## Статус: всё из ТЗ реализовано (первая версия), проверено в симуляторе и эмуляторе
+## Status: everything in the spec is implemented (first version), tested in the simulator and the emulator
 
-- **11 инструментов** на чёрных клавишах, 7 движков: MEMBRANE (KICK / 808 / TOM), CLAP, SNARE, METAL (C.HAT / O.HAT / CYMBAL, закрытый глушит открытый), TRASH (LO-FI), RISER, BASS. Страницы **SEL / ENV / FX** на KNOB1–4, у каждого движка свои параметры и график удара.
-- **Секвенсор**: 16 паттернов × 16 шагов, цепочки (SEQ + белые), BPM (SELECT), свинг (ALGORITHM). **REC**: белые — пошаговая запись, чёрные — живая с квантайзом. Микросдвиг, роллы, pitch, velocity на шаге (STEP EDIT), p-lock'и, мультивыбор с пропорциональными ручками.
-- **UNDO/REDO** на октавах (тейк = круг паттерна), удаление аккордами с OCT−, копия паттерна SEQ + OCT+, mute инструмента SEQ + чёрная, mute шага тапом в режиме SEQ (зажать шаг — правка), SEQ + SELECT — паттерн для правки, SEQ + EDIT — экран VELOCITY (формы акцентов, 3 уровня, RUSHING OR DRAGGING?!).
-- **Performance FX**: EDIT + белые, 16 эффектов в 4 рядах, ручки во время удержания, запись на шаги с REC, экран PERF FX SEQ с mute. Роллы в стиле Dash (рампы velocity и питча, ускорение).
-- **GLO**: DELAY, REVERB, LO-FI на посылах (чёрные + SELECT), COMP / DRIVE и SIDECHAIN от бочки на мастере.
-- **LFO**: зажать LFO + крутить параметр; на инструмент или на шаг; страница LFO (SELECT выбор, OCT− удалить).
-- **Хранение**: работа сохраняется сама, SAVE — проект в свой слот (13 слотов), SAVE долго — кит в библиотеку, PRESET — киты, GLO долго — проекты. Диалоги на октавах.
-- **HOME**: темы «Созвездие» и «UMAMI» (HOME + SELECT), реагируют на удары и Performance FX.
-- Нагрузка в эмуляторе: ~31 % CPU на полном бите с ревером и дилеем.
+- **11 instruments** on the black keys, 7 engines: MEMBRANE (KICK / 808 / TOM), CLAP, SNARE, METAL (C.HAT / O.HAT / CYMBAL, the closed hat chokes the open one), TRASH (LO-FI), RISER, BASS. Pages **SEL / ENV / FX** on KNOB1–4; each engine has its own parameters and a drawing of its hit.
+- **Sequencer**: 16 patterns × 16 steps, chains (SEQ + white keys), BPM (SELECT), swing (ALGORITHM). **REC**: white keys enter steps, black keys record live, quantized. Per-step micro-timing, rolls, pitch, velocity (STEP EDIT), parameter locks, multi-select with proportional knobs.
+- **UNDO/REDO** on the octave buttons (a take = one pass of a pattern), deleting with OCT− chords, pattern copy with SEQ + OCT+, instrument mute with SEQ + black key, step mute by tapping it in SEQ mode (hold a step to edit it), SEQ + SELECT picks the pattern to edit, SEQ + EDIT opens the VELOCITY screen (accent shapes, 3 levels, RUSHING OR DRAGGING?!).
+- **Performance FX**: EDIT + white keys, 16 effects in 4 rows, knobs while held, recorded onto steps with REC, the PERF FX SEQ screen with mutes. Dash-style rolls (velocity and pitch ramps, acceleration).
+- **GLO**: DELAY, REVERB, LO-FI on sends (black keys + SELECT), COMP / DRIVE and SIDECHAIN from the kick on the master.
+- **LFO**: hold LFO and turn a parameter; per instrument or per step; the LFO page (SELECT chooses, OCT− deletes).
+- **Storage**: the work is saved by itself; SAVE saves the project into its slot (13 slots), SAVE held saves the kit to the library, PRESET browses kits, GLO held opens the projects. Dialogs answer on the octave buttons.
+- **HOME**: themes "Constellation" and "UMAMI" (HOME + SELECT), reacting to hits and Performance FX.
+- Load in the emulator: ~31 % CPU on a full beat with reverb and delay.
 
 ![HOME](docs/img/home_hit.png) ![ENGINE](docs/img/engine_kick.png) ![ENV](docs/img/env_tom.png)
 
-## Сборка
+## Building
 
 ```
 git clone --recursive https://github.com/tutelws/fm1-op-69
-./build.sh            # прошивка: app/build/op69.fwsc
-./build.sh --host     # симулятор на компьютере + тесты (app/tests/*.txt)
+./build.sh            # firmware: app/build/op69.fwsc
+./build.sh --host     # simulator on the computer + tests (app/tests/*.txt)
 ```
 
-Нужны Linux-тулчейн JieLi и три файла JieLi AC79 SDK — см. [base/README.md](base/README.md) и [статус окружения](docs/design/status-dev-setup.md). Проверка на «железе» — в эмуляторе [fm1-live](https://github.com/joakimeriksson/fm1-emu): `fm1-live --fwsc app/build/op69.fwsc`.
+Needs JieLi's Linux toolchain and three files of the JieLi AC79 SDK: see [base/README.md](base/README.md) and the [development status](docs/design/status-dev-setup.md). To try it as hardware, use the [fm1-live](https://github.com/joakimeriksson/fm1-emu) emulator: `fm1-live --fwsc app/build/op69.fwsc`.
 
-## Структура
+## Layout
 
-| Путь | Что |
+| Path | What |
 |---|---|
-| `app/ui.c`, `app/ui_draw.c` | интерфейс: клавиши, кнопки, ручки, подсветка; экраны |
-| `app/store.c` | флеш: работа, киты, проекты |
-| `app/dsp/drum.c` | звук: 7 движков, фильтр и драйв на инструменте, микс |
-| `app/dsp/seq.c`, `fx.c`, `lfo.c` | секвенсор, эффекты (GLO и Performance FX), LFO |
-| `app/tests/` | сценарии для симулятора (нажатия, снимки экрана, звук) |
-| `base/` | fm1-base (подмодуль) |
-| `docs/design/` | ТЗ |
+| `app/ui.c`, `app/ui_draw.c` | the interface: keys, buttons, knobs, lights; the screens |
+| `app/vel.c` | the VELOCITY screen |
+| `app/store.c` | flash: the work, kits, projects |
+| `app/dsp/drum.c` | sound: 7 engines, per-instrument filter and drive, the mix |
+| `app/dsp/seq.c`, `fx.c`, `lfo.c` | the sequencer, effects (GLO and Performance FX), LFOs |
+| `app/tests/` | simulator scripts (presses, screenshots, sound) |
+| `base/` | fm1-base (submodule) |
+| `docs/design/` | the spec |
 
-## Документация
+## Documentation
 
-- [Блок 0 — база, железо, управление](docs/design/block-0-controls.md)
-- [Блок 2 — движки и эффекты](docs/design/block-2-engines.md)
-- [Блок 3 — Performance FX](docs/design/block-3-performance-fx.md)
-- [Блок 4 — UI и экраны](docs/design/block-4-ui-screens.md)
-- [Статус разработки и окружение](docs/design/status-dev-setup.md)
+- [Block 0 — base, hardware, controls](docs/design/block-0-controls.md)
+- [Block 2 — engines and effects](docs/design/block-2-engines.md)
+- [Block 3 — Performance FX](docs/design/block-3-performance-fx.md)
+- [Block 4 — UI and screens](docs/design/block-4-ui-screens.md)
+- [Development status and environment](docs/design/status-dev-setup.md)

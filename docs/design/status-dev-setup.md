@@ -1,38 +1,40 @@
-# Статус разработки и окружение
+# Development status and environment
 
-Обновлено: 2026-11-26.
+Updated: 2026-11-28.
 
-## Где мы
-- ТЗ: блоки 0 (управление), 3 (Performance FX) согласованы; 4 (UI) — черновик; блок 2 (движки) — MEMBRANE согласован, остальные движки черновик. Блок 1 (паттерны и секвенция) — ещё не разобран отдельно, основные решения в блоке 0.
-- Окружение готово: сборка прошивки + эмулятор работают в облачной песочнице Claude (проверено на Felucca).
-- Код хранится в этом репозитории (github.com/tutelws/fm1-op-69).
-- **Первая полная версия** (2026-11-26): всё из блоков 0, 2, 3, 4 — 11 инструментов, секвенсор, UNDO, Performance FX, GLO, LFO, хранение, темы HOME. Нагрузка в эмуляторе ~31 % CPU на полном бите. Тесты: `./build.sh --host` (app/tests/*.txt).
-- Решено без пользователя (поправить при желании): тема UMAMI — абстрактные лампы, «уютно-странно»; проекты без имён (PROJECT n), 16 китов.
+## Where we are
+- Spec: blocks 0 (controls) and 3 (Performance FX) agreed; 4 (UI) a draft; block 2 (engines) — MEMBRANE agreed, the other engines a draft. Block 1 (patterns and sequencing) has not been worked through on its own; the main decisions are in block 0.
+- The environment is ready: the firmware build and the emulator run in Claude's cloud sandbox (checked on Felucca).
+- The code lives in this repository (github.com/tutelws/fm1-op-69). The repository is in English throughout.
+- **First full version** (2026-11-26): everything in blocks 0, 2, 3, 4 — 11 instruments, the sequencer, UNDO, Performance FX, GLO, LFO, storage, HOME themes. ~31 % CPU in the emulator on a full beat. Tests: `./build.sh --host` (app/tests/*.txt).
+- Changes since: snapshots removed (13 project slots of 16 KB instead); mutes on SEQ (SEQ + black key — the instrument; in SEQ mode a tap on a step mutes it, holding it edits it); SEQ + white keys — always the pattern order; SEQ + SELECT — the pattern to edit; the VELOCITY screen (SEQ + EDIT); new LED levels (block 0, 0.11).
 
-## База — решено
-- fm1-base (github.com/charlesvestal/fm1-base, MPL-2.0, подмодуль `base/`) поверх felucca-bsp: платформа сообщества (экран, шрифты, клавиши, LED с 3 уровнями, звук, MIDI, хранение), симулятор на компьютере, сборка. На нём X0X, FoMni, CTL-1 и др.
-- Наш код — `app/` (GPL-3.0-only). Сборка: `./build.sh` (прошивка), `./build.sh --host` (симулятор + тесты из `app/tests/`).
-- FM1 Open — только справочно (распиновка, API).
+### Decided without the user (change if wanted)
+- UMAMI: abstract lamps, "cosy-strange"; projects have no names (PROJECT n); 16 kits.
+- SEQ mode: a tap on an empty step puts the instrument there; a tap is under 400 ms with no knob turned; a new pattern order clears the "EDIT n" choice.
+- VELOCITY: entered with SEQ + EDIT; 13 shapes; default levels 127/85/45; OCT± applies/cancels and goes back to the previous screen; the white keys do not touch steps on that screen; in STEP EDIT micro-timing is also on SELECT.
 
-## Сборка (проверено)
-- Тулчейн: `~/.jieli/toolchain` (jieli-linux-toolchains-20260730.1; `curl -fL https://pkgman.jieliapp.com/s/linux-toolchain | tar -xJ`).
+## Base — decided
+- fm1-base (github.com/charlesvestal/fm1-base, MPL-2.0, submodule `base/`) on felucca-bsp: the community platform (screen, fonts, keys, LEDs with 3 levels, sound, MIDI, storage), a simulator on the computer, the build. X0X, FoMni, CTL-1 and others run on it.
+- Our code is `app/` (GPL-3.0-only). Build: `./build.sh` (firmware), `./build.sh --host` (simulator + the tests in `app/tests/`).
+- FM1 Open is a reference only (pinout, API).
+
+## Build (checked)
+- Toolchain: `~/.jieli/toolchain` (jieli-linux-toolchains-20260730.1; `curl -fL https://pkgman.jieliapp.com/s/linux-toolchain | tar -xJ`).
 - AC79 SDK: `git clone --depth 1 --branch AC79NN_SDK_V1.2.1_2023-12-13 https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git ~/fw-AC79_AIoT_SDK`.
-- Felucca собирается за ~14 с: `AC79_SDK=~/fw-AC79_AIoT_SDK JIELI_TOOLCHAIN=~/.jieli/toolchain ./build.sh` → build/felucca.fwsc. Нужны Python Pillow + fontTools.
+- Felucca builds in ~14 s: `AC79_SDK=~/fw-AC79_AIoT_SDK JIELI_TOOLCHAIN=~/.jieli/toolchain ./build.sh` → build/felucca.fwsc. Needs Python with Pillow + fontTools.
 
-## Цикл разработки и тестов
-- Основной цикл — в облачной песочнице: сборка .fwsc → headless-прогон в fm1-live (JIT) → снимок всей панели (экран + доли свечения LED) + звук.
-- fm1-live собран из исходников (github.com/joakimeriksson/fm1-emu) с заглушкой ALSA: `PKG_CONFIG_PATH=<dir с alsa.pc> cargo build --release -p fm1-live` (alsa.pc → системная libasound.so.2).
-- Прогон: `FM1_BENCH_KEYS='2500:C4,...' fm1-live --fwsc X.fwsc --shot 4000 --midi none` → work/panel.ppm (1280×820), доли свечения LED, пик звука. `--record DIR` — кадры каждые 16 мс + аудио; `--lcd-only`. 4 с эмуляции за ~2 с.
-- Ввод: `T:PLAY`, `T:PLAY^` (отпустить), `T:C4@100` (нота, velocity), `T:e0:+3` (энкодер), `T:pot:512` (MASTER), `T:mHEX` (MIDI); `@FILE` — скрипт из файла.
-- fm1-emu (CLI, интерпретатор, ~85× медленнее) — только для отладки.
-- Пользователь играет и слушает в fm1-live у себя (Windows).
+## Development and test loop
+- The main loop runs in the cloud sandbox: build the .fwsc → a headless run in fm1-live (JIT) → a picture of the whole panel (screen + LED on-fractions) + sound.
+- fm1-live is built from source (github.com/joakimeriksson/fm1-emu) with an ALSA stub: `PKG_CONFIG_PATH=<dir with alsa.pc> cargo build --release -p fm1-live` (alsa.pc → the system's libasound.so.2).
+- A run: `FM1_BENCH_KEYS='2500:C4,...' fm1-live --fwsc X.fwsc --shot 4000 --midi none` → work/panel.ppm (1280×820), LED on-fractions, the sound's peak. `--record DIR` — frames every 16 ms + audio; `--lcd-only`. 4 s of emulation in ~2 s.
+- Input: `T:PLAY`, `T:PLAY^` (release), `T:C4@100` (note, velocity), `T:e0:+3` (encoder), `T:pot:512` (MASTER), `T:mHEX` (MIDI); `@FILE` — a script from a file.
+- fm1-emu (CLI, interpreter, ~85× slower) — for debugging only.
+- The user plays and listens in fm1-live on their own computer (Windows).
 
-## Окружение Claude (облачная песочница)
-- Settings → Capabilities → Allowed websites: `pkgman.jieliapp.com`, `jl-update.oss-cn-shenzhen.aliyuncs.com`, `gitee.com`, `*.gitee.com` + стандартные сайты (crates.io, github.com).
-- Запуск готовых скачанных бинарников заблокирован — всё собираем из исходников.
+## Claude's environment (cloud sandbox)
+- Settings → Capabilities → Allowed websites: `pkgman.jieliapp.com`, `jl-update.oss-cn-shenzhen.aliyuncs.com`, `gitee.com`, `*.gitee.com` + the standard sites (crates.io, github.com).
+- Running downloaded binaries is blocked — everything is built from source.
 
-## Справочно (из FM1 Open)
-- LED — аппаратно только вкл/выкл (яркость — ШИМ в прерывании сканирования); кнопки: OCT_DOWN, OCT_UP, FX, SCL(=SEL), ENV, LFO, EDIT, GLO, HOME, SAVE, ARP, SEQ, PLAY, REC; энкодеры: 0 SELECT, 1 ALGORITHM, 2–5 KNOB1–4, 6 PRESETS; MASTER — АЦП; клавиши 0..26 = F3..G5 (чёрные: 1,3,5,8,10,13,15,17,20,22,25); аудио 44,1 кГц, блок 128 кадров.
-- Снапшоты убраны (по решению пользователя): 13 слотов проектов по 16 КБ. Mute: SEQ + чёрная — инструмент; в режиме SEQ тап по шагу — mute, удержание — правка; SEQ + белые — всегда порядок паттернов; SEQ + SELECT — паттерн для правки.
-- Решено без пользователя: тап по пустому шагу в режиме SEQ ставит инструмент; тап — короче 400 мс без ручек; новый порядок паттернов сбрасывает выбор «EDIT n».
-- VELOCITY решено без пользователя: вход SEQ + EDIT; 13 форм; уровни по умолчанию 127/85/45; OCT± применяет/отменяет и возвращает на прошлый экран; белые клавиши на этом экране не трогают шаги; в STEP EDIT микросдвиг теперь и на SELECT.
+## Reference (from FM1 Open)
+- LEDs are on/off in hardware (brightness is PWM in the scan interrupt); buttons: OCT_DOWN, OCT_UP, FX, SCL(=SEL), ENV, LFO, EDIT, GLO, HOME, SAVE, ARP, SEQ, PLAY, REC; encoders: 0 SELECT, 1 ALGORITHM, 2–5 KNOB1–4, 6 PRESETS; MASTER is an ADC; keys 0..26 = F3..G5 (black: 1,3,5,8,10,13,15,17,20,22,25); audio 44.1 kHz, blocks of 128 frames.

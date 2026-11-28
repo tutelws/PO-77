@@ -1,43 +1,43 @@
-# ТЗ FM-1 Drum Firmware — Блок 3: Performance FX
+# FM-1 Drum Firmware spec — Block 3: Performance FX
 
-Статус: согласовано 2026-11-26.
+Status: agreed 2026-11-26.
 
-## 3.1 Управление
-- Во время игры: зажать EDIT + белая клавиша — эффект звучит, пока клавиша зажата.
-- Пока эффект зажат, 4 правые ручки управляют его параметрами; значения пишутся на шаг вместе с эффектом.
-- Квантование к ближайшему шагу (как PO-12).
-- Одновременно работают эффекты из разных рядов; эффект из того же ряда заменяет предыдущий.
-- Все эффекты действуют на весь микс (мастер). Эффектов на отдельный инструмент нет.
+## 3.1 Controls
+- While playing: hold EDIT + a white key — the effect sounds while the key is held.
+- While an effect is held, the 4 right knobs set its parameters; the values are recorded onto the step with the effect.
+- Quantized to the nearest step (as on the PO-12).
+- Effects from different rows work together; an effect from the same row replaces the previous one.
+- All effects act on the whole mix (the master). There are no per-instrument effects.
 
-## 3.2 Запись, mute, перезапись
-- EDIT + REC: эффекты записываются на шаги. Запись поверх шага заменяет эффект полностью и снимает MUTE.
-- Без REC — чистый джем, ничего не сохраняется и не меняется.
-- Нажать EDIT — экран «PERFORMANCE FX SEQ»: точки с эффектами, тап — mute/unmute.
-- Отдельного стирания эффектов нет: мьют + перезапись.
+## 3.2 Recording, mute, overwrite
+- EDIT + REC: effects are recorded onto the steps. Recording over a step replaces its effect entirely and clears its MUTE.
+- Without REC — a pure jam, nothing is saved or changed.
+- Tap EDIT — the "PERFORMANCE FX SEQ" screen: the dots with effects; a tap mutes/unmutes.
+- No separate erase of effects: mute + overwrite.
 
-## 3.3 Эффекты (белые клавиши)
-| # | Ряд | Эффект | Ручки (пока зажат) |
+## 3.3 Effects (white keys)
+| # | Row | Effect | Knobs (while held) |
 |---|---|---|---|
-| 1 | Окраска | LO-RATE | глубина |
-| 2 | Окраска | DRIVE | глубина, тон |
-| 3 | Окраска | CRUSH | глубина |
-| 4 | Окраска | DELAY THROW | время, фидбек |
-| 5 | Фильтры | LP | срез, резонанс |
-| 6 | Фильтры | LP SWEEP | скорость, направление |
-| 7 | Фильтры | HP | срез, резонанс |
-| 8 | Фильтры | HP SWEEP | скорость, направление |
-| 9 | Роллы | ROLL | Rate (1/16–1/64), Velocity Ramp, Pitch Ramp, Accel |
-| 10 | Роллы | ROLL TRIPLET | то же |
-| 11 | Роллы | REPEAT 8 | длина (аудиобуфер) |
-| 12 | Роллы | REPEAT 6 | длина (аудиобуфер) |
-| 13 | Беспредел | SHUFFLE | степень случайности |
-| 14 | Беспредел | FEEDBACK | глубина, тон |
-| 15 | Беспредел | TAPE STOP | скорость остановки |
-| 16 | Беспредел | WARBLE | скорость, глубина |
+| 1 | Colour | LO-RATE | depth |
+| 2 | Colour | DRIVE | depth, tone |
+| 3 | Colour | CRUSH | depth |
+| 4 | Colour | DELAY THROW | time, feedback |
+| 5 | Filters | LP | cutoff, resonance |
+| 6 | Filters | LP SWEEP | speed, direction |
+| 7 | Filters | HP | cutoff, resonance |
+| 8 | Filters | HP SWEEP | speed, direction |
+| 9 | Rolls | ROLL | Rate (1/16–1/64), Velocity Ramp, Pitch Ramp, Accel |
+| 10 | Rolls | ROLL TRIPLET | the same |
+| 11 | Rolls | REPEAT 8 | length (audio buffer) |
+| 12 | Rolls | REPEAT 6 | length (audio buffer) |
+| 13 | Chaos | SHUFFLE | randomness |
+| 14 | Chaos | FEEDBACK | depth, tone |
+| 15 | Chaos | TAPE STOP | stopping speed |
+| 16 | Chaos | WARBLE | speed, depth |
 
-## 3.4 Роллы (в стиле CyDrums Dash)
-- ROLL заново синтезирует удары (не повторяет аудио), поэтому внутри ролла меняются громкость и питч.
-- Перезапускаются инструменты, ударившие на текущем шаге (если шаг пустой — последние звучавшие).
-- Удержание через несколько шагов продолжает рампы через все шаги.
-- Ролл в STEP EDIT (0–16) — то же, поставленное вручную; записанный вживую ролл правится в STEP EDIT.
-- REPEAT 8/6 используют аудиобуфер в ОЗУ (~22 КБ на 1/8 при 120 BPM).
+## 3.4 Rolls (CyDrums Dash style)
+- ROLL synthesizes the hits again (it does not repeat audio), so level and pitch change within the roll.
+- It retriggers the instruments that hit on the current step (on an empty step, the last ones that sounded).
+- Held across several steps, the ramps carry on across them.
+- The roll in STEP EDIT (0–16) is the same set by hand; a roll recorded live is edited in STEP EDIT.
+- REPEAT 8/6 use an audio buffer in RAM (~22 KB for 1/8 at 120 BPM).
