@@ -573,7 +573,8 @@ static void draw_page(void)
     } else {
         cv_begin(240, 28, C_BLACK);
         cv_rect(0, 0, 240, 1, C_LINE);
-        cv_text(10, 8, &FONT_XS, "K1-K4: EDIT   BLACK KEYS: PLAY", C_DIM);
+        cv_text(10, 8, &FONT_XS, ui.page == PG_STEP ? "SELECT / K1: MICRO   K2-K4: EDIT" : "K1-K4: EDIT   BLACK KEYS: PLAY",
+                C_DIM);
         cv_blit(0, 178);
     }
 }
@@ -775,6 +776,52 @@ static void draw_lfo(void)
     foot(186, "SELECT: CHOOSE   K1-K4: EDIT", "OCT-: DELETE   LFO HELD + KNOB: ADD");
 }
 
+/* ---------------------------------------------------------- VELOCITY --- */
+static void draw_vel(void)
+{
+    static const char *const LV[3] = {"LOW", "MID", "HIGH"};
+    char t[24], u[8];
+    int32_t k, s;
+    cv_begin(240, 144, C_BLACK);
+    int_text(vg.shape + 1, t);
+    text_cat(t, "/");
+    int_text(NSHAPE_V, u);
+    text_cat(t, u);
+    card(0, "SHAPE", t, vg.shape * 127u / (NSHAPE_V - 1u), 0);
+    for (k = 1; k < 4; k++) {
+        int_text(vg.lv[3 - k], t);
+        card(k, LV[3 - k], t, vg.lv[3 - k], 0);
+    }
+    cv_text(8, 60, &FONT_S, VSHAPE_NAME[vg.shape], KNOB_RGB[0]);
+    for (s = 0; s < (int32_t)NSTEP; s++) {     /* the shape as dots (OP-1 Field style); the hits lit */
+        int32_t cx = 16 + s * 14, lv = VSHAPE[vg.shape][s] - '0';
+        int hit = vg.was[s].flags & N_ON;
+        uint16_t c = hit ? (song.pat[vg.pat].n[s][vg.inst].flags & N_MUTE ? C_GRAY : KNOB_RGB[3 - lv]) : C_LINE;
+        disc(cx, 96, 2 + lv * 2, c);
+        if (!hit)
+            disc(cx, 96, lv * 2, C_BLACK);
+        if (play.playing && play.pat == vg.pat && (uint32_t)s == play.step)
+            cv_rect(cx - 5, 107, 10, 2, C_WHITE);
+    }
+    t[0] = 0;                          /* RUSHING OR DRAGGING?! */
+    if (!vg.shift) {
+        text_cat(t, "ON TIME");
+    } else {
+        text_cat(t, vg.shift < 0 ? "RUSHING " : "DRAGGING ");
+        if (vg.shift > 0)
+            text_cat(t, "+");
+        int_text(vg.shift, u);
+        text_cat(t, u);
+        text_cat(t, "/24");
+    }
+    cv_text(8, 120, &FONT_XS, t, vg.shift ? C_WHITE : C_GRAY);
+    cv_rect(150, 126, 80, 1, C_LINE);
+    cv_rect(190, 122, 1, 9, C_DIM);
+    cv_rect(190 + vg.shift * 3 - 1, 121, 3, 11, vg.shift < 0 ? KNOB_RGB[1] : vg.shift > 0 ? KNOB_RGB[3] : C_GRAY);
+    cv_blit(0, 34);
+    foot(186, "SELECT: RUSHING OR DRAGGING?!", "OCT+: APPLY   OCT-: CANCEL   K1: SHAPE");
+}
+
 /* ----------------------------------------------------------- dialogs --- */
 static void draw_dialog(void)
 {
@@ -922,6 +969,11 @@ void app_frame(void)
             header(GLO_NAME[ui.glo_page], KNOB_RGB[2]);
         if (ui.redraw || ui.redraw_page)
             draw_glo();
+    } else if (scr == SCR_VEL) {
+        if (ui.redraw)
+            header("VELOCITY", KNOB_RGB[3]);
+        if (ui.redraw || ui.redraw_page || moved)
+            draw_vel();
     } else if (scr == SCR_LFO) {
         if (ui.redraw)
             header("LFO", KNOB_RGB[1]);

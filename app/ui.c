@@ -19,7 +19,7 @@ static const uint8_t WHITE[NSTEP] = PLAT_WHITE_KEYS;
 static const uint16_t KNOB_RGB[4] = {RGB(64, 150, 255), RGB(40, 215, 120), RGB(255, 186, 0), RGB(255, 84, 120)};
 
 /* ----------------------------------------------------------------- state --- */
-enum { SCR_HOME, SCR_PAGE, SCR_SEQ, SCR_GLO, SCR_PFX, SCR_LFO, SCR_BROWSE };
+enum { SCR_HOME, SCR_PAGE, SCR_SEQ, SCR_GLO, SCR_PFX, SCR_LFO, SCR_BROWSE, SCR_VEL };
 static struct {
     uint8_t inst;                      /* the instrument chosen (lit on its black key) */
     uint8_t screen, page;
@@ -607,6 +607,8 @@ static void lights(void)
         bb |= 1u << B_HOME;
     else if (ui.screen == SCR_PAGE)
         bb |= ui.page == PG_STEP ? 1u << B_EDIT : 1u << PAGE_BTN[ui.page];
+    else if (ui.screen == SCR_VEL)
+        bb |= 1u << B_SEQ | 1u << B_EDIT | 1u << B_OCTDN | 1u << B_OCTUP;
     if (ui.arp)
         bb |= 1u << B_ARP;
     if (ui.rec)
@@ -704,7 +706,7 @@ static void lights(void)
 /* ---------------------------------------------------------------- dialogs --- */
 /* a question on the screen: OCT+ yes, OCT- no; nothing else works until it is answered (MASTER does) */
 enum { DLG_NONE, DLG_SAVE, DLG_KIT_SAVE, DLG_KIT_OVER, DLG_KIT_NEW, DLG_KIT_LEAVE, DLG_KIT_LEAVE_OVER, DLG_LOAD,
-       DLG_DELETE, DLG_NEW_PROJ, DLG_KIT_DEL };
+       DLG_DELETE, DLG_NEW_PROJ, DLG_KIT_DEL, DLG_VEL };
 static struct {
     uint8_t id;
     int8_t arg;
@@ -841,6 +843,8 @@ static void new_project(void)
     say_int("NEW PROJECT", proj_id + 1, 0);
 }
 
+#include "vel.c"
+
 static void dialog_answer(int yes)
 {
     uint32_t id = dlg.id;
@@ -848,6 +852,9 @@ static void dialog_answer(int yes)
     dlg.id = DLG_NONE;
     ui.redraw = 1;
     switch (id) {
+    case DLG_VEL:
+        vg_answer(yes, arg);
+        break;
     case DLG_SAVE:
         if (yes && save_project() == 0)
             say_int("SAVED PROJECT", proj_id + 1, 0);
@@ -1052,6 +1059,8 @@ static void white_key(uint32_t s)
         pfx_press(s);
         return;
     }
+    if (ui.screen == SCR_VEL && !(ui.btn >> B_SEQ & 1u))   /* (the steps are the velocity screen's now) */
+        return;
     if (ui.screen == SCR_PFX && !(ui.btn >> B_OCTDN & 1u) && !(ui.btn >> B_SEQ & 1u)) {
         pfx_step_mute(s);
         return;
@@ -1109,6 +1118,12 @@ static void input(void)
     if (press >> B_SEQ & 1u) {
         ui.seq_used = 0;
         ui.pend_n = 0;
+    }
+    if (ui.screen == SCR_VEL && (press & (1u << B_OCTDN | 1u << B_OCTUP))) {   /* keep it / put it back */
+        vg_close(press >> B_OCTUP & 1u);
+        ui.screen = vg.from;
+        ui.octdn_used = ui.octup_used = 1;
+        press &= ~(1u << B_OCTDN | 1u << B_OCTUP);
     }
     if (ui.screen == SCR_BROWSE && (press & (1u << B_OCTDN | 1u << B_OCTUP))) {
         browse_oct(press >> B_OCTUP & 1u);
@@ -1201,6 +1216,11 @@ static void input(void)
     if (press >> B_EDIT & 1u) {
         ui.edit_used = 0;
         ui.step_used = 1;
+        if (btn >> B_SEQ & 1u) {       /* SEQ + EDIT: the instrument's velocities in this pattern */
+            ui.seq_used = ui.edit_used = 1;
+            if (ui.screen != SCR_VEL)
+                vg_enter();
+        }
     }
     if (press >> B_LFO & 1u)
         ui.lfo_used = 0;
@@ -1304,7 +1324,11 @@ static void input(void)
         for (i = 0; i < NINST; i++)
             if (keys >> BLACK[i] & 1u)
                 held |= 1u << i;
-        if (btn >> B_SEQ & 1u) {       /* SEQ held + SELECT: the pattern edited (the order stays) */
+        if (ui.screen == SCR_VEL) {    /* VELOCITY: RUSHING OR DRAGGING?! */
+            vg_select(d);
+        } else if (ui.screen == SCR_PAGE && ui.page == PG_STEP && ui.sel_step >= 0 && !(btn >> B_SEQ & 1u)) {
+            knob_step(0, d);           /* STEP EDIT: the offset */
+        } else if (btn >> B_SEQ & 1u) {       /* SEQ held + SELECT: the pattern edited (the order stays) */
             seq_edit = (int8_t)clamp((int32_t)seq_shown() + d, 0, NPAT - 1);
             ui.seq_used = 1;
             ui.sel_step = ui.hold_step = -1;
@@ -1370,6 +1394,10 @@ static void input(void)
             pfx_knob(k, d);
             continue;
         }
+        if (ui.screen == SCR_VEL) {
+            vg_knob(k, d);
+            continue;
+        }
         if (ui.screen == SCR_GLO) {
             glo_param[ui.glo_page][k] = (uint8_t)clamp(glo_param[ui.glo_page][k] + d, 0, 127);
             ui.redraw_page = 1;
@@ -1382,6 +1410,7 @@ static void input(void)
         else
             knob_param(ui.page * 4u + k, d);
     }
+    vg_follow();
     if (ui.keys != keys)
         ui.redraw_page = 1;
     ui.keys = keys;
@@ -1443,6 +1472,8 @@ int app_expect(const char *what, int *got)
         int idx[NLFO], n = lfo_list(idx);
         *got = n ? song.lfo[idx[ui.lfo_sel < n ? ui.lfo_sel : 0]].depth : -1;
     } else if (!strcmp(what, "mod0")) *got = drum_mod[ui.inst][0];
+    else if (!strncmp(what, "vel", 3) && what[3] >= '0' && what[3] <= '9')
+        *got = p->n[arg2(what + 3, 0) % NSTEP][arg2(what + 3, 1) % NINST].vel;
     else if (!strncmp(what, "flags", 5)) *got = p->n[arg2(what + 5, 0) % NSTEP][arg2(what + 5, 1) % NINST].flags;
     else if (!strncmp(what, "micro", 5)) *got = p->n[arg2(what + 5, 0) % NSTEP][arg2(what + 5, 1) % NINST].micro;
     else if (!strncmp(what, "roll", 4)) *got = p->n[arg2(what + 4, 0) % NSTEP][arg2(what + 4, 1) % NINST].roll;

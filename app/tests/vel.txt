@@ -1,0 +1,109 @@
+# VELOCITY (SEQ + EDIT): a shape of three levels, RUSHING OR DRAGGING?!, apply / cancel
+wait 700
+tap REC
+tapkey b0
+tapkey w0
+tapkey w2
+tapkey w4
+tapkey w6
+tap REC
+wait 20
+expect steps0 4
+expect vel0.0 0
+# open it
+press SEQ
+tap EDIT
+release SEQ
+wait 20
+expect screen 7
+expect seqmode 0
+# HIGH 10 down: the shape heard at once (ACCENT 4: high, mid, high, mid)
+turn K2 -10 10
+wait 30
+expect vel0.0 117
+expect vel2.0 85
+expect vel4.0 117
+expect vel6.0 85
+# the shape OFFBEAT (mid, high, mid, high)
+turn K1 1
+wait 30
+expect vel0.0 85
+expect vel2.0 117
+# rushing
+turn SELECT -3 10
+wait 30
+expect micro0.0 -3
+shot vel.png
+# OCT+: kept, back where it came from; one UNDO takes it back
+tap OCT+
+wait 30
+expect screen 0
+expect dialog 0
+expect vel2.0 117
+expect micro0.0 -3
+tap OCT-
+wait 30
+expect vel2.0 0
+expect micro0.0 0
+# again; HOME asks; no: as it was
+press SEQ
+tap EDIT
+release SEQ
+wait 20
+turn K3 -20 10
+wait 30
+expect vel0.0 65
+tap HOME
+wait 30
+expect dialog 11
+shot vel_dlg.png
+tap OCT-
+wait 30
+expect dialog 0
+expect screen 0
+expect vel0.0 0
+# again; OCT-: put back without asking
+press SEQ
+tap EDIT
+release SEQ
+wait 20
+turn K2 -5 10
+wait 30
+expect vel0.0 65
+turn SELECT 2 10
+wait 30
+expect micro0.0 2
+tap OCT-
+wait 30
+expect dialog 0
+expect micro0.0 0
+expect screen 0
+# another instrument while changed: asks, yes keeps the kick's and opens the snare's
+press SEQ
+tap EDIT
+release SEQ
+wait 20
+turn SELECT 1 10
+wait 30
+tapkey b4
+wait 30
+expect dialog 11
+tap OCT+
+wait 30
+expect micro0.0 1
+expect screen 7
+expect inst 4
+tap HOME
+wait 30
+expect dialog 0
+expect screen 0
+# STEP EDIT: SELECT moves the step's offset too (it was +1 from DRAGGING above)
+tapkey b0
+tap SEQ
+wait 20
+key w4 down
+tap EDIT
+turn SELECT -4 10
+key w4 up
+wait 30
+expect micro4.0 -3
