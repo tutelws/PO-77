@@ -672,8 +672,8 @@ static void lights(void)
         }
     } else if (ui.arp) {               /* ARP: every key a note; the instrument stays lit */
         bk |= 1u << BLACK[ui.inst];
-        if (ui.arp_key >= 0)
-            mk |= 1u << ui.arp_key;
+        if (ui.arp_key >= 0)           /* the last note: the instrument's pitch, bright */
+            bk |= 1u << ui.arp_key;
     } else {
         int stepsel = ui.seq_mode && ui.sel_step >= 0 && ui.screen != SCR_VEL;   /* (VELOCITY: no step chosen) */
         for (i = 0; i < NINST; i++) {  /* the instruments */
@@ -690,9 +690,15 @@ static void lights(void)
         }
         if (!stepsel)
             bk |= 1u << BLACK[ui.inst];
-        for (i = 0; i < NSTEP; i++)     /* the steps of the chosen instrument */
+        for (i = 0; i < NSTEP; i++) {   /* the chosen instrument's steps mid, any other filled step dim */
+            uint32_t j;
             if (p->n[i][ui.inst].flags & N_ON)
-                dk |= 1u << WHITE[i];
+                mk |= 1u << WHITE[i];
+            else
+                for (j = 0; j < NINST; j++)
+                    if (p->n[i][j].flags & N_ON)
+                        dk |= 1u << WHITE[i];
+        }
         if (stepsel)                   /* the step being edited: bright, as the running step */
             bk |= 1u << WHITE[ui.sel_step];
         if (play.playing && seq_shown() == play.pat)
