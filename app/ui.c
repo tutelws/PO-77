@@ -675,7 +675,7 @@ static void lights(void)
         if (ui.arp_key >= 0)
             mk |= 1u << ui.arp_key;
     } else {
-        int stepsel = ui.seq_mode && ui.sel_step >= 0;
+        int stepsel = ui.seq_mode && ui.sel_step >= 0 && ui.screen != SCR_VEL;   /* (VELOCITY: no step chosen) */
         for (i = 0; i < NINST; i++) {  /* the instruments */
             if (stepsel) {             /* the step's: dim, the selected bright */
                 if (p->n[ui.sel_step][i].flags & N_ON) {
