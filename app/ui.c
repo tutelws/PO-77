@@ -693,8 +693,8 @@ static void lights(void)
         for (i = 0; i < NSTEP; i++)     /* the steps of the chosen instrument */
             if (p->n[i][ui.inst].flags & N_ON)
                 dk |= 1u << WHITE[i];
-        if (stepsel)
-            mk |= 1u << WHITE[ui.sel_step];
+        if (stepsel)                   /* the step being edited: bright, as the running step */
+            bk |= 1u << WHITE[ui.sel_step];
         if (play.playing && seq_shown() == play.pat)
             bk |= 1u << WHITE[play.step];
     }
