@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 tutelws */
-/* OP-69's interface: the keys, buttons, knobs and lights (docs/design/block-0-controls.md). In the unity build
+/* PO-DRM's interface: the keys, buttons, knobs and lights (docs/design/block-0-controls.md). In the unity build
  * through app.c, after the platform: gfx.c and announce.c are in scope. The sound is dsp/drum.c, the sequencer
  * dsp/seq.c; the screens are ui_draw.c, included at the end. */
 #include "fastmath.h"

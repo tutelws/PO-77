@@ -1,10 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 tutelws */
-/* OP-69's flash: the working state (kept as it changes, two copies so a power cut leaves the last one), the kit
+/* PO-DRM's flash: the working state (kept as it changes, two copies so a power cut leaves the last one), the kit
  * library, and thirteen slots for projects (plat_data's area, 0x97000 ..). Main loop only.
  * Included by ui.c. */
 
-#define OP_MAGIC 0x3936504Fu           /* "OP69" */
+#define OP_MAGIC 0x3936504Fu           /* "OP69" (the name it had: kept, so its saves still load) */
 #define OP_VER 1u
 #define SECT 4096u
 #define WORK_A 0x97000u                /* 6 sectors each */

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 tutelws */
-/* OP-69's effects: the global ones on GLO (DELAY, REVERB, LO-FI on sends; COMP / DRIVE and SIDECHAIN on the master)
+/* PO-DRM's effects: the global ones on GLO (DELAY, REVERB, LO-FI on sends; COMP / DRIVE and SIDECHAIN on the master)
  * and the Performance FX on the white keys (docs/design/block-3-performance-fx.md). Audio interrupt, except the
  * parameters the main loop writes. */
 #pragma once

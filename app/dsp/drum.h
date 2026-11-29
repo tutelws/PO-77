@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 tutelws */
-/* OP-69's sound: eleven instruments, each with twelve parameters on three pages of four knobs (ENGINE, ENV, FX).
+/* PO-DRM's sound: eleven instruments, each with twelve parameters on three pages of four knobs (ENGINE, ENV, FX).
  * The UI writes the parameters and queues hits; the audio interrupt (drum_render) plays them
  * (docs/design/block-2-engines.md). */
 #pragma once

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 tutelws */
-/* OP-69's sequencer (an -O2 unit): the clock, swing, micro-timing, rolls, the chain of patterns. seq_block runs in
+/* PO-DRM's sequencer (an -O2 unit): the clock, swing, micro-timing, rolls, the chain of patterns. seq_block runs in
  * the audio interrupt, once per control block, before the voices. */
 #include "seq.h"
 #include "fastmath.h"

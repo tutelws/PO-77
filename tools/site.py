@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Make OP-69's site (the front page, the web installer with m-bootloader, the package) from a release build:
+"""Make PO-DRM's site (the front page, the web installer with m-bootloader, the package) from a release build:
 
     ./build.sh --release X.Y
     python3 tools/site.py X.Y [OUT_DIR]        # default app/build/site
@@ -26,7 +26,7 @@ if stand_in:                           # make_site wants the emulator; without i
     emu.mkdir(parents=True, exist_ok=True)
     (emu / "app.wasm").write_bytes(b"")
 try:
-    make_site.main(app, app / "build" / f"op69-{version}.fwsc", version, out)
+    make_site.main(app, app / "build" / f"po-drm-{version}.fwsc", version, out)
 finally:
     if stand_in:
         shutil.rmtree(emu)
