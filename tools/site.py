@@ -30,6 +30,7 @@ try:
 finally:
     if stand_in:
         shutil.rmtree(emu)
+shutil.copy(app / "site" / "START-INSTALLER.bat", out)   # Windows: serves the site on localhost, opens the installer
 if stand_in:
     shutil.rmtree(out / "emu")
     print("(no emu/: the browser emulator is not built)")
