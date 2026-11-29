@@ -8,6 +8,8 @@
 #define APP_NAME "OP-69"
 #define APP_SPLASH_RGB RGB(255, 96, 32)
 #define APP_BLOCK 128u                   /* frames per audio block: 2.9 ms at 44.1 kHz (a drum machine's latency) */
+#define FM1B_ERASE_SLICED 1              /* a flash erase in ~1 ms windows, the sound and the lights on between them */
+#define APP_STATS_QUIET                  /* the debug stats (fm1.toml debug_stats) written while stopped */
 
 /* the store: the device's settings (the HOME theme), and the panel calibration (the platform's); the projects and
  * kits live in the data area (store.c) */

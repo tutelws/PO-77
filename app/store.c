@@ -36,7 +36,7 @@ typedef struct {                       /* a kit: the eleven instruments' sound *
 static uint8_t blob[BLOB_MAX] __attribute__((section(".pool")));
 static kit_t kits[NKIT];
 static st_head_t slot_head[NSLOT];
-static uint32_t work_seq, work_crc, kits_seq;
+static uint32_t work_seq, work_crc, kits_seq, work_writes;   /* (work_writes: the saves since boot, for the tests) */
 static uint8_t proj_id;                /* the project being worked on */
 
 static uint32_t crc32(const uint8_t *p, uint32_t n)
@@ -162,7 +162,7 @@ static int de_project(const uint8_t *d, uint32_t len)   /* a blob's body into th
             GET(e, 7);
             if (e[0] < NSTEP && e[1] < NINST) {
                 step_t *s = &q->n[e[0]][e[1]];
-                s->flags = e[2];
+                s->flags = (uint8_t)(e[2] & N_ON);   /* (a step mute of earlier versions dropped) */
                 s->vel = e[3];
                 s->pitch = (int8_t)e[4];
                 s->micro = (int8_t)e[5];
@@ -227,6 +227,7 @@ static void st_save_work(int force)
     h.kind = SK_WORK;
     h.proj = proj_id;
     h.seq = ++work_seq;
+    work_writes++;
     if (st_write(work_seq & 1u ? WORK_B : WORK_A, 6, &h, blob + sizeof h, len) == 0)
         work_crc = crc;
 }

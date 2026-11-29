@@ -661,7 +661,9 @@ static void lights(void)
             if (!ui.pend_n)
                 for (j = 0; j < song.chain_len; j++)
                     in |= song.chain[j] == i;
-            if (i == play.pat && (!play.playing || blink))
+            if (ui.pend_n && in)       /* the order being pressed: lit at once */
+                bk |= k;
+            else if (i == play.pat && (!play.playing || blink))
                 bk |= k;
             else if (i == seq_shown())
                 bk |= k;
@@ -1003,24 +1005,23 @@ static void seq_step_down(uint32_t s)  /* SEQ: a step pressed: chosen while held
     ui.redraw = 1;
 }
 
-static void seq_step_up(uint32_t s)    /* SEQ: a step let go: a tap mutes / unmutes it (puts it if empty) */
+static void seq_step_up(uint32_t s)    /* SEQ: a step let go: a tap with REC puts the instrument there or takes it off */
 {
     pattern_t *p = shown();
-    step_t *n = &p->n[s][ui.inst];
+    int on;
     if (ui.hold_step != (int8_t)s)
         return;
     ui.hold_step = -1;
     if (ui.step_used || plat_ms() - ui.hold_at >= 400u)
         return;                        /* held to edit: it stays chosen */
-    undo_push(seq_shown());
-    if (!(n->flags & N_ON)) {
-        step_set(p, s, ui.inst, 1);
-        drum_hit(ui.inst, vel_of(ui.inst), (float)ui.semis[ui.inst]);
-    } else {
-        n->flags ^= N_MUTE;
-        app_say(INST_NAME[ui.inst], (n->flags & N_MUTE) ? "STEP MUTED" : "STEP ON");
-    }
     ui.sel_step = ui.prev_sel;         /* a tap leaves the step chosen before */
+    if (ui.rec) {                      /* REC: the sequence changes; without it, nothing does */
+        on = !(p->n[s][ui.inst].flags & N_ON);
+        undo_push(seq_shown());
+        step_set(p, s, ui.inst, on);
+        if (on)
+            drum_hit(ui.inst, vel_of(ui.inst), (float)ui.semis[ui.inst]);
+    }
     if (ui.sel_step >= 0 && !(p->n[ui.sel_step][ui.inst].flags & N_ON))
         ui.sel_step = -1;
     ui.redraw = 1;
@@ -1193,13 +1194,7 @@ static void input(void)
         ui.redraw = 1;
     }
     if (press >> B_REC & 1u) {
-        ui.rec = (uint8_t)!ui.rec;
-        if (ui.rec && ui.seq_mode) {
-            ui.seq_mode = 0;
-            ui.sel_step = -1;
-            if (ui.screen == SCR_SEQ)
-                ui.screen = SCR_HOME;
-        }
+        ui.rec = (uint8_t)!ui.rec;     /* (the screen stays: REC only says the sequence may change) */
         take_key = 0xFFFFFFFFu;
         ui.redraw = 1;
     }
@@ -1302,7 +1297,6 @@ static void input(void)
             ui.seq_mode = (uint8_t)!ui.seq_mode;
             ui.sel_step = -1;
             if (ui.seq_mode) {
-                ui.rec = 0;
                 ui.arp = 0;
                 ui.screen = SCR_SEQ;
             } else if (ui.screen == SCR_SEQ || ui.page == PG_STEP) {
@@ -1360,7 +1354,9 @@ static void input(void)
             int idx[NLFO], n = lfo_list(idx);
             ui.lfo_sel = (uint8_t)clamp(ui.lfo_sel + d, 0, n > 0 ? n - 1 : 0);
             ui.redraw_page = 1;
-        } else if (ui.screen == SCR_GLO && held && ui.glo_page != G_COMP) {
+        } else if (ui.screen == SCR_GLO && ui.glo_page != G_COMP) {   /* the send: the chosen instrument's, or those held */
+            if (!held)
+                held = 1u << ui.inst;
             for (i = 0; i < NINST; i++)
                 if (held >> i & 1u) {
                     volatile uint8_t *v = ui.glo_page == G_SC ? &drum_duck[i] : &drum_send[i][ui.glo_page];
@@ -1462,6 +1458,7 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "nlock")) *got = p->nlock;
     else if (!strcmp(what, "dialog")) *got = dlg.id;
     else if (!strcmp(what, "theme")) *got = ui.theme;
+    else if (!strcmp(what, "saves")) *got = (int)work_writes;
     else if (!strcmp(what, "kits")) *got = kit_count();
     else if (!strcmp(what, "kitpos")) *got = ui.kit_pos;
     else if (!strcmp(what, "proj")) *got = proj_id;

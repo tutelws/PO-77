@@ -6,7 +6,7 @@ tapkey w0
 tapkey w8
 tap REC
 turn SELECT 10 10
-wait 2500
+wait 3500
 reboot
 wait 700
 expect bpm 130

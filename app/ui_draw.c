@@ -235,7 +235,7 @@ static void step_dots(int32_t y)
     for (s = 0; s < NSTEP; s++) {
         int32_t x = 12 + (int32_t)s * 14 + (int32_t)(s / 4u) * 2;
         uint32_t f = p->n[s][ui.inst].flags;
-        uint16_t c = (f & N_ON) ? ((f & N_MUTE) ? C_DIM : GROUP_RGB[ui.inst]) : C_LINE;
+        uint16_t c = (f & N_ON) ? GROUP_RGB[ui.inst] : C_LINE;
         cv_rect(x, 4, 10, 6, c);
         if (play.playing && s == play.step)
             cv_rect(x, 11, 10, 2, C_WHITE);
@@ -258,9 +258,9 @@ static void card(int32_t k, const char *name, const char *value, uint32_t bar, i
         cv_rect(x + 2, 51, 6, 2, KNOB_RGB[k]);
 }
 
-static void foot(int32_t y, const char *a, const char *b)
+static void foot(int32_t y, const char *a, const char *b)   /* two lines of hints (the steps' dots go under them) */
 {
-    cv_begin(240, (uint32_t)(240 - y), C_BLACK);
+    cv_begin(240, (uint32_t)(240 - y < 30 ? 240 - y : 30), C_BLACK);
     cv_rect(0, 0, 240, 1, C_LINE);
     cv_text(10, 4, &FONT_XS, a, C_DIM);
     if (b)
@@ -596,7 +596,7 @@ static void draw_seq(void)
                 int32_t x = x0 + (int32_t)s * cw;
                 uint32_t f = p->n[s][i].flags;
                 if (f & N_ON)
-                    cv_rect(x + 1, y + 2, cw - 3, rh - 4, (f & N_MUTE) ? C_DIM : GROUP_RGB[i]);
+                    cv_rect(x + 1, y + 2, cw - 3, rh - 4, GROUP_RGB[i]);
                 else
                     cv_rect(x + 5, y + 5, 2, 2, s % 4u ? C_LINE : C_GRAY);
                 if ((f & N_ON) && p->n[s][i].roll > 1u)
@@ -609,7 +609,8 @@ static void draw_seq(void)
         }
         cv_blit(0, (uint32_t)(52 + (int32_t)r0 * rh));
     }
-    foot(198, ui.sel_step < 0 ? "TAP: MUTE   HOLD + KNOBS: EDIT" : "BLACK: SELECT   EDIT: STEP EDIT",
+    foot(198, ui.sel_step < 0 ? (ui.rec ? "REC + TAP: PUT / TAKE OFF   HOLD: EDIT" : "HOLD + KNOBS: EDIT   REC: CHANGE STEPS")
+                              : "BLACK: SELECT   EDIT: STEP EDIT",
          "SEQ + SELECT: PATTERN   +OCT-: CLEAR");
 }
 
@@ -634,17 +635,25 @@ static void draw_glo(void)
     }
     /* the instruments' sends to it (the sidechain: how much each ducks) */
     if (g != G_COMP) {
-        cv_text(8, 62, &FONT_XS, g == G_SC ? "DUCKED BY THE KICK" : "SENDS", C_GRAY);
+        t[0] = 0;                      /* the chosen instrument's, in numbers */
+        text_cat(t, INST_NAME[ui.inst]);
+        text_cat(t, g == G_SC ? " DUCKS " : " SENDS ");
+        {
+            char n[8];
+            pct_text(g == G_SC ? drum_duck[ui.inst] : drum_send[ui.inst][g], n);
+            text_cat(t, n);
+        }
+        cv_text(8, 62, &FONT_XS, t, GROUP_RGB[ui.inst]);
         for (i = 0; i < NINST; i++) {
             uint32_t v = g == G_SC ? drum_duck[i] : drum_send[i][g];
             int32_t x = 8 + (int32_t)i * 21, h = (int32_t)(v * 50u / 127u);
-            cv_rect(x, 132 - 50, 16, 50, C_LINE);
+            cv_rect(x, 132 - 50, 16, 50, i == ui.inst ? C_DIM : C_LINE);
             cv_rect(x, 132 - h, 16, h, (plat_keys() >> BLACK[i] & 1u) ? C_WHITE : GROUP_RGB[i]);
             cv_text(x, 132, &FONT_T, INST_SHORT[i], i == ui.inst ? C_WHITE : C_DIM);
         }
     }
     cv_blit(0, 34);
-    foot(186, "GLO: NEXT PAGE   K1-K4: EDIT", g == G_COMP ? "ON THE WHOLE MIX" : "HOLD BLACK KEYS + SELECT: SEND");
+    foot(186, "GLO: NEXT PAGE   K1-K4: EDIT", g == G_COMP ? "ON THE WHOLE MIX" : "SELECT: THE SEND   BLACK: INSTRUMENT");
 }
 
 /* --------------------------------------------------- Performance FX --- */
@@ -796,7 +805,7 @@ static void draw_vel(void)
     for (s = 0; s < (int32_t)NSTEP; s++) {     /* the shape as dots (OP-1 Field style); the hits lit */
         int32_t cx = 16 + s * 14, lv = VSHAPE[vg.shape][s] - '0';
         int hit = vg.was[s].flags & N_ON;
-        uint16_t c = hit ? (song.pat[vg.pat].n[s][vg.inst].flags & N_MUTE ? C_GRAY : KNOB_RGB[3 - lv]) : C_LINE;
+        uint16_t c = hit ? KNOB_RGB[3 - lv] : C_LINE;
         disc(cx, 96, 2 + lv * 2, c);
         if (!hit)
             disc(cx, 96, lv * 2, C_BLACK);
@@ -876,9 +885,19 @@ static void draw_browse(void)
     foot(186, "SELECT: PROJECT   SAVE: KEEP THIS ONE", "OCT+: LOAD   OCT-: DELETE   HOME: BACK");
 }
 
+static void bottom_dots(void)           /* every screen's last rows: the chosen instrument's steps, as on HOME */
+{
+    cv_begin(240, 24, C_BLACK);
+    cv_blit(0, 216);
+    step_dots(222);
+}
+
 /* ------------------------------------------------------------ the frame --- */
+int app_stats_quiet(void) { return !play.playing; }
+
 void app_ui_init(void)
 {
+    plat_stats_enable(1);              /* the debug stats every 5 minutes (tools/fm1_remote.py stats): late halves etc. */
     lcd_fill(0, 0, 240, 240, C_BLACK);
     ui.redraw = 1;
 }
@@ -906,7 +925,9 @@ void app_frame(void)
         msg_was = ui.msg_until;
         ui.redraw = 1;
     }
-    if (!play.playing && !dlg.id && now - ui.saved_at > 2000u) {   /* the work kept, while nothing plays */
+    if (plat_buttons() || plat_keys())
+        ui.saved_at = now;             /* (nothing is saved under the fingers) */
+    if (!play.playing && !dlg.id && now - ui.saved_at > 3000u) {   /* the work kept, while nothing plays or is touched */
         ui.saved_at = now;
         st_save_work(0);
     }
@@ -969,21 +990,29 @@ void app_frame(void)
             header(GLO_NAME[ui.glo_page], KNOB_RGB[2]);
         if (ui.redraw || ui.redraw_page)
             draw_glo();
+        if (ui.redraw || ui.redraw_page || moved)
+            bottom_dots();
     } else if (scr == SCR_VEL) {
         if (ui.redraw)
             header("VELOCITY", KNOB_RGB[3]);
         if (ui.redraw || ui.redraw_page || moved)
             draw_vel();
+        if (ui.redraw || ui.redraw_page || moved)
+            bottom_dots();
     } else if (scr == SCR_LFO) {
         if (ui.redraw)
             header("LFO", KNOB_RGB[1]);
         if (ui.redraw || ui.redraw_page)
             draw_lfo();
+        if (ui.redraw || ui.redraw_page || moved)
+            bottom_dots();
     } else if (scr == SCR_PFX) {
         if (ui.redraw)
             header((ui.btn >> B_EDIT & 1u) ? "PERFORMANCE" : "PERF FX SEQ", KNOB_RGB[3]);
         if (ui.redraw || ui.redraw_page || moved)
             draw_pfx();
+        if (ui.redraw || ui.redraw_page || moved)
+            bottom_dots();
     } else if (ui.redraw || ui.redraw_page) {
         if (ui.redraw) {
             char t[24];

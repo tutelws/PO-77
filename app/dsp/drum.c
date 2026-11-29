@@ -414,8 +414,10 @@ static void hit_start(uint32_t i, float vel, float semis, const ctl_t *c)
     voice_t *v = &s->v;
     uint32_t k;
     float tgt = base_freq(i, c) * fm_exp2f(semis / 12.0f);
-    int legato = v->on && ((c->eng == ENG_MEMBRANE && c->model == MODEL_808 && c->glide_k < 1.0f) ||
-                           (c->eng == ENG_BASS && c->slide_k < 1.0f));
+    int glides = (c->eng == ENG_MEMBRANE && c->model == MODEL_808 && c->glide_k < 1.0f) ||
+                 (c->eng == ENG_BASS && c->slide_k < 1.0f);
+    int legato = v->on && glides;
+    float from = v->f_cur;             /* glides go from the last pitch, however long ago it was played */
     if (v->on && !legato) {            /* the old hit fades out beside the new one */
         s->tail = *v;
         s->tail.fade = 1.0f;
@@ -424,7 +426,7 @@ static void hit_start(uint32_t i, float vel, float semis, const ctl_t *c)
     if (!legato) {
         for (k = 0; k < 6u; k++)
             v->ph[k] = 0.0f;
-        v->f_cur = tgt;
+        v->f_cur = glides && from > 0.0f ? from : tgt;
         v->amp = v->amp2 = 0.0f;
         v->hz = tgt;
         v->z1 = v->z2 = v->z3 = v->z4 = 0.0f;

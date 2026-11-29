@@ -36,7 +36,7 @@ The black keys choose and play an instrument from any menu but ARP.
 
 ## 0.4 Encoders
 - **MASTER** — volume, always (dialogs included).
-- **SELECT** — BPM; in the browser, the projects; on GLO with an instrument held, its send.
+- **SELECT** — BPM; in the browser, the projects; on a GLO page with sends, the chosen instrument's send (or those held).
 - **ALGORITHM** — swing.
 - **PRESET** — kits (right: the library, auditioned; back: the current one; left: "Create new KIT?"; a changed kit: save it? → overwrite?).
 - **The 4 right knobs** — the current page's parameters.
@@ -44,13 +44,13 @@ The black keys choose and play an instrument from any menu but ARP.
 ## 0.5 Buttons
 - **HOME**: tap — the main screen, leaves ARP. Hold + an octave button — UNDO/REDO in ARP. Hold + turn SELECT — the HOME theme (easter egg).
 - **ARP**: toggles the chosen instrument's chromatic mode; the octave buttons change octave.
-- **SEQ**: tap — step editing mode. In SEQ mode: tap a white key — mute/unmute the current instrument's step (an empty step gets the instrument); hold a white key — the step is chosen while held: the knobs write locks, black keys multi-select, EDIT opens STEP EDIT (the step stays chosen after release).
-  - Hold SEQ + white keys (in any mode) — the pattern order, while SEQ is held: one tap each, repeats allowed, up to 16.
+- **SEQ**: tap — step editing mode. In SEQ mode: with REC, tap a white key — put the current instrument on the step or take it off; without REC a tap changes nothing; hold a white key — the step is chosen while held: the knobs write locks, black keys multi-select, EDIT opens STEP EDIT (the step stays chosen after release).
+  - Hold SEQ + white keys (in any mode) — the pattern order, while SEQ is held: one tap each, repeats allowed, up to 16; the patterns pressed light at once.
   - Hold SEQ + SELECT — the pattern to edit ("EDIT n" on the screen); the order is kept. A new order brings the keys back to the playing pattern.
   - Hold SEQ + black key — mute/unmute the instrument (anywhere).
   - Hold SEQ + EDIT — the VELOCITY screen for the current instrument in this pattern (0.13).
   - Hold SEQ + OCT+ — copy the pattern; hold SEQ + OCT− — clear the pattern.
-- **REC**: toggle. White keys set/clear a step of the current instrument. While playing, black keys (HOME) or the keys (ARP) record live, quantized. Kept across HOME↔ARP, turned off when entering SEQ.
+- **REC**: toggle; the one switch for changing the sequence (without it nothing is written or taken off; there is no step mute). White keys set/clear a step of the current instrument. While playing, black keys (HOME) or the keys (ARP) record live, quantized. Toggling it never changes the screen; kept across HOME, ARP and SEQ mode.
 - **EDIT**: step + EDIT — "STEP EDIT" (micro-timing, roll 0–16, pitch, velocity; micro-timing on K1 or SELECT). Held while playing — Performance FX on the white keys (block 3). Tap — "PERFORMANCE FX SEQ" (mute/unmute the dots).
 - **FX / SEL (the ENGINE page) / ENV / LFO** — pages of the right knobs.
 - **LFO**: hold LFO + turn a parameter — an LFO is created. Its page: SELECT goes through the LFOs; Rate (part of the travel synced, part free, as on the OP-1 Field), Shape, Depth, Target. OCT− deletes. From SEQ — an LFO on the step.
@@ -86,13 +86,14 @@ The black keys choose and play an instrument from any menu but ARP.
 - Modal: until answered, only the octave buttons (down "no", up "yes") and MASTER work.
 
 ## 0.11 Lights and hints
+- Every screen but the SEQ grid and the browser shows the chosen instrument's steps as dots at the bottom, as HOME does.
 - A screen's title is our menu name; hints use the real button names from the case.
 - 3 brightness levels + blinking (software PWM; the LEDs are on/off in hardware).
 
 | Brightness | What it shows |
 |---|---|
 | Bright | The running step (only while playing); the step being edited (as a cursor); in ARP, the last note played; the current instrument (all selected ones; in ARP too); the buttons of the current menu and its whole path (e.g. SEQ + EDIT + the step key) |
-| Mid | Steps with the current instrument |
+| Mid | Steps with the current instrument; the pattern order (SEQ held) |
 | Dim | Steps with any other instrument; patterns with data (SEQ held) |
 | Blinking | The playing pattern (SEQ held) |
 

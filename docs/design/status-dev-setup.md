@@ -7,9 +7,11 @@ Updated: 2026-11-28.
 - The environment is ready: the firmware build and the emulator run in Claude's cloud sandbox (checked on Felucca).
 - The code lives in this repository (github.com/tutelws/fm1-op-69). The repository is in English throughout.
 - **First full version** (2026-11-26): everything in blocks 0, 2, 3, 4 — 11 instruments, the sequencer, UNDO, Performance FX, GLO, LFO, storage, HOME themes. ~31 % CPU in the emulator on a full beat. Tests: `./build.sh --host` (app/tests/*.txt).
-- Changes since: snapshots removed (13 project slots of 16 KB instead); mutes on SEQ (SEQ + black key — the instrument; in SEQ mode a tap on a step mutes it, holding it edits it); SEQ + white keys — always the pattern order; SEQ + SELECT — the pattern to edit; the VELOCITY screen (SEQ + EDIT); new LED levels (block 0, 0.11).
+- Changes since: snapshots removed (13 project slots of 16 KB instead); mutes: SEQ + black key mutes the instrument, no step mute (REC is the one switch for changing steps; in SEQ mode a tap with REC puts / takes off, holding a step edits it); SEQ + white keys — always the pattern order; SEQ + SELECT — the pattern to edit; the VELOCITY screen (SEQ + EDIT); new LED levels (block 0, 0.11).
 
 - Web installer (2026-11-29): `./build.sh --release X.Y && python3 tools/site.py X.Y` → app/build/site (fm1-base's installer with the m-bootloader option, the front page); tried locally over `python -m http.server` until GitHub Pages (the repository is private). No browser emulator in the site yet (needs Emscripten).
+
+- On the FM-1 (2026-11-29, 0.1): runs. Seen: now and then every LED blinks at once with a crackle, also when only hammering one key. Not reproduced in the emulator; 0.2 erases flash in slices, saves only after 3 s untouched, renders aside (audio_aside) and keeps the debug stats (late halves, longest render): `tools/fm1_remote.py stats`. If late halves show, the render goes to RAM (PLAT_RAM_CODE, ~24 KB of the 32 KiB).
 
 ### Decided without the user (change if wanted)
 - UMAMI: abstract lamps, "cosy-strange"; projects have no names (PROJECT n); 16 kits.

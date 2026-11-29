@@ -109,20 +109,28 @@ expect micro4.0 -2
 expect flags4.0 1
 expect selstep 4
 shot step_edit.png
-# a tap mutes, a tap unmutes; an empty step tapped gets the instrument
-tapkey w4
-wait 20
-expect flags4.0 3
-expect selstep 4
+# without REC a tap changes nothing; with REC it puts the instrument there or takes it off (REC keeps SEQ mode)
 tapkey w4
 wait 20
 expect flags4.0 1
+expect selstep 4
+tapkey w5
+wait 20
+expect flags5.0 0
+tap REC
+wait 20
+expect rec 1
+expect seqmode 1
+expect page 3
 tapkey w5
 wait 20
 expect flags5.0 1
 tapkey w5
 wait 20
-expect flags5.0 3
+expect flags5.0 0
+tapkey w5
+wait 20
+expect flags5.0 1
 # SEQ held + whites: the order, also in SEQ mode (repeats too)
 press SEQ
 tapkey w1
@@ -147,6 +155,10 @@ wait 20
 expect flags0.0 1
 expect steps0 1
 expect pat 1
+tap REC
+wait 20
+expect rec 0
+expect seqmode 1
 # a new order: the keys follow the playing one again
 press SEQ
 tapkey w0
