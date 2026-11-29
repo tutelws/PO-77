@@ -123,15 +123,17 @@ def scanlines(img):
 
 # ---------------------------------------------------------------------------------------- the parts ---
 def header(d, inst, title, title_col=CYAN, seed=0):
-    chamfer(d, 2, 2, 104, 20, cut=6, outline=CYAN, fill=(8, 40, 46), corners="br")
+    tw = int(36 + d.textlength(INST[inst], font=FONT["B"])) + 8           # the tab: as wide as its name
+    chamfer(d, 2, 2, tw, 20, cut=6, outline=CYAN, fill=(8, 40, 46), corners="br")
     d.rectangle([2, 2, 5, 21], fill=CYAN)
     text(d, 10, 3, f"{inst + 1:02d}", "B", CYAN_D)
     text(d, 30, 3, INST[inst], "B", CYAN)
-    x = 236 - d.textlength(title, font=FONT["B"])
-    text(d, x, 3, title, "B", title_col)
+    f = "B" if d.textlength(title, font=FONT["B"]) <= 120 else "XS"     # a long title: smaller, as the game's tags
+    x = 236 - d.textlength(title, font=FONT[f])
+    text(d, x, 3 if f == "B" else 6, title, f, title_col)
     if DETAIL:
-        d.line([(108, 21), (x - 6, 21)], fill=RED_D)
-    micro(d, 110, 8, int(x - 120), RED_DD, seed=seed)
+        d.line([(tw + 6, 21), (x - 6, 21)], fill=RED_D)
+    micro(d, tw + 8, 8, int(x - tw - 18), RED_DD, seed=seed)
     text(d, 4, 24, "PAT 1/2 // 120 BPM // SW 54%", "T", RED)
     micro(d, 160, 28, 76, RED_D, seed=seed + 7)
 
@@ -173,7 +175,7 @@ KICK_STEPS = [1, 0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 0, 1, 0, 1, 0]
 
 
 def home(d):
-    header(d, 0, "NETRUN", RED, seed=11)
+    header(d, 0, "BREACHING BLACKWALL", RED, seed=11)
     # BUFFER: the last hits, the newest yellow (the game's breach buffer)
     text(d, 4, 44, "BUFFER", "XS", RED)
     micro(d, 56, 50, 60, RED_D, seed=4)
