@@ -24,3 +24,12 @@ tap OCT-
 wait 30
 expect nlfo 0
 shot lfo_empty.png
+# LFO held: a hint over the screen one is on (HOME stays HOME)
+tap HOME
+wait 30
+press LFO
+wait 60
+expect screen 0
+shot lfo_hint.png
+release LFO
+wait 30

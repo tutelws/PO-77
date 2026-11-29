@@ -161,9 +161,25 @@ static uint16_t scale_rgb(uint16_t c, float k)
 }
 
 /* ------------------------------------------------------------- pieces --- */
+static int lfo_hint(void)              /* LFO held, no knob turned yet: the hint over the screen */
+{
+    return (ui.btn >> B_LFO & 1u) && !ui.lfo_used && !dlg.id;
+}
+
+static void draw_lfo_hint(void)        /* over whatever screen it is, under the header */
+{
+    cv_begin(240, 34, C_BLACK);
+    cv_rect(0, 0, 240, 34, RGB(40, 34, 0));
+    cv_rect(0, 0, 4, 34, KNOB_RGB[1]);
+    cv_text(12, 2, &FONT_B, "LFO", KNOB_RGB[1]);
+    cv_text(12, 18, &FONT_XS, "TURN A KNOB TO ADD AN LFO TO IT", C_WHITE);
+    cv_rect(0, 33, 240, 1, KNOB_RGB[1]);
+    cv_blit(0, 30);
+}
+
 static uint32_t fx_sig(void)           /* the effects sounding (each row's), and EDIT held: a change redraws the header */
 {
-    uint32_t r, s = (ui.btn >> B_EDIT & 1u) ? 1u : 0u;
+    uint32_t r, s = ((ui.btn >> B_EDIT & 1u) ? 1u : 0u) | (lfo_hint() ? 2u : 0u);
     for (r = 0; r < NPROW; r++)
         s = s << 5 | pfx_active(r)->fx;
     return s;
@@ -1062,5 +1078,7 @@ void app_frame(void)
     } else if (moved) {
         step_dots(214);
     }
+    if (lfo_hint() && scr != 0x80u)    /* (drawn last: on top) */
+        draw_lfo_hint();
     ui.redraw = ui.redraw_page = 0;
 }
