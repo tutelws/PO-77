@@ -31,6 +31,7 @@ static struct {
     int8_t hold_step;                  /* SEQ: the step key held now (-1 none), since when, and if it edited */
     uint32_t hold_at;
     uint8_t step_used;
+    uint8_t pfx_from;                  /* the screen PERF FX SEQ was opened from */
     int8_t prev_sel;
     uint16_t sel_mask;                 /* SEQ: the instruments of that step being edited */
     uint32_t keys, btn;                /* held at the last input */
@@ -1290,14 +1291,16 @@ static void input(void)
         }
     if (rel >> B_EDIT & 1u) {          /* EDIT let go: the effects stop; tapped: STEP EDIT or the effects' steps */
         pfx_all_off();
-        if (!ui.edit_used) {           /* tapped: on HOME the instrument's pages; in SEQ the step chosen, else the
-                                        * effects' steps (PERF FX SEQ); there, back */
-            if (ui.seq_mode && ui.sel_step >= 0)
+        if (!ui.edit_used) {           /* tapped, no effect played: with a step held, STEP EDIT; else, from anywhere,
+                                        * the effects' steps (PERF FX SEQ), and from there back where one was */
+            if (ui.seq_mode && ui.hold_step >= 0)
                 show_page(PG_STEP);
-            else if (ui.screen == SCR_HOME)
-                show_page(PG_ENGINE);
-            else {
-                ui.screen = ui.screen == SCR_PFX ? (ui.seq_mode ? SCR_SEQ : SCR_HOME) : SCR_PFX;
+            else if (ui.screen == SCR_PFX) {
+                ui.screen = ui.pfx_from;
+                ui.redraw = 1;
+            } else {
+                ui.pfx_from = ui.screen;
+                ui.screen = SCR_PFX;
                 ui.redraw = 1;
             }
         }

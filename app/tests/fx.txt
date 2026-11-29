@@ -47,18 +47,19 @@ wait 1500
 wavstop
 tap PLAY
 tap REC
-# EDIT tapped on HOME: the instrument's pages; from SEQ: the effects' steps (PERF FX SEQ)
-tap EDIT
-wait 30
-expect screen 1
-expect page 0
-tap SEQ
-wait 20
-expect screen 2
+# EDIT tapped (no effect played meanwhile): PERF FX SEQ from anywhere, and back where one was
 tap EDIT
 wait 30
 expect screen 4
 shot p_seq.png
+tap EDIT
+wait 30
+expect screen 0
+tap SEQ
+wait 20
+tap EDIT
+wait 30
+expect screen 4
 tap EDIT
 wait 30
 expect screen 2
