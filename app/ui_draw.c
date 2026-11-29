@@ -4,6 +4,7 @@
  * the Performance FX. Included by ui.c. */
 
 static const char *const PAGE_NAME[NPAGE + 1] = {"ENGINE", "ENV", "FX", "STEP EDIT"};
+static const char *const INST_CODE[NINST] = {"BD", "8B", "7T", "CP", "SD", "CH", "OH", "CY", "LF", "RS", "BS"};
 static const char *const INST_SHORT[NINST] = {"KCK", "808", "TOM", "CLP", "SNR", "CH", "OH", "CYM", "LOF", "RSR",
                                               "BAS"};
 static const uint16_t GROUP_RGB[NINST] = {RGB(255, 96, 32), RGB(255, 96, 32), RGB(255, 96, 32),
@@ -251,7 +252,7 @@ static void card(int32_t k, const char *name, const char *value, uint32_t bar, i
     if (!name[0])
         return;
     cv_text(x + 2, 6, &FONT_XS, name, KNOB_RGB[k]);
-    cv_text(x + 2, 24, &FONT_B, value, locked ? KNOB_RGB[k] : C_WHITE);
+    cv_text(x + 2, 24, text_w(&FONT_B, value) <= w - 2 ? &FONT_B : &FONT_XS, value, locked ? KNOB_RGB[k] : C_WHITE);
     cv_rect(x + 2, 46, w - 4, 3, C_LINE);
     cv_rect(x + 2, 46, (int32_t)((uint32_t)(w - 4) * bar / 127u), 3, KNOB_RGB[k]);
     if (locked)
@@ -609,7 +610,7 @@ static void draw_seq(void)
         }
         cv_blit(0, (uint32_t)(52 + (int32_t)r0 * rh));
     }
-    foot(198, ui.sel_step < 0 ? (ui.rec ? "REC + TAP: PUT / TAKE OFF   HOLD: EDIT" : "HOLD + KNOBS: EDIT   REC: CHANGE STEPS")
+    foot(198, ui.sel_step < 0 ? (ui.rec ? "REC + TAP: PUT / TAKE OFF   HOLD: EDIT" : "HOLD: EDIT   REC: CHANGE STEPS")
                               : "BLACK: SELECT   EDIT: STEP EDIT",
          "SEQ + SELECT: PATTERN   +OCT-: CLEAR");
 }
@@ -649,7 +650,7 @@ static void draw_glo(void)
             int32_t x = 8 + (int32_t)i * 21, h = (int32_t)(v * 50u / 127u);
             cv_rect(x, 132 - 50, 16, 50, i == ui.inst ? C_DIM : C_LINE);
             cv_rect(x, 132 - h, 16, h, (plat_keys() >> BLACK[i] & 1u) ? C_WHITE : GROUP_RGB[i]);
-            cv_text(x, 132, &FONT_T, INST_SHORT[i], i == ui.inst ? C_WHITE : C_DIM);
+            cv_text(x + 8 - text_w(&FONT_T, INST_CODE[i]) / 2, 132, &FONT_T, INST_CODE[i], i == ui.inst ? C_WHITE : C_DIM);
         }
     }
     cv_blit(0, 34);

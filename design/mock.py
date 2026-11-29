@@ -12,6 +12,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 HERE = Path(__file__).resolve().parent
+FONTDIR = {True: HERE.parent / "app" / "fonts", False: HERE / "fonts"}   # Rajdhani: the firmware's own (app/fonts)
 OUT = HERE / "out"
 W = H = 240
 
@@ -22,7 +23,7 @@ FONTSETS = {                    # tools/gen_font.py's sets: Rajdhani, and Barlow
                "S": ("BarlowSemiCondensed-Medium.ttf", 15), "B": ("BarlowSemiCondensed-Bold.ttf", 15),
                "M": ("BarlowSemiCondensed-SemiBold.ttf", 23), "L": ("BarlowSemiCondensed-Bold.ttf", 31)}}
 # a theme: its font set, and how much decoration (1: small print, barcodes, brackets, scan lines; 0: the frames only)
-THEMES = {"cyber": ("rajdhani", 1), "cyber-lite": ("barlow", 0)}
+THEMES = {"cyber": ("rajdhani", 1), "cyber-lite": ("rajdhani", 0), "cyber-lite-barlow": ("barlow", 0)}
 FONT = {}
 DETAIL = 1
 
@@ -30,7 +31,7 @@ DETAIL = 1
 def use(theme):
     global DETAIL
     fs, DETAIL = THEMES[theme]
-    FONT.update({k: ImageFont.truetype(str(HERE / "fonts" / f), n) for k, (f, n) in FONTSETS[fs].items()})
+    FONT.update({k: ImageFont.truetype(str(FONTDIR[f.startswith("Rajdhani")] / f), n) for k, (f, n) in FONTSETS[fs].items()})
 
 # ---------------------------------------------------------------------------------------------- the palette ---
 BG = (10, 4, 6)                 # near black, a red cast

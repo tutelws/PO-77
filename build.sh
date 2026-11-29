@@ -5,6 +5,8 @@
 # base/README.md and docs/design/status-dev-setup.md.
 set -e
 cd "$(dirname "$0")"
+# the screen's font: Rajdhani (app/fonts, SIL OFL), fm1-base's "rajdhani" set (base/tools/gen_font.py)
+export X0X_FONTSET=rajdhani X0X_FONT_DIRS="$PWD/app/fonts"
 if [ "$1" = "--host" ]; then
     python3 base/tools/build.py --host app
     for t in app/tests/*.txt; do app/build/host/po-77_host "$t" app/build/host; done

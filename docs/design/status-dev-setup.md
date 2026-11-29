@@ -13,6 +13,8 @@ Updated: 2026-11-28.
 
 - On the FM-1 (2026-11-29, 0.1): runs. Seen: now and then every LED blinks at once with a crackle, also when only hammering one key. Not reproduced in the emulator; 0.2 erases flash in slices, saves only after 3 s untouched, renders aside (audio_aside) and keeps the debug stats (late halves, longest render): `tools/fm1_remote.py stats`. If late halves show, the render goes to RAM (PLAT_RAM_CODE, ~24 KB of the 32 KiB).
 
+- Renamed OP-69 → PO-DRM → PO-77 (2026-11-29). The screen font is Rajdhani for every theme (app/fonts, `X0X_FONTSET=rajdhani` in build.sh). A cyber theme (after Cyberpunk 2077) is mocked up in design/ ("cyber-lite": less decoration); next it becomes a theme of the whole interface on HOME + SELECT.
+
 ### Decided without the user (change if wanted)
 - UMAMI: abstract lamps, "cosy-strange"; projects have no names (PROJECT n); 16 kits.
 - SEQ mode: a tap on an empty step puts the instrument there; a tap is under 400 ms with no knob turned; a new pattern order clears the "EDIT n" choice.
