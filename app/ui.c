@@ -634,6 +634,9 @@ static void send_turn(uint32_t j, int32_t d)
     pattern_t *p = shown();
     uint32_t inst = ui.inst, s, base;
     int h = ui.hold_step;
+    if (!ui.lane_until || ui.lane != j)
+        ui.redraw = 1;                 /* (the lane comes over the whole screen) */
+    ui.redraw_page = 1;
     ui.lane = (uint8_t)j;
     ui.lane_until = plat_ms() + 1500u;
     if (h >= 0 && !ui.arp && (plat_keys() >> WHITE[h] & 1u)) {   /* a step held: its own */

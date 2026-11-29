@@ -177,18 +177,45 @@ static void draw_lfo_hint(void)        /* over whatever screen it is, under the 
     cv_blit(0, 30);
 }
 
-/* HOME / SEQ: the send being turned, as a lane of dashes over the steps (the screen under it as it is: drawn straight
- * to the LCD, again after each redraw of the screen, until it lapses) */
-static void draw_lane(void)
+/* HOME / SEQ: the send being turned, over the whole screen (Ableton's automation lane): the screen under it dimmed
+ * (the steps as dark blocks, the beats as faint lines), one dashed line in steps on top, until it lapses */
+static void lane_strip(int32_t y0, int32_t h)   /* (in screen rows y0..y0+h: the canvas holds 144 at most) */
 {
     const pattern_t *p = shown();
-    uint32_t s, j = ui.lane;
-    for (s = 0; s < NSTEP; s++) {
-        int32_t v = send_at(p, s, ui.inst, j), x = 30 + (int32_t)s * 13, y = 186 - v * 120 / 127;
-        int hit = p->n[s][ui.inst].flags & N_ON, locked = seq_lock_get(p, s, ui.inst, P_SEND0 + j) >= 0;
-        uint16_t c = (int)s == ui.hold_step ? C_WHITE : hit ? RGB(255, 70, 70) : RGB(110, 30, 30);
-        lcd_fill(x, y, 11, locked ? 3 : 2, c);
+    uint32_t s, j = ui.lane, i;
+    int32_t prev = -1, k;
+    const int32_t top = 40, bot = 196, cw = 15;
+    cv_begin(240, (uint32_t)h, RGB(12, 6, 8));
+    for (s = 4; s < NSTEP; s += 4)    /* the beats */
+        cv_rect((int32_t)s * cw, 32 - y0, 1, 208, RGB(40, 18, 20));
+    if (play.playing)                  /* where it plays */
+        cv_rect((int32_t)play.step * cw, 32 - y0, cw, 208, RGB(34, 16, 18));
+    for (s = 0; s < NSTEP; s++)        /* the steps, dim: the chosen instrument's lighter, the others below it */
+        for (i = 0; i < NINST; i++)
+            if (p->n[s][i].flags & N_ON) {
+                int32_t y = i == ui.inst ? 206 : 238 - 2 * (int32_t)i;
+                cv_rect((int32_t)s * cw + 2, y - y0, cw - 4, i == ui.inst ? 8 : 1,
+                        i == ui.inst ? RGB(90, 30, 30) : RGB(60, 24, 26));
+            }
+    for (s = 0; s < NSTEP; s++) {      /* the line: a level a step, risers between, dashed */
+        int32_t v = send_at(p, s, ui.inst, j), x = (int32_t)s * cw, y = bot - v * (bot - top) / 127;
+        uint16_t c = (int)s == ui.hold_step ? C_WHITE : RGB(255, 70, 70);
+        if (prev >= 0 && prev != y)
+            for (k = prev < y ? prev : y; k < (prev < y ? y : prev); k += 5)
+                cv_rect(x, k - y0, 2, 3, RGB(255, 70, 70));
+        for (k = 0; k < cw; k += 5)
+            cv_rect(x + k, y - y0, 3, 2, c);
+        prev = y;
     }
+    cv_blit(0, y0);
+}
+
+/* HOME / SEQ: the send being turned, over the whole screen (Ableton's automation lane): the screen under it dimmed
+ * (the steps as dark blocks, the beats as faint lines), one dashed line in steps on top, until it lapses */
+static void draw_lane(void)
+{
+    lane_strip(32, 104);
+    lane_strip(136, 104);
 }
 
 static uint32_t fx_sig(void)           /* the effects sounding (each row's), and EDIT held: a change redraws the header */
@@ -1043,6 +1070,7 @@ void app_frame(void)
     }
     if (ui.lane_until && now >= ui.lane_until) {   /* the send's lane lapsed: the screen without it */
         ui.lane_until = 0;
+        lcd_fill(0, 0, 240, 240, C_BLACK);
         ui.redraw = 1;
     }
     scr = ui.screen;                   /* (EDIT held: the effects on the screen one is on; the header names them) */
@@ -1072,6 +1100,11 @@ void app_frame(void)
             header("PROJECTS", KNOB_RGB[0]);
         if (ui.redraw || ui.redraw_page)
             draw_browse();
+    } else if (now < ui.lane_until && (scr == SCR_HOME || scr == SCR_SEQ)) {   /* a send turned: its lane over all */
+        if (ui.redraw)
+            header(SEND_NAME[ui.lane], KNOB_RGB[ui.lane]);
+        if (ui.redraw || ui.redraw_page || moved)
+            draw_lane();
     } else if (scr == SCR_HOME) {
         if (ui.redraw)
             header(ui.arp ? "ARP" : "HOME", ui.arp ? KNOB_RGB[2] : C_GRAY);
@@ -1148,8 +1181,7 @@ void app_frame(void)
     } else if (moved) {
         step_dots(214);
     }
-    if (now < ui.lane_until && (scr == SCR_HOME || scr == SCR_SEQ))
-        draw_lane();
+
     if (lfo_hint() && scr != 0x80u)    /* (drawn last: on top) */
         draw_lfo_hint();
     ui.redraw = ui.redraw_page = 0;
