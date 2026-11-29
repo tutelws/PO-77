@@ -24,6 +24,7 @@ Licence: GPL-3.0-only. Built on [fm1-base](https://github.com/charlesvestal/fm1-
 git clone --recursive https://github.com/tutelws/fm1-op-69
 ./build.sh            # firmware: app/build/op69.fwsc
 ./build.sh --host     # simulator on the computer + tests (app/tests/*.txt)
+./build.sh --release 0.1 && python3 tools/site.py 0.1   # the site with the web installer: app/build/site
 ```
 
 Needs JieLi's Linux toolchain and three files of the JieLi AC79 SDK: see [base/README.md](base/README.md) and the [development status](docs/design/status-dev-setup.md). To try it as hardware, use the [fm1-live](https://github.com/joakimeriksson/fm1-emu) emulator: `fm1-live --fwsc app/build/op69.fwsc`.

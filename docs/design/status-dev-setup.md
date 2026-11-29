@@ -9,6 +9,8 @@ Updated: 2026-11-28.
 - **First full version** (2026-11-26): everything in blocks 0, 2, 3, 4 — 11 instruments, the sequencer, UNDO, Performance FX, GLO, LFO, storage, HOME themes. ~31 % CPU in the emulator on a full beat. Tests: `./build.sh --host` (app/tests/*.txt).
 - Changes since: snapshots removed (13 project slots of 16 KB instead); mutes on SEQ (SEQ + black key — the instrument; in SEQ mode a tap on a step mutes it, holding it edits it); SEQ + white keys — always the pattern order; SEQ + SELECT — the pattern to edit; the VELOCITY screen (SEQ + EDIT); new LED levels (block 0, 0.11).
 
+- Web installer (2026-11-29): `./build.sh --release X.Y && python3 tools/site.py X.Y` → app/build/site (fm1-base's installer with the m-bootloader option, the front page); tried locally over `python -m http.server` until GitHub Pages (the repository is private). No browser emulator in the site yet (needs Emscripten).
+
 ### Decided without the user (change if wanted)
 - UMAMI: abstract lamps, "cosy-strange"; projects have no names (PROJECT n); 16 kits.
 - SEQ mode: a tap on an empty step puts the instrument there; a tap is under 400 ms with no knob turned; a new pattern order clears the "EDIT n" choice.

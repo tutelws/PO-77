@@ -12,3 +12,6 @@ credits = "Built on fm1-base and felucca-bsp."
 author = "tutelws"
 description = "A drum machine: eleven synthesized instruments, a 16-step sequencer and a performance mode that records the effects you play onto the steps."
 tags = ["drum-machine", "sequencer"]
+install = "https://tutelws.github.io/fm1-op-69/install/"   # the page that installs it (GitHub Pages, once published)
+site = "https://tutelws.github.io/fm1-op-69/"
+screenshot = "docs/img/home_hit.png"

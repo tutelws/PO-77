@@ -4,8 +4,8 @@
  * library, and thirteen slots for projects (plat_data's area, 0x97000 ..). Main loop only.
  * Included by ui.c. */
 
-#define ST_MAGIC 0x3936504Fu           /* "OP69" */
-#define ST_VER 1u
+#define OP_MAGIC 0x3936504Fu           /* "OP69" */
+#define OP_VER 1u
 #define SECT 4096u
 #define WORK_A 0x97000u                /* 6 sectors each */
 #define WORK_B 0x9D000u
@@ -56,7 +56,7 @@ static int st_read_head(uint32_t at, st_head_t *h)
     if (!p)
         return 0;
     memcpy(h, p, sizeof *h);
-    if (h->magic != ST_MAGIC || h->ver != ST_VER || h->len > BLOB_MAX - sizeof *h)
+    if (h->magic != OP_MAGIC || h->ver != OP_VER || h->len > BLOB_MAX - sizeof *h)
         return 0;
     return crc32(p + sizeof *h, h->len) == h->crc;
 }
@@ -66,8 +66,8 @@ static int st_write(uint32_t at, uint32_t nsect, st_head_t *h, const uint8_t *bo
     uint32_t s, need = (len + sizeof *h + SECT - 1u) / SECT;
     if (need > nsect)
         return -1;
-    h->magic = ST_MAGIC;
-    h->ver = ST_VER;
+    h->magic = OP_MAGIC;
+    h->ver = OP_VER;
     h->len = len;
     h->crc = crc32(body, len);
     for (s = 0; s < need; s++)
