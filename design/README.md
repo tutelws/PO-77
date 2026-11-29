@@ -8,6 +8,8 @@ python3 design/mock.py [cyber|cyber-lite|cyber-lite-barlow]   # design/out/THEME
 
 - `anim.py` — the ENGINE page's animations, one an engine (MEMBRANE, CLAP, SNARE, METAL, TRASH, RISER, BASS), as
   GIFs: `python3 design/anim.py` → `out/anim_*.gif`, `out/anim_sheet.gif`. The envelope's curves are on ENV only.
+- `home.py` — HOME: every instrument's animation on one stage, playing off one another and over the interface
+  (the kick's rings duck the rest, the hats ride the ring, LO-FI tears the whole frame): `out/home_beat.gif`, two bars.
 - `mock.py` — the palette, the frames (chamfered panels, brackets, small print, barcodes, slanted cells) and the
   screens: HOME, ENV, SEQ, GLO, a dialog, the browser.
 - Fonts: Rajdhani, the firmware's own (`app/fonts`, SIL Open Font License), and Barlow Semi Condensed (`fonts/`, the
