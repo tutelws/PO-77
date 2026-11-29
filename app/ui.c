@@ -1232,14 +1232,9 @@ static void input(void)
         ui.redraw = 1;
     }
     if (press >> B_ARP & 1u) {
-        ui.arp = (uint8_t)!ui.arp;
-        if (ui.arp && ui.seq_mode) {
-            ui.seq_mode = 0;
-            ui.sel_step = -1;
-            if (ui.screen == SCR_SEQ)
-                ui.screen = SCR_HOME;
-        }
+        ui.arp = (uint8_t)!ui.arp;     /* (the screen stays: in SEQ the grid is still shown, the keys play notes) */
         app_say("ARP", ui.arp ? "ON" : "OFF");
+        ui.redraw = 1;
     }
     if (press >> B_SEL & 1u)
         show_page(PG_ENGINE);
@@ -1295,9 +1290,12 @@ static void input(void)
         }
     if (rel >> B_EDIT & 1u) {          /* EDIT let go: the effects stop; tapped: STEP EDIT or the effects' steps */
         pfx_all_off();
-        if (!ui.edit_used) {
+        if (!ui.edit_used) {           /* tapped: on HOME the instrument's pages; in SEQ the step chosen, else the
+                                        * effects' steps (PERF FX SEQ); there, back */
             if (ui.seq_mode && ui.sel_step >= 0)
                 show_page(PG_STEP);
+            else if (ui.screen == SCR_HOME)
+                show_page(PG_ENGINE);
             else {
                 ui.screen = ui.screen == SCR_PFX ? (ui.seq_mode ? SCR_SEQ : SCR_HOME) : SCR_PFX;
                 ui.redraw = 1;

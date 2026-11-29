@@ -47,7 +47,43 @@ wait 1500
 wavstop
 tap PLAY
 tap REC
+# EDIT tapped on HOME: the instrument's pages; from SEQ: the effects' steps (PERF FX SEQ)
+tap EDIT
+wait 30
+expect screen 1
+expect page 0
+tap SEQ
+wait 20
+expect screen 2
 tap EDIT
 wait 30
 expect screen 4
 shot p_seq.png
+tap EDIT
+wait 30
+expect screen 2
+tap SEQ
+# EDIT held: effects on the screen one is on (HOME stays HOME; the header names the effect)
+tap HOME
+wait 20
+tap PLAY
+press EDIT
+key w5 down
+wait 200
+expect screen 0
+shot home_fx.png
+key w5 up
+release EDIT
+tap PLAY
+wait 30
+expect screen 0
+# ARP: the screen stays too
+tap SEQ
+wait 20
+tap ARP
+wait 20
+expect arp 1
+expect seqmode 1
+expect screen 2
+tap ARP
+tap SEQ

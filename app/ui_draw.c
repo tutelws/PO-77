@@ -161,10 +161,37 @@ static uint16_t scale_rgb(uint16_t c, float k)
 }
 
 /* ------------------------------------------------------------- pieces --- */
+static uint32_t fx_sig(void)           /* the effects sounding (each row's), and EDIT held: a change redraws the header */
+{
+    uint32_t r, s = (ui.btn >> B_EDIT & 1u) ? 1u : 0u;
+    for (r = 0; r < NPROW; r++)
+        s = s << 5 | pfx_active(r)->fx;
+    return s;
+}
+
 static void header(const char *right, uint16_t right_c)
 {
-    char t[24];
-    uint32_t now = plat_ms();
+    char t[24], fx[32];
+    uint32_t now = plat_ms(), r, n = 0;
+    fx[0] = 0;                         /* the effects sounding, on any screen, in the title's place */
+    for (r = 0; r < NPROW; r++)
+        if (pfx_active(r)->fx) {
+            const char *nm = PFX_NAME[r * 4u + pfx_active(r)->fx - 1u];
+            if (n++ && text_w(&FONT_B, fx) + text_w(&FONT_B, nm) > 120) {
+                text_cat(fx, "+");
+                break;
+            }
+            if (n > 1)
+                text_cat(fx, " ");
+            text_cat(fx, nm);
+        }
+    if (fx[0]) {
+        right = fx;
+        right_c = KNOB_RGB[1];
+    } else if (ui.btn >> B_EDIT & 1u) {
+        right = "FX: WHITE KEYS";
+        right_c = KNOB_RGB[1];
+    }
     cv_begin(240, 30, C_BLACK);
     if (now < ui.msg_until) {
         int32_t x = cv_text(10, 7, &FONT_B, ui.msg[0], C_WHITE);
@@ -905,7 +932,7 @@ void app_ui_init(void)
 
 void app_frame(void)
 {
-    static uint32_t shown_screen = 0xFFu, msg_was, last_step = 0xFFu, last_pat = 0xFFu, last_play, last_btn;
+    static uint32_t shown_screen = 0xFFu, msg_was, last_step = 0xFFu, last_pat = 0xFFu, last_play, last_fx;
     uint32_t now = plat_ms(), i, ps, scr;
     int anim = 0, moved;
     input();
@@ -932,12 +959,13 @@ void app_frame(void)
         ui.saved_at = now;
         st_save_work(0);
     }
-    scr = (ui.btn >> B_EDIT & 1u) ? SCR_PFX : ui.screen;   /* EDIT held: the effects' screen */
+    scr = ui.screen;                   /* (EDIT held: the effects on the screen one is on; the header names them) */
     if (dlg.id)
         scr = 0x80u;
-    if ((ui.btn ^ last_btn) >> B_EDIT & 1u)
+    if (fx_sig() != last_fx) {
+        last_fx = fx_sig();
         ui.redraw = 1;
-    last_btn = ui.btn;
+    }
     if (scr != shown_screen) {
         shown_screen = scr;
         lcd_fill(0, 0, 240, 240, C_BLACK);
@@ -1009,7 +1037,7 @@ void app_frame(void)
             bottom_dots();
     } else if (scr == SCR_PFX) {
         if (ui.redraw)
-            header((ui.btn >> B_EDIT & 1u) ? "PERFORMANCE" : "PERF FX SEQ", KNOB_RGB[3]);
+            header("PERF FX SEQ", KNOB_RGB[3]);
         if (ui.redraw || ui.redraw_page || moved)
             draw_pfx();
         if (ui.redraw || ui.redraw_page || moved)
