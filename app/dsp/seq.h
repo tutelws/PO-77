@@ -12,7 +12,7 @@
 #define NLOCK 96                       /* parameter locks per pattern */
 #define MICRO_MAX 11                   /* micro-timing: -11 .. +11 twenty-fourths of a step */
 
-enum { N_ON = 1u, N_MUTE = 2u };       /* step_t.flags (N_MUTE: no longer set; earlier saves drop it) */
+enum { N_ON = 1u, N_MUTE = 2u, N_TIE = 4u };   /* step_t.flags (N_MUTE: no longer set; N_TIE: the note before goes on) */
 typedef struct {
     uint8_t flags;
     uint8_t vel;                       /* 0: the instrument's VEL knob; 1..127 its own */

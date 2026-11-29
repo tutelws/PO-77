@@ -33,8 +33,8 @@ static struct {
     uint8_t step_used;
     uint8_t pfx_from;                  /* the screen PERF FX SEQ was opened from */
     uint8_t cur;                       /* ARP in SEQ: the step a note goes to (SELECT moves it, ALGORITHM erases) */
-    int8_t ent_step;                   /* ... the step the last note went to, and when (a chord: one step) */
-    uint32_t ent_at, erase_at;
+    int8_t ent_step;                   /* ... the step the last note went to (SELECT with its key held: ties) */
+    uint32_t erase_at;
     int8_t prev_sel;
     uint16_t sel_mask;                 /* SEQ: the instruments of that step being edited */
     uint32_t keys, btn;                /* held at the last input */
@@ -206,8 +206,11 @@ static void step_set(pattern_t *p, uint32_t s, uint32_t inst, int on)
         n->micro = 0;
         n->roll = 0;
     } else {
+        uint32_t j;
         n->flags = 0;
         seq_locks_clear(p, (int)s, (int)inst);
+        for (j = s + 1u; j < NSTEP && (p->n[j][inst].flags & N_TIE); j++)   /* its ties go with it */
+            p->n[j][inst].flags = 0;
     }
 }
 
@@ -293,32 +296,52 @@ static void live_record(uint32_t inst)
 }
 
 /* ARP in SEQ with REC: step entry. A note goes to the cursor's step and the cursor moves on; the note already there,
- * played again, comes off (the cursor stays); keys pressed together (within 40 ms) are a chord: one step, the lowest
- * note kept (an instrument plays one note at a time) */
+ * played again, comes off (the cursor stays). SELECT turned while the key is still held ties the note over the steps
+ * it passes (one note, held: arp_tie) */
 static void arp_enter(void)
 {
     pattern_t *p = shown();
-    uint32_t now = plat_ms(), c = ui.cur;
-    step_t *n;
-    if (ui.ent_step >= 0 && now - ui.ent_at < 40u) {
-        n = &p->n[ui.ent_step][ui.inst];
-        if ((n->flags & N_ON) && ui.semis[ui.inst] < n->pitch)
-            n->pitch = ui.semis[ui.inst];
-        return;
-    }
-    n = &p->n[c][ui.inst];
-    undo_push(seq_shown());
-    if ((n->flags & N_ON) && n->pitch == ui.semis[ui.inst]) {
+    uint32_t c = ui.cur;
+    step_t *n = &p->n[c][ui.inst];
+    undo_push(seq_shown());            /* (its ties, if any, go back with this UNDO) */
+    if ((n->flags & N_ON) && !(n->flags & N_TIE) && n->pitch == ui.semis[ui.inst]) {
         step_set(p, c, ui.inst, 0);
         ui.ent_step = -1;
         app_say("NOTE", "TAKEN OFF");
     } else {
         step_set(p, c, ui.inst, 1);
         ui.ent_step = (int8_t)c;
-        ui.ent_at = now;
         ui.cur = (uint8_t)((c + 1u) % NSTEP);
     }
     ui.redraw_page = 1;
+}
+
+static int arp_tie(int32_t d)          /* SELECT with the note's key held: its ties; 0 when it is not that */
+{
+    pattern_t *p = shown();
+    if (!ui.rec || ui.ent_step < 0 || ui.arp_key < 0 || !(plat_keys() >> ui.arp_key & 1u))
+        return 0;
+    for (; d; d += d > 0 ? -1 : 1) {
+        if (d > 0) {                   /* on: the cursor's step a tie (not past the pattern's end) */
+            step_t *n;
+            if (ui.cur == 0u || ui.cur <= (uint8_t)ui.ent_step)
+                break;
+            n = &p->n[ui.cur][ui.inst];
+            n->flags = N_ON | N_TIE;
+            n->pitch = p->n[ui.ent_step][ui.inst].pitch;
+            n->vel = 0;
+            n->micro = n->roll = 0;
+            ui.cur = (uint8_t)((ui.cur + 1u) % NSTEP);
+        } else {                       /* back: the last tie off */
+            uint32_t b = (ui.cur + NSTEP - 1u) % NSTEP;
+            if (!(p->n[b][ui.inst].flags & N_TIE))
+                break;
+            p->n[b][ui.inst].flags = 0;
+            ui.cur = (uint8_t)b;
+        }
+    }
+    ui.redraw_page = 1;
+    return 1;
 }
 
 static void arp_erase(int32_t d)       /* ALGORITHM in ARP + SEQ: the eraser, the instrument's notes as it passes */
@@ -1414,9 +1437,11 @@ static void input(void)
             if (keys >> BLACK[i] & 1u)
                 held |= 1u << i;
         if (ui.arp && ui.seq_mode) {  /* ARP in SEQ: the cursor */
-            ui.cur = (uint8_t)(((int32_t)ui.cur + d % (int32_t)NSTEP + (int32_t)NSTEP) % (int32_t)NSTEP);
-            ui.ent_step = -1;
-            ui.redraw_page = 1;
+            if (!arp_tie(d)) {
+                ui.cur = (uint8_t)(((int32_t)ui.cur + d % (int32_t)NSTEP + (int32_t)NSTEP) % (int32_t)NSTEP);
+                ui.ent_step = -1;
+                ui.redraw_page = 1;
+            }
         } else if (ui.screen == SCR_VEL) {    /* VELOCITY: RUSHING OR DRAGGING?! */
             vg_select(d);
         } else if (ui.screen == SCR_PAGE && ui.page == PG_STEP && ui.sel_step >= 0 && !(btn >> B_SEQ & 1u)) {

@@ -30,6 +30,7 @@ void drum_defaults(void);
 void drum_default_inst(uint32_t inst);
 /* main loop: queue a hit (vel 0..1, semis: transposition from the instrument's tune) */
 void drum_hit(uint32_t inst, float vel, float semis);
+extern float drum_sustain[NINST];      /* seconds the next hit holds before its decay (BASS; a tied note) */
 /* audio interrupt: n stereo frames, 24-bit, MASTER's gain in Q12 */
 void drum_render(int32_t *lr, uint32_t n, uint32_t master_q12);
 void drum_silence(void);

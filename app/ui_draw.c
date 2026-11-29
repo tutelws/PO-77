@@ -639,7 +639,9 @@ static void draw_seq(void)
             for (s = 0; s < NSTEP; s++) {
                 int32_t x = x0 + (int32_t)s * cw;
                 uint32_t f = p->n[s][i].flags;
-                if (f & N_ON)
+                if (f & N_TIE)         /* a tie: a bar joined to the note before */
+                    cv_rect(x - 2, y + 4, cw, rh - 8, GROUP_RGB[i]);
+                else if (f & N_ON)
                     cv_rect(x + 1, y + 2, cw - 3, rh - 4, GROUP_RGB[i]);
                 else
                     cv_rect(x + 5, y + 5, 2, 2, s % 4u ? C_LINE : C_GRAY);

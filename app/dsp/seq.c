@@ -202,8 +202,17 @@ static void fire(uint32_t pat, uint32_t step, uint32_t inst, float len)
     const step_t *n = &song.pat[pat].n[step][inst];
     float vel;
     uint32_t i, mask = 0;
-    if (!(n->flags & N_ON) || (n->flags & N_MUTE) || (song.mute >> inst & 1u))
-        return;
+    if (!(n->flags & N_ON) || (n->flags & (N_MUTE | N_TIE)) || (song.mute >> inst & 1u))
+        return;                        /* (a tie: the note before is still held) */
+    {                                  /* the ties after it: held through them, then its decay */
+        uint32_t j = step + 1u, nt = 0;
+        while (j < NSTEP && (song.pat[pat].n[j][inst].flags & N_TIE)) {
+            nt++;
+            j++;
+        }
+        if (nt)
+            drum_sustain[inst] = (float)(nt + 1u) * len * (1.0f / 44100.0f);
+    }
     if (skip_pat[inst] == (int)pat && skip_step[inst] == (int)step) {   /* just played live: not twice */
         skip_pat[inst] = -1;
         return;

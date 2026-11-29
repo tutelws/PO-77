@@ -221,7 +221,9 @@ typedef struct {
     uint32_t cnt;
     float chaos_f, chaos_r;            /* TRASH: this hit's random pitch and ring */
     uint8_t alt;                       /* TRASH: this hit is the other sound */
+    float sus_s;                       /* BASS: seconds held before the decay (a note tied over steps) */
 } voice_t;
+float drum_sustain[NINST];             /* the next hit's sustain (the sequencer's ties), then 0 */
 
 typedef struct {
     int eng, model;
@@ -434,6 +436,8 @@ static void hit_start(uint32_t i, float vel, float semis, const ctl_t *c)
     v->f_tgt = tgt;
     v->on = 1;
     v->t = 0;
+    v->sus_s = drum_sustain[i];
+    drum_sustain[i] = 0.0f;
     v->vel = vel;
     v->c_imp = v->c_noise = v->c_ping = 1.0f;
     v->ping_ph = 0.0f;
@@ -717,7 +721,7 @@ static void bass_block(voice_t *v, const ctl_t *c, float *buf)
     float acc = c->accent * (v->vel > 0.85f ? 1.0f : v->vel * 0.5f), lvl = v->vel * (0.5f + 0.5f * v->vel) * (1.0f + 0.3f * acc);
     uint32_t k;
     v->f_cur += (v->f_tgt - v->f_cur) * c->slide_k;
-    e1 = fm_expf(-6.9f * t1 / c->decay_s);
+    e1 = t1 <= v->sus_s ? 1.0f : fm_expf(-6.9f * (t1 - v->sus_s) / c->decay_s);   /* (tied: held first) */
     if (c->att_n > 1.0f && n1 < c->att_n)
         e1 = n1 / c->att_n;
     cut = c->cut * fm_exp2f((c->envmod + acc) * 5.0f * fm_expf(-6.9f * t1 / (c->decay_s * 0.6f)));

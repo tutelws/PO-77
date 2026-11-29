@@ -162,7 +162,7 @@ static int de_project(const uint8_t *d, uint32_t len)   /* a blob's body into th
             GET(e, 7);
             if (e[0] < NSTEP && e[1] < NINST) {
                 step_t *s = &q->n[e[0]][e[1]];
-                s->flags = (uint8_t)(e[2] & N_ON);   /* (a step mute of earlier versions dropped) */
+                s->flags = (uint8_t)(e[2] & (N_ON | N_TIE));   /* (a step mute of earlier versions dropped) */
                 s->vel = e[3];
                 s->pitch = (int8_t)e[4];
                 s->micro = (int8_t)e[5];
