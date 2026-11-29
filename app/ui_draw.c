@@ -107,8 +107,8 @@ static void pinfo_text(const pinfo_t *pi, uint32_t v, char *b)
     case K_BITS: int_text((int32_t)pi->val, b); text_cat(b, " BIT"); break;
     case K_X: text_cat(b, "/"); int_text((int32_t)pi->val, t); text_cat(b, t); break;
     case K_ONOFF: text_cat(b, pi->val > 0.0f ? "ON" : "OFF"); break;
-    case K_WAVE: text_cat(b, v < 16u ? "SUB" : v < 48u ? "SUB-SAW" : v < 70u ? "SAW" : v < 100u ? "SQUARE" :
-                             v < 120u ? "SQ-NOISE" : "NOISE"); break;
+    case K_WAVE: text_cat(b, v < 16u ? "SUB" : v < 48u ? "SB-SAW" : v < 70u ? "SAW" : v < 100u ? "SQUARE" :
+                             v < 120u ? "SQR-NZ" : "NOISE"); break;   /* (each fits a knob's column in FONT_B) */
     default: pct_text(v, b);
     }
 }
@@ -252,7 +252,7 @@ static void card(int32_t k, const char *name, const char *value, uint32_t bar, i
     if (!name[0])
         return;
     cv_text(x + 2, 6, &FONT_XS, name, KNOB_RGB[k]);
-    cv_text(x + 2, 24, text_w(&FONT_B, value) <= w - 2 ? &FONT_B : &FONT_XS, value, locked ? KNOB_RGB[k] : C_WHITE);
+    cv_text(x + 2, 24, &FONT_B, value, locked ? KNOB_RGB[k] : C_WHITE);   /* every value the one size */
     cv_rect(x + 2, 46, w - 4, 3, C_LINE);
     cv_rect(x + 2, 46, (int32_t)((uint32_t)(w - 4) * bar / 127u), 3, KNOB_RGB[k]);
     if (locked)

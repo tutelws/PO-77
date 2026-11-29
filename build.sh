@@ -9,7 +9,10 @@ cd "$(dirname "$0")"
 export X0X_FONTSET=rajdhani X0X_FONT_DIRS="$PWD/app/fonts"
 if [ "$1" = "--host" ]; then
     python3 base/tools/build.py --host app
-    for t in app/tests/*.txt; do app/build/host/po-77_host "$t" app/build/host; done
+    for t in app/tests/*.txt; do
+        case "$t" in *accel*) PO77_ACCEL=1 app/build/host/po-77_host "$t" app/build/host ;;
+                     *) app/build/host/po-77_host "$t" app/build/host ;; esac
+    done
 else
     AC79_SDK="${AC79_SDK:-$HOME/fw-AC79_AIoT_SDK}" JIELI_TOOLCHAIN="${JIELI_TOOLCHAIN:-$HOME/.jieli/toolchain}" \
         python3 base/tools/build.py --no-ble app "$@"

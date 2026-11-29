@@ -165,8 +165,7 @@ def knob_cols(d, names, vals, fill, y=46):
         chamfer(d, x, y, 55, 46, cut=4, outline=RED_DD if DETAIL else PANEL, fill=PANEL, corners="tr")
         d.rectangle([x, y, x + 1, y + 10], fill=KNOB[k])
         text(d, x + 5, y + 1, names[k], "T", KNOB[k])
-        f = "M" if d.textlength(vals[k], font=FONT["M"]) <= 47 else "B"
-        text(d, x + 5, y + (12 if f == "M" else 17), vals[k], f, WHITE)
+        text(d, x + 5, y + 17, vals[k], "B", WHITE)     # every value the one size (as the firmware's cards)
         cells(d, x + 5, y + 38, 6, round(fill[k] * 6), w=7, h=5, gap=1, col=KNOB[k], off=RED_DD, slant=2)
 
 

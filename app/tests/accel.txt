@@ -1,0 +1,16 @@
+# a knob turned fast goes further (run with PO77_ACCEL=1: build.sh does for accel*.txt)
+# slow: a detent each; fast (8 ms a detent): eight each; SELECT at 30 ms: two each
+wait 700
+tapkey b0
+tap SEL
+wait 20
+expect param0 40
+turn K1 10 200
+wait 50
+expect param0 50
+turn K1 20 8
+wait 50
+expect param0 127
+turn SELECT -10 30
+wait 50
+expect bpm 101

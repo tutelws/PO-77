@@ -40,6 +40,7 @@ The black keys choose and play an instrument from any menu but ARP.
 - **ALGORITHM** — swing.
 - **PRESET** — kits (right: the library, auditioned; back: the current one; left: "Create new KIT?"; a changed kit: save it? → overwrite?).
 - **The 4 right knobs** — the current page's parameters.
+- **Turned fast, a knob goes further** (ranges: parameters, BPM, sends, levels): a detent a step when slow, ×2 / ×4 / ×8 as the detents come faster (under 45 / 25 / 12 ms each). Lists (types, shapes, patterns, kits, projects) keep a detent a step.
 
 ## 0.5 Buttons
 - **HOME**: tap — the main screen, leaves ARP. Hold + an octave button — UNDO/REDO in ARP. Hold + turn SELECT — the HOME theme (easter egg).

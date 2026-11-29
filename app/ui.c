@@ -441,7 +441,7 @@ static void lfo_turn(uint32_t param, int32_t d)
     ui.redraw_page = 1;
 }
 
-static void lfo_knob(uint32_t k, int32_t d)
+static void lfo_knob(uint32_t k, int32_t d, int32_t f)   /* (f: d at the knob's pace, for the depth) */
 {
     int idx[NLFO], n = lfo_list(idx);
     lfo_t *l;
@@ -456,7 +456,7 @@ static void lfo_knob(uint32_t k, int32_t d)
             l->rate = (uint8_t)(l->rate / 8u * 8u);
         break;
     case 1: l->shape = (uint8_t)clamp(l->shape + (d > 0 ? 1 : -1), 0, NSHAPE - 1); break;
-    case 2: l->depth = (uint8_t)clamp(l->depth + d, 0, 127); break;
+    case 2: l->depth = (uint8_t)clamp(l->depth + f, 0, 127); break;
     default: l->param = (uint8_t)clamp(l->param + (d > 0 ? 1 : -1), 0, P_FILTER + 2); break;
     }
     ui.redraw_page = 1;
@@ -515,6 +515,28 @@ static uint32_t lead_inst(void)
         if (m >> i & 1u)
             return i;
     return ui.inst;
+}
+
+/* a knob turned fast goes further: the detents' pace (ms each) sets how far each one goes, for ranges (0..127, BPM,
+ * sends); lists (models, shapes, patterns, kits) keep a detent each. The host's tests turn at their own pace: off
+ * there unless PO77_ACCEL is set */
+static int32_t fast(int role, int32_t d)
+{
+    static uint32_t at[NE];
+    uint32_t now = plat_ms(), dt = now - at[role], per;
+    int32_t n = d < 0 ? -d : d;
+#ifdef PLAT_HOST
+    static int on = -1;
+    if (on < 0)
+        on = getenv("PO77_ACCEL") != 0;
+    if (!on)
+        return d;
+#endif
+    at[role] = now;
+    if (!n || dt > 150u)               /* the first detent after a rest: one step */
+        return d;
+    per = dt / (uint32_t)n;
+    return d * (per <= 12u ? 8 : per <= 25u ? 4 : per <= 45u ? 2 : 1);
 }
 
 static void knob_param(uint32_t p, int32_t d)
@@ -1330,7 +1352,8 @@ static void input(void)
             ui.page = PG_ENGINE;
         ui.redraw = 1;
     }
-    if ((d = plat_enc(EN_SELECT)) != 0) {     /* SELECT: the tempo; on GLO with black keys held, their sends */
+    if ((d = plat_enc(EN_SELECT)) != 0) {
+        int32_t f = fast(EN_SELECT, d);     /* SELECT: the tempo; on GLO with black keys held, their sends */
         uint32_t held = 0;
         for (i = 0; i < NINST; i++)
             if (keys >> BLACK[i] & 1u)
@@ -1371,11 +1394,11 @@ static void input(void)
             for (i = 0; i < NINST; i++)
                 if (held >> i & 1u) {
                     volatile uint8_t *v = ui.glo_page == G_SC ? &drum_duck[i] : &drum_send[i][ui.glo_page];
-                    *v = (uint8_t)clamp(*v + d, 0, 127);
+                    *v = (uint8_t)clamp(*v + f, 0, 127);
                 }
             ui.redraw_page = 1;
         } else {
-            song.bpm = (uint8_t)clamp(song.bpm + d, 30, 250);
+            song.bpm = (uint8_t)clamp(song.bpm + f, 30, 250);
             say_int("BPM", song.bpm, 0);
         }
     }
@@ -1386,9 +1409,11 @@ static void input(void)
     if ((d = plat_enc(EN_PRESET)) != 0)       /* PRESET: the kits */
         preset_turn(d);
     for (k = 0; k < 4u; k++) {
+        int32_t f;
         d = plat_enc(EN_K1 + (int)k);
         if (!d)
             continue;
+        f = fast(EN_K1 + (int)k, d);   /* (a range goes by f, a list by d) */
         if (btn >> B_HOME & 1u)
             ui.home_used = 1;
         if (btn >> B_LFO & 1u) {       /* LFO held: an LFO on the parameter */
@@ -1396,32 +1421,32 @@ static void input(void)
             ui.lfo_used = 1;
             if (ui.screen != SCR_PAGE)
                 show_page(pg);
-            lfo_turn(pg * 4u + k, d);
+            lfo_turn(pg * 4u + k, f);
             continue;
         }
         if (ui.screen == SCR_LFO) {
-            lfo_knob(k, d);
+            lfo_knob(k, d, f);
             continue;
         }
         if ((btn >> B_EDIT & 1u) && ui.pfx_key >= 0) {   /* an effect held: its knobs */
-            pfx_knob(k, d);
+            pfx_knob(k, f);
             continue;
         }
         if (ui.screen == SCR_VEL) {
-            vg_knob(k, d);
+            vg_knob(k, k ? f : d);
             continue;
         }
         if (ui.screen == SCR_GLO) {
-            glo_param[ui.glo_page][k] = (uint8_t)clamp(glo_param[ui.glo_page][k] + d, 0, 127);
+            glo_param[ui.glo_page][k] = (uint8_t)clamp(glo_param[ui.glo_page][k] + f, 0, 127);
             ui.redraw_page = 1;
             continue;
         }
         if (ui.screen != SCR_PAGE)     /* a knob turned elsewhere: back to the last page */
             show_page(ui.page == PG_STEP && ui.sel_step < 0 ? PG_ENGINE : ui.page);
         if (ui.page == PG_STEP)
-            knob_step(k, d);
+            knob_step(k, k == 3u ? f : d);     /* (velocity a range; micro, roll, pitch a detent each) */
         else
-            knob_param(ui.page * 4u + k, d);
+            knob_param(ui.page * 4u + k, f);
     }
     vg_follow();
     if (ui.keys != keys)
