@@ -1,0 +1,529 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 tutelws */
+/* What every theme draws with: values as text, shapes, colours, the canvas a band of the screen at a time, the plain
+ * pieces (a theme's NULL ones), and the Performance FX on HOME's picture. Included by view/views.c. */
+
+static const char *const INST_CODE[NINST] = {"BD", "8B", "7T", "CP", "SD", "CH", "OH", "CY", "LF", "RS", "BS"};
+static const char *const INST_SHORT[NINST] = {"KCK", "808", "TOM", "CLP", "SNR", "CH", "OH", "CYM", "LOF", "RSR",
+                                              "BAS"};
+static const char *const PFX_NAME[16] = {"LO-RATE", "DRIVE", "CRUSH", "THROW", "LP", "LP SWEEP", "HP", "HP SWEEP",
+                                         "ROLL", "ROLL 3", "REPEAT 8", "REPEAT 6", "SHUFFLE", "FEEDBACK", "TAPE STOP",
+                                         "WARBLE"};
+
+/* ------------------------------------------------------------- values --- */
+static void note_name(int32_t note, char *b)
+{
+    static const char *const N[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+    char o[12];
+    b[0] = 0;
+    text_cat(b, N[note % 12]);
+    int_text(note / 12 - 1, o);
+    text_cat(b, o);
+}
+
+static void pct_text(uint32_t v, char *b)
+{
+    int_text((int32_t)((v * 100u + 63u) / 127u), b);
+    text_cat(b, "%");
+}
+
+static void time_text(float s, char *b)
+{
+    if (s < 0.0095f) {
+        int32_t d = (int32_t)(s * 10000.0f + 0.5f);
+        char t[8];
+        int_text(d / 10, b);
+        text_cat(b, ".");
+        int_text(d % 10, t);
+        text_cat(b, t);
+        text_cat(b, "MS");
+    } else if (s < 1.0f) {
+        int_text((int32_t)(s * 1000.0f + 0.5f), b);
+        text_cat(b, "MS");
+    } else {
+        int32_t d = (int32_t)(s * 10.0f + 0.5f);
+        char t[8];
+        int_text(d / 10, b);
+        text_cat(b, ".");
+        int_text(d % 10, t);
+        text_cat(b, t);
+        text_cat(b, "S");
+    }
+}
+
+static void hz_text(float hz, char *b)
+{
+    if (hz < 1000.0f) {
+        int_text((int32_t)(hz + 0.5f), b);
+    } else {
+        int32_t d = (int32_t)(hz / 100.0f + 0.5f);
+        char t[8];
+        int_text(d / 10, b);
+        if (d < 100) {
+            text_cat(b, ".");
+            int_text(d % 10, t);
+            text_cat(b, t);
+        }
+        text_cat(b, "K");
+    }
+}
+
+static void pinfo_text(const pinfo_t *pi, uint32_t v, char *b)
+{
+    static const char *const MODEL[3] = {"KICK", "TOM", "808"};
+    char t[12];
+    b[0] = 0;
+    switch (pi->kind) {
+    case K_HZ: hz_text(pi->val, b); text_cat(b, "HZ"); break;
+    case K_TIME: time_text(pi->val, b); break;
+    case K_MODEL: text_cat(b, MODEL[(int)pi->val]); break;
+    case K_FILTER:
+        if (pi->val == 0.0f)
+            text_cat(b, "OFF");
+        else {
+            text_cat(b, pi->val < 0.0f ? "LP " : "HP ");
+            hz_text(fm_fabsf(pi->val), t);
+            text_cat(b, t);
+        }
+        break;
+    case K_NUM: int_text((int32_t)pi->val, b); break;
+    case K_NOTE: note_name((int32_t)pi->val, b); break;
+    case K_STEPS: int_text((int32_t)pi->val, b); text_cat(b, " STP"); break;
+    case K_BITS: int_text((int32_t)pi->val, b); text_cat(b, " BIT"); break;
+    case K_X: text_cat(b, "/"); int_text((int32_t)pi->val, t); text_cat(b, t); break;
+    case K_ONOFF: text_cat(b, pi->val > 0.0f ? "ON" : "OFF"); break;
+    case K_WAVE: text_cat(b, v < 16u ? "SUB" : v < 48u ? "SB-SAW" : v < 70u ? "SAW" : v < 100u ? "SQUARE" :
+                             v < 120u ? "SQR-NZ" : "NOISE"); break;   /* (each fits a knob's column in FONT_B) */
+    default: pct_text(v, b);
+    }
+}
+
+/* ------------------------------------------------------------- colours --- */
+static uint16_t scale_rgb(uint16_t c, float k)
+{
+    uint32_t r, g, b;
+    if (k <= 0.0f)
+        return 0;
+    if (k > 1.0f)
+        k = 1.0f;
+    r = (uint32_t)((float)(c >> 11) * k);
+    g = (uint32_t)((float)((c >> 5) & 63u) * k);
+    b = (uint32_t)((float)(c & 31u) * k);
+    return (uint16_t)(r << 11 | g << 5 | b);
+}
+
+static uint16_t mix_rgb(uint16_t a, uint16_t b, float k)   /* a at k over b: an opacity, without a second frame */
+{
+    int32_t r0 = a >> 11, g0 = (a >> 5) & 63, b0 = a & 31, r1 = b >> 11, g1 = (b >> 5) & 63, b1 = b & 31;
+    if (k <= 0.0f)
+        return b;
+    if (k >= 1.0f)
+        return a;
+    return (uint16_t)((r1 + (int32_t)((float)(r0 - r1) * k)) << 11 | (g1 + (int32_t)((float)(g0 - g1) * k)) << 5 |
+                      (b1 + (int32_t)((float)(b0 - b1) * k)));
+}
+
+static uint16_t fade_rgb(uint16_t c, float k) { return mix_rgb(c, C_BG, k); }   /* towards the background */
+
+static uint32_t rnd_next(uint32_t *s)
+{
+    *s = *s * 1664525u + 1013904223u;
+    return *s >> 8;
+}
+
+/* ------------------------------------------------------------- shapes --- */
+static void disc(int32_t cx, int32_t cy, int32_t r, uint16_t c)
+{
+    int32_t y;
+    for (y = -r; y <= r; y++) {
+        int32_t w = (int32_t)fm_sqrtf((float)(r * r - y * y) + 0.5f);
+        cv_rect(cx - w, cy + y, 2 * w + 1, 1, c);
+    }
+}
+
+static void ellipse(int32_t cx, int32_t cy, int32_t rx, int32_t ry, uint16_t c)   /* (rx, ry < 400) */
+{
+    int32_t n = (rx > ry ? rx : ry) / 2 + 12, i, px = cx + rx, py = cy;
+    if (rx <= 0 || ry <= 0)
+        return;
+    if (n > 120)
+        n = 120;
+    for (i = 1; i <= n; i++) {
+        float a = 6.2831853f * (float)i / (float)n;
+        int32_t x = cx + (int32_t)((float)rx * fm_cosf(a)), y = cy + (int32_t)((float)ry * fm_sinf(a));
+        cv_line(px, py, x, y, c);
+        px = x;
+        py = y;
+    }
+}
+
+static void ring(int32_t cx, int32_t cy, int32_t r, uint16_t c)
+{
+    int32_t x = r, y = 0, e = 1 - r;
+    while (x >= y) {
+        cv_pset(cx + x, cy + y, c);
+        cv_pset(cx - x, cy + y, c);
+        cv_pset(cx + x, cy - y, c);
+        cv_pset(cx - x, cy - y, c);
+        cv_pset(cx + y, cy + x, c);
+        cv_pset(cx - y, cy + x, c);
+        cv_pset(cx + y, cy - x, c);
+        cv_pset(cx - y, cy - x, c);
+        y++;
+        if (e < 0)
+            e += 2 * y + 1;
+        else {
+            x--;
+            e += 2 * (y - x) + 1;
+        }
+    }
+}
+
+static void frame(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c)
+{
+    cv_rect(x, y, w, 1, c);
+    cv_rect(x, y + h - 1, w, 1, c);
+    cv_rect(x, y, 1, h, c);
+    cv_rect(x + w - 1, y, 1, h, c);
+}
+
+/* a box with 45-degree cuts: the top-right and bottom-left corners (cyber's panels) */
+static void chamfer(int32_t x, int32_t y, int32_t w, int32_t h, int32_t cut, uint16_t fill, uint16_t line)
+{
+    int32_t i;
+    if (fill)
+        for (i = 0; i < h; i++) {
+            int32_t l = i > h - 1 - cut ? cut - (h - 1 - i) : 0, r = i < cut ? cut - i : 0;
+            cv_rect(x + l, y + i, w - l - r, 1, fill);
+        }
+    if (line != fill) {
+        cv_line(x, y, x + w - 1 - cut, y, line);
+        cv_line(x + w - 1 - cut, y, x + w - 1, y + cut, line);
+        cv_line(x + w - 1, y + cut, x + w - 1, y + h - 1, line);
+        cv_line(x + w - 1, y + h - 1, x + cut, y + h - 1, line);
+        cv_line(x + cut, y + h - 1, x, y + h - 1 - cut, line);
+        cv_line(x, y + h - 1 - cut, x, y, line);
+    }
+}
+
+/* the canvas as rows y0 .. y0+h-1 of the screen: drawn at the screen's own y (a picture taller than the canvas,
+ * 144 rows, drawn a band at a time), then cv_blit(0, y0) */
+static void cv_at(int32_t y0, int32_t h, uint16_t bg)
+{
+    cv_begin(240, (uint32_t)h, bg);
+    cv_oy = -y0;
+    cv_y0 = 0;
+    cv_y1 = h;
+}
+
+/* --------------------------------------------------------- the plain pieces --- */
+static uint32_t fx_names(char *fx)      /* the effects sounding, "LP SWEEP ROLL+" */
+{
+    uint32_t r, n = 0;
+    fx[0] = 0;
+    for (r = 0; r < NPROW; r++)
+        if (pfx_active(r)->fx) {
+            const char *nm = PFX_NAME[r * 4u + pfx_active(r)->fx - 1u];
+            if (n++ && text_w(&FONT_B, fx) + text_w(&FONT_B, nm) > 120) {
+                text_cat(fx, "+");
+                break;
+            }
+            if (n > 1)
+                text_cat(fx, " ");
+            text_cat(fx, nm);
+        }
+    return n;
+}
+
+static void def_header(const char *right, uint16_t right_c)
+{
+    char t[24];
+    cv_begin(240, 30, C_BG);
+    if (plat_ms() < ui.msg_until) {
+        int32_t x = cv_text(10, 7, &FONT_B, ui.msg[0], C_FG);
+        cv_text(x + 8, 7, &FONT_B, ui.msg[1], KNOB_RGB[2]);
+    } else {
+        int32_t x;
+        int_text(ui.inst + 1, t);
+        x = cv_text(10, 7, &FONT_B, t, C_GRAY);
+        x = cv_text(x + 6, 7, &FONT_B, INST_NAME[ui.inst], (song.mute >> ui.inst & 1u) ? C_DIM : C_FG);
+        if (song.mute >> ui.inst & 1u)
+            cv_text(x + 6, 10, &FONT_XS, "MUTED", KNOB_RGB[3]);
+        cv_text(230 - text_w(&FONT_B, right), 7, &FONT_B, right, right_c);
+    }
+    cv_rect(0, 29, 240, 1, C_LINE);
+    cv_blit(0, 0);
+}
+
+static void text_cpy_edit(char *t, uint32_t pat)
+{
+    char n[8];
+    t[0] = 0;
+    text_cat(t, "EDIT ");
+    int_text((int32_t)pat + 1, n);
+    text_cat(t, n);
+}
+
+static void status_text(char *t)        /* "PAT 1  2/3" */
+{
+    char n[8];
+    t[0] = 0;
+    text_cat(t, "PAT ");
+    int_text((int32_t)play.pat + 1, n);
+    text_cat(t, n);
+    if (song.chain_len > 1u) {
+        text_cat(t, "  ");
+        int_text((int32_t)play.chain_i + 1, n);
+        text_cat(t, n);
+        text_cat(t, "/");
+        int_text(song.chain_len, n);
+        text_cat(t, n);
+    }
+}
+
+static void def_status(int32_t y)
+{
+    char t[24];
+    int32_t x;
+    status_text(t);
+    x = cv_text(10, y + 3, &FONT_XS, t, play.playing ? C_FG : C_GRAY);
+    if (seq_shown() != play.pat) {     /* another pattern chosen to edit (SEQ + SELECT) */
+        text_cpy_edit(t, seq_shown());
+        x = cv_text(x + 10, y + 3, &FONT_XS, t, KNOB_RGB[3]);
+    }
+    int_text(song.bpm, t);
+    text_cat(t, " BPM");
+    x = cv_text(x + 14, y + 3, &FONT_XS, t, C_GRAY);
+    if (song.swing != 50u && seq_shown() == play.pat) {
+        int_text(song.swing, t);
+        text_cat(t, "% SW");
+        cv_text(x + 10, y + 3, &FONT_XS, t, C_DIM);
+    }
+    if (ui.rec) {
+        disc(196, y + 10, 4, TH->rec);
+        cv_text(204, y + 3, &FONT_XS, "REC", TH->rec);
+    }
+}
+
+static void def_dots(int32_t y)
+{
+    const pattern_t *p = shown();
+    uint32_t s;
+    for (s = 0; s < NSTEP; s++) {
+        int32_t x = 12 + (int32_t)s * 14 + (int32_t)(s / 4u) * 2;
+        uint32_t f = p->n[s][ui.inst].flags;
+        uint16_t c = (f & N_ON) ? GROUP_RGB[ui.inst] : C_LINE;
+        cv_rect(x, y + 4, 10, 6, c);
+        if (play.playing && s == play.step)
+            cv_rect(x, y + 11, 10, 2, C_FG);
+        if ((int)s == ui.sel_step)
+            frame(x - 2, y + 2, 14, 10, C_FG);
+    }
+}
+
+static void def_card(int32_t k, const char *name, const char *value, uint32_t bar, int locked)
+{
+    int32_t x = 4 + k * 59, w = 55;
+    cv_text(x + 2, 6, &FONT_XS, name, KNOB_RGB[k]);
+    cv_text(x + 2, 24, &FONT_B, value, locked ? KNOB_RGB[k] : C_FG);   /* every value the one size */
+    cv_rect(x + 2, 46, w - 4, 3, C_LINE);
+    cv_rect(x + 2, 46, (int32_t)((uint32_t)(w - 4) * bar / 127u), 3, KNOB_RGB[k]);
+    if (locked)
+        cv_rect(x + 2, 51, 6, 2, KNOB_RGB[k]);
+}
+
+static void def_foot(int32_t y, const char *a, const char *b)
+{
+    cv_begin(240, (uint32_t)(240 - y < 30 ? 240 - y : 30), C_BG);
+    cv_rect(0, 0, 240, 1, C_LINE);
+    cv_text(10, 4, &FONT_XS, a, C_DIM);
+    if (b)
+        cv_text(10, 18, &FONT_XS, b, C_DIM);
+    cv_blit(0, (uint32_t)y);
+}
+
+static void def_cell(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t kind, uint16_t c)
+{
+    if (kind == CELL_TIE)              /* a tie: a bar joined to the note before */
+        cv_rect(x - 2, y + 4, w, h - 8, c);
+    else if (kind == CELL_ON)
+        cv_rect(x + 1, y + 2, w - 3, h - 4, c);
+    else
+        cv_rect(x + 5, y + 5, 2, 2, kind == CELL_OFF_BEAT ? C_GRAY : C_LINE);
+}
+
+static void def_panel(int32_t x, int32_t y, int32_t w, int32_t h, const char *label)
+{
+    (void)x, (void)y, (void)w, (void)h, (void)label;
+}
+
+static void def_meter(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t v, uint16_t c, int sel, int lit)
+{
+    int32_t f = (int32_t)(v * (uint32_t)h / 127u);
+    cv_rect(x, y, w, h, sel ? C_DIM : C_LINE);
+    cv_rect(x, y + h - f, w, f, lit ? C_FG : c);
+}
+
+static void def_dialog(void)
+{
+    cv_begin(240, 144, C_BG);
+    frame(6, 10, 228, 124, KNOB_RGB[2]);
+    cv_text(18, 30, &FONT_B, dlg.l1, C_FG);
+    cv_text(18, 56, &FONT_XS, dlg.l2, C_GRAY);
+    cv_rect(18, 92, 96, 26, C_LINE);
+    cv_text(26, 98, &FONT_XS, "OCT-  NO", C_FG);
+    cv_rect(126, 92, 96, 26, KNOB_RGB[1]);
+    cv_text(134, 98, &FONT_XS, "OCT+  YES", C_BG);
+    cv_blit(0, 48);
+}
+
+static void def_row(int32_t y, int sel, const char *a, const char *b, uint16_t bc)
+{
+    if (sel)
+        cv_rect(6, y - 1, 228, 17, C_LINE);
+    cv_text(10, y, &FONT_XS, a, sel ? C_FG : C_GRAY);
+    if (b)
+        cv_text(228 - text_w(&FONT_XS, b), y, &FONT_XS, b, bc);
+}
+
+/* the theme's piece, or the plain one */
+#define TH_DO(piece, ...) ((TH->piece ? TH->piece : def_##piece)(__VA_ARGS__))
+
+/* ------------------------------------------------- the Performance FX on HOME --- */
+static void look_now(look_t *l, uint32_t now)
+{
+    const volatile pfx_t *c = pfx_active(ROW_COLOR), *f = pfx_active(ROW_FILTER), *r = pfx_active(ROW_ROLL),
+                         *h = pfx_active(ROW_CHAOS);
+    static uint32_t tape_from, sweep_from;
+    memset(l, 0, sizeof *l);
+    l->pix = c->fx == PF_LORATE ? 4 : 0;                                   /* LO-RATE: fewer, bigger pixels */
+    l->crush = c->fx == PF_CRUSH;                                          /* CRUSH: fewer colours */
+    l->drive = c->fx == PF_DRIVE;                                          /* DRIVE: pushed into the hot colours */
+    l->throw_ = c->fx == PF_THROW;                                         /* THROW: echoes to the right */
+    l->dark = f->fx == PF_LP || f->fx == PF_LPSWEEP;                       /* LP: darker, every other row */
+    l->outline = f->fx == PF_HP || f->fx == PF_HPSWEEP;                    /* HP: the outlines only */
+    if (f->fx == PF_LPSWEEP || f->fx == PF_HPSWEEP) {
+        if (!sweep_from)
+            sweep_from = now;
+        l->sweep = fm_minf((float)(now - sweep_from) * 0.0008f, 1.0f);
+    } else {
+        sweep_from = 0;
+    }
+    l->freeze = (r->fx >= PF_REPEAT8) && ((now / 66u) & 1u);              /* REPEAT: the frame sticks */
+    l->roll = r->fx == PF_ROLL || r->fx == PF_ROLL3;                       /* ROLL: the middle band repeated */
+    l->shuffle = h->fx == PF_SHUFFLE;                                      /* SHUFFLE: tiles swapped */
+    l->feedback = h->fx == PF_FEEDBACK;                                    /* FEEDBACK: the picture under itself */
+    if (h->fx == PF_TAPESTOP) {                                            /* TAPE STOP: it sags and darkens */
+        if (!tape_from)
+            tape_from = now;
+        l->sag = fm_minf((float)(now - tape_from) * 0.0012f, 1.0f);
+    } else {
+        tape_from = 0;
+    }
+    l->wob = h->fx == PF_WARBLE ? 7.0f : 0.0f;                             /* WARBLE: the rows swayed */
+}
+
+/* the FX on the band just drawn (the canvas: rows y0 .. y0+h-1 of the screen), before it is sent: each one the FM-1
+ * can do in place, a row or a tile at a time (no second frame) */
+static uint16_t px_get(uint32_t i) { return swap16(cv_px[i]); }
+static void px_put(uint32_t i, uint16_t c) { cv_px[i] = swap16(c); }
+
+static void look_post(const look_t *l, int32_t y0, int32_t h, uint32_t now)
+{
+    uint32_t w = cv_w, x, y;
+    uint16_t bg = C_BG;
+    static uint16_t row[240];
+    if (l->wob != 0.0f || l->sag > 0.0f) {                 /* rows moved: WARBLE sideways, TAPE STOP down */
+        for (y = (uint32_t)h; y-- > 0;) {
+            int32_t sy = (int32_t)y, dx = 0;
+            if (l->sag > 0.0f)
+                sy = (int32_t)y - (int32_t)(l->sag * l->sag * 60.0f * (float)(y0 + (int32_t)y) / 240.0f);
+            if (l->wob != 0.0f)
+                dx = (int32_t)(l->wob * fm_sinf((float)(y0 + (int32_t)y) * 0.07f + (float)now * 0.012f));
+            for (x = 0; x < w; x++) {
+                int32_t sx = (int32_t)x - dx;
+                row[x] = sy >= 0 && sx >= 0 && sx < (int32_t)w ? px_get((uint32_t)sy * w + (uint32_t)sx) : bg;
+            }
+            for (x = 0; x < w; x++)
+                px_put(y * w + x, l->sag > 0.0f ? mix_rgb(row[x], bg, 1.0f - 0.7f * l->sag) : row[x]);
+        }
+    }
+    if (l->roll && y0 <= 120 && y0 + h > 120) {            /* ROLL: the stage's middle band, again above and below */
+        uint32_t src = (uint32_t)(112 - y0), n = 16, k;
+        for (k = 0; k < 4u; k++) {
+            int32_t dy = (int32_t)src + (k < 2u ? -(int32_t)(k + 1u) * 22 : (int32_t)(k - 1u) * 22);
+            if (((now / 60u) + k) & 1u)
+                continue;
+            for (y = 0; y < n; y++)
+                if (dy + (int32_t)y >= 0 && dy + (int32_t)y < h && src + y < (uint32_t)h)
+                    memcpy(&cv_px[(uint32_t)(dy + (int32_t)y) * w], &cv_px[(src + y) * w], w * 2u);
+        }
+    }
+    if (l->shuffle) {                                      /* SHUFFLE: four columns of tiles, swapped, a new order a step */
+        uint32_t seed = play.step * 2654435761u + 7u, ord[4] = {0, 1, 2, 3}, k;
+        for (k = 3; k > 0; k--) {
+            uint32_t j = rnd_next(&seed) % (k + 1u), t = ord[k];
+            ord[k] = ord[j];
+            ord[j] = t;
+        }
+        for (y = 0; y < (uint32_t)h; y++) {
+            uint32_t band = (uint32_t)(y0 + (int32_t)y) / 60u;
+            for (x = 0; x < w; x++)
+                row[x] = px_get(y * w + x);
+            for (k = 0; k < 4u; k++) {
+                uint32_t from = ord[(k + band) & 3u];
+                for (x = 0; x < 60u; x++)
+                    px_put(y * w + k * 60u + x, row[from * 60u + x]);
+            }
+        }
+    }
+    for (y = 0; y < (uint32_t)h; y++) {                    /* the colour rules, a pixel at a time */
+        uint16_t *p = &cv_px[y * w];
+        int dark_row = l->dark && ((y0 + (int32_t)y) & 1);
+        float lp = l->dark ? 0.85f - 0.55f * l->sweep : 1.0f;
+        if (l->pix && ((y0 + (int32_t)y) % l->pix)) {        /* LO-RATE: a row of blocks: the one above it again */
+            if (y)
+                memcpy(p, p - w, w * 2u);
+            continue;
+        }
+        for (x = 0; x < w; x++) {
+            uint16_t c = swap16(p[x]);
+            if (l->pix && (x % (uint32_t)l->pix))
+                c = swap16(p[x - x % (uint32_t)l->pix]);
+            if (l->throw_ && c == bg && x >= 12u) {        /* THROW: what is 12 and 24 to the left, fainter */
+                uint16_t e = swap16(p[x - 12u]);
+                if (e != bg)
+                    c = mix_rgb(e, bg, 0.45f);
+                else if (x >= 24u && (e = swap16(p[x - 24u])) != bg)
+                    c = mix_rgb(e, bg, 0.22f);
+            }
+            if (l->feedback && c == bg) {                  /* FEEDBACK: the picture a little bigger, under itself */
+                int32_t sx = 120 + ((int32_t)x - 120) * 12 / 13;
+                uint16_t e = swap16(p[sx]);
+                if (e != bg)
+                    c = mix_rgb(e, bg, 0.6f);
+            }
+            if (l->crush)                                  /* CRUSH: two bits a colour */
+                c = (uint16_t)((c & 0xC000u) | (c & 0x0600u) | (c & 0x0018u) | ((c & 0xC000u) ? 0x3800u : 0u) |
+                               ((c & 0x0600u) ? 0x01E0u : 0u) | ((c & 0x0018u) ? 0x0007u : 0u));
+            if (l->drive) {                                /* DRIVE: red up, green a little, blue down */
+                uint32_t r = (uint32_t)(c >> 11) * 2u, g = ((uint32_t)(c >> 5) & 63u) * 3u / 2u, b = (c & 31u) / 2u;
+                c = (uint16_t)((r > 31u ? 31u : r) << 11 | (g > 63u ? 63u : g) << 5 | b);
+            }
+            if (l->dark)
+                c = mix_rgb(c, 0, dark_row ? lp * 0.5f : lp);
+            p[x] = swap16(c);
+        }
+    }
+    if (l->outline) {                                      /* HP: a pixel lit where its neighbours differ */
+        float k = 1.0f - 0.6f * l->sweep;
+        uint16_t on = TH->hi;
+        for (y = (uint32_t)h; y-- > 1;)
+            for (x = w; x-- > 1;) {
+                uint16_t a = px_get(y * w + x), b = px_get(y * w + x - 1), c = px_get((y - 1) * w + x);
+                px_put(y * w + x, (a != b || a != c) && a != bg ? (k < 1.0f ? mix_rgb(on, bg, k) : on) : bg);
+            }
+        for (x = 0; x < w; x++)
+            px_put(x, bg);
+    }
+}

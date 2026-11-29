@@ -14,6 +14,7 @@ description = "A drum machine: eleven synthesized instruments, a 16-step sequenc
 tags = ["drum-machine", "sequencer"]
 install = "https://tutelws.github.io/fm1-op-69/install/"   # the page that installs it (GitHub Pages, once published)
 site = "https://tutelws.github.io/fm1-op-69/"
+install_app = "site/install_app.js"   # the installer's theme boxes: which themes go into the firmware
 screenshot = "docs/img/home_hit.png"
 audio_aside = true            # a late render leaves the half playing whole instead of tearing it (2 KiB of RAM)
 debug_stats = true            # the platform's counters (late halves, longest render) every 5 minutes: tools/fm1_remote.py stats

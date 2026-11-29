@@ -2,7 +2,7 @@
  * Copyright (C) 2026 tutelws */
 /* PO-77's interface: the keys, buttons, knobs and lights (docs/design/block-0-controls.md). In the unity build
  * through app.c, after the platform: gfx.c and announce.c are in scope. The sound is dsp/drum.c, the sequencer
- * dsp/seq.c; the screens are ui_draw.c, included at the end. */
+ * dsp/seq.c; the screens are view/ (how they look: themes/), included at the end. */
 #include "fastmath.h"
 #include "dsp/drum.h"
 #include "dsp/seq.h"
@@ -15,8 +15,10 @@ static const uint8_t WHITE[NSTEP] = PLAT_WHITE_KEYS;
 #define KEY_C4 7                       /* key 7 is C4: ARP's untransposed note */
 #define PG_STEP NPAGE                  /* the pages: ENGINE, ENV, FX, then STEP EDIT */
 
-/* the knobs' colours: each knob's parameter is drawn in its colour */
-static const uint16_t KNOB_RGB[4] = {RGB(64, 150, 255), RGB(40, 215, 120), RGB(255, 186, 0), RGB(255, 84, 120)};
+#include "view/theme.h"
+static void theme_use(uint32_t id);
+static uint32_t theme_step(uint32_t id, int d);
+static const char *theme_name(uint32_t id);
 
 /* ----------------------------------------------------------------- state --- */
 enum { SCR_HOME, SCR_PAGE, SCR_SEQ, SCR_GLO, SCR_PFX, SCR_LFO, SCR_BROWSE, SCR_VEL };
@@ -52,7 +54,7 @@ static struct {
     uint32_t kit_crc;                  /* the current kit as last saved or loaded */
     uint8_t br_proj;                   /* the browser: the project chosen */
     uint32_t saved_at;
-    uint8_t theme;                     /* HOME: 0 CONSTELLATION, 1 UMAMI (HOME held + SELECT) */
+    uint8_t theme;                     /* the look: TH_CYBER, TH_CONSTELLATION, TH_UMAMI (HOME held + SELECT) */
     uint8_t pend[NPAT], pend_n;        /* SEQ held: the patterns pressed, in order */
     uint8_t prop_on, prop_p;           /* proportional editing of several instruments: where each started */
     int16_t prop_lead0;
@@ -62,6 +64,8 @@ static struct {
     uint8_t redraw, redraw_page;
     uint32_t hits_seen[NINST];
     float glow[NINST];
+    uint32_t hit_ms[NINST];            /* each instrument's last hit (0: none yet), and its velocity */
+    float hit_v[NINST];
     uint32_t anim_at;
 } ui;
 
@@ -86,9 +90,10 @@ void app_init(void)
     ui.kit_src = -1;
     st_init();
     ui.kit_crc = kit_now_crc();
+    ui.theme = TH_CYBER;               /* (a build without it: its first, theme_use) */
     {
         uint8_t set[4];
-        if (plat_store_load(OBJ_SETTINGS, set, sizeof set) == (int)sizeof set && set[0] == 0x69u && set[1] < 2u)
+        if (plat_store_load(OBJ_SETTINGS, set, sizeof set) == (int)sizeof set && set[0] == 0x69u && set[1] < NTHEME_ID)
             ui.theme = set[1];
     }
     ui.arp_key = -1;
@@ -1528,14 +1533,15 @@ static void input(void)
                 ui.page = PG_ENGINE;
             say_int("EDIT PATTERN", seq_edit + 1, 0);
             ui.redraw = 1;
-        } else if (btn >> B_HOME & 1u) {      /* HOME held + SELECT: the HOME theme (kept on the device) */
+        } else if (btn >> B_HOME & 1u) {      /* HOME held + SELECT: the theme, the whole look (kept on the device) */
             uint8_t set[4] = {0x69u, 0, 0, 0};
-            ui.theme = (uint8_t)((ui.theme + (d > 0 ? 1u : 1u)) % 2u);
+            ui.theme = (uint8_t)theme_step(ui.theme, d);
+            theme_use(ui.theme);
             set[1] = ui.theme;
             plat_store_save(OBJ_SETTINGS, set, sizeof set);
             ui.home_used = 1;
             ui.screen = SCR_HOME;
-            app_say("THEME", ui.theme ? "UMAMI" : "CONSTELLATION");
+            app_say("THEME", theme_name(ui.theme));
         } else if (ui.screen == SCR_BROWSE) {
             uint8_t ids[NSLOT + 1];
             ui.br_proj = (uint8_t)clamp(ui.br_proj + d, 0, br_projects(ids));
@@ -1634,7 +1640,7 @@ static void input(void)
 
 void app_input_only(void) { input(); }
 
-#include "ui_draw.c"
+#include "view/views.c"
 
 #ifdef PLAT_HOST
 static int arg2(const char *s, int which)    /* "S.I.P": the which-th number */

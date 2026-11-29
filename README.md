@@ -13,7 +13,7 @@ Licence: GPL-3.0-only. Built on [fm1-base](https://github.com/charlesvestal/fm1-
 - **GLO**: DELAY, REVERB, LO-FI on sends (black keys + SELECT), COMP / DRIVE and SIDECHAIN from the kick on the master.
 - **LFO**: hold LFO and turn a parameter; per instrument or per step; the LFO page (SELECT chooses, OCT− deletes).
 - **Storage**: the work is saved by itself; SAVE saves the project into its slot (13 slots), SAVE held saves the kit to the library, PRESET browses kits, GLO held opens the projects. Dialogs answer on the octave buttons.
-- **HOME**: themes "Constellation" and "UMAMI" (HOME + SELECT), reacting to hits and Performance FX.
+- **Themes** of the whole interface (HOME + SELECT): CYBER, CONSTELLATION, UMAMI — each with its own HOME stage, engine animations and Performance FX on the picture; the web installer builds in the ones ticked.
 - Load in the emulator: ~31 % CPU on a full beat with reverb and delay.
 
 ![HOME](docs/img/home_hit.png) ![ENGINE](docs/img/engine_kick.png) ![ENV](docs/img/env_tom.png)
@@ -24,7 +24,8 @@ Licence: GPL-3.0-only. Built on [fm1-base](https://github.com/charlesvestal/fm1-
 git clone --recursive https://github.com/tutelws/fm1-op-69
 ./build.sh            # firmware: app/build/po-77.fwsc
 ./build.sh --host     # simulator on the computer + tests (app/tests/*.txt)
-./build.sh --release 0.1 && python3 tools/site.py 0.1   # the site with the web installer: app/build/site
+PO77_THEMES=cyber,umami ./build.sh   # only these themes (unset: all)
+python3 tools/release.py 0.1 && python3 tools/site.py 0.1   # the site with the web installer: app/build/site
 ```
 
 Needs JieLi's Linux toolchain and three files of the JieLi AC79 SDK: see [base/README.md](base/README.md) and the [development status](docs/design/status-dev-setup.md). To try it as hardware, use the [fm1-live](https://github.com/joakimeriksson/fm1-emu) emulator: `fm1-live --fwsc app/build/po-77.fwsc`.
@@ -33,7 +34,9 @@ Needs JieLi's Linux toolchain and three files of the JieLi AC79 SDK: see [base/R
 
 | Path | What |
 |---|---|
-| `app/ui.c`, `app/ui_draw.c` | the interface: keys, buttons, knobs, lights; the screens |
+| `app/ui.c` | the interface: keys, buttons, knobs, lights |
+| `app/view/` | the screens: what is on each and where; the pieces every theme draws with; the FX on HOME's picture |
+| `app/themes/` | the themes, a file each (cyber, constellation, umami) |
 | `app/vel.c` | the VELOCITY screen |
 | `app/store.c` | flash: the work, kits, projects |
 | `app/dsp/drum.c` | sound: 7 engines, per-instrument filter and drive, the mix |

@@ -1,0 +1,218 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 tutelws */
+/* CONSTELLATION: the plain look, black and the instruments' colours; HOME a sky where the instruments are stars in
+ * their groups, joined as constellations, rings at their hits; the engines as small sky maps. */
+
+static int32_t cn_node_x(uint32_t i)
+{
+    static const uint8_t AFTER[NINST] = {0, 1, 2, 4, 5, 7, 8, 9, 11, 12, 14};
+    return 15 * (int32_t)AFTER[i] + 22;
+}
+
+static int32_t cn_node_y(uint32_t i)    /* the groups as figures: up and down a little */
+{
+    static const int8_t DY[NINST] = {6, -10, 10, -6, 8, -12, 2, 12, -4, 8, 0};
+    return 118 + DY[i];
+}
+
+static void cn_sky(uint32_t now, float bright)   /* the background: stars that twinkle slowly */
+{
+    uint32_t seed = 0x51u, k;
+    for (k = 0; k < 46u; k++) {
+        int32_t x = (int32_t)(rnd_next(&seed) % 240u), y = 52 + (int32_t)(rnd_next(&seed) % 134u);
+        uint32_t ph = rnd_next(&seed);
+        float tw = 0.35f + 0.3f * fm_sinf((float)((now + ph) % 60000u) * 0.0021f);
+        cv_pset(x, y, scale_rgb(C_GRAY, tw * bright));
+    }
+}
+
+static void cn_star(const look_t *l, int32_t x, int32_t y, int32_t r, uint16_t c)
+{
+    if (l->pix)
+        cv_rect(x - r, y - r, 2 * r, 2 * r, c);
+    else if (l->outline)
+        ring(x, y, r, c);
+    else {
+        disc(x, y, r, c);
+        cv_rect(x - r - 3, y, 2 * r + 7, 1, scale_rgb(c, 0.5f));   /* the glint */
+        cv_rect(x, y - r - 3, 1, 2 * r + 7, scale_rgb(c, 0.5f));
+    }
+}
+
+static void cn_home(const look_t *l, uint32_t now)
+{
+    uint32_t i;
+    float kick = loud(I_KICK, 0.25f);
+    home_chrome();
+    cn_sky(now, 1.0f - 0.5f * kick);
+    for (i = 0; i + 1u < NINST; i++)    /* the figures: a line between the stars of a group */
+        if (GROUP_RGB[i] == GROUP_RGB[i + 1u]) {
+            uint32_t a = l->shuffle ? (i + now / 180u) % NINST : i, b = l->shuffle ? (i + 1u + now / 180u) % NINST : i + 1u;
+            float g = fm_maxf(ui.glow[i], ui.glow[i + 1u]);
+            cv_line(cn_node_x(a), cn_node_y(a), cn_node_x(b), cn_node_y(b), mix_rgb(GROUP_RGB[i], C_BG, 0.18f + 0.6f * g));
+        }
+    for (i = 0; i < NINST; i++) {
+        uint32_t at = l->shuffle ? (i + now / 180u) % NINST : i;
+        float g = ui.glow[i];
+        int32_t x = cn_node_x(at), y = cn_node_y(at);
+        uint16_t c = (song.mute >> i & 1u) ? C_LINE : i == ui.inst ? C_FG : C_GRAY;
+        if (g > 0.02f) {
+            uint16_t hc = GROUP_RGB[i];
+            ring(x, y, 8 + (int32_t)((1.0f - g) * 44.0f), scale_rgb(hc, g));
+            ring(x, y, 7 + (int32_t)((1.0f - g) * 24.0f), scale_rgb(hc, g * 0.6f));
+            cn_star(l, x, y, 3 + (int32_t)(g * 4.0f), mix_rgb(C_FG, C_BG, 0.4f + 0.6f * g));
+        } else {
+            cn_star(l, x, y, 2, c);
+        }
+        if (i == ui.inst)
+            ring(x, y, 10, C_DIM);
+    }
+}
+
+/* the plain theme's own pieces: the steps as small stars */
+static void cn_dots(int32_t y)
+{
+    const pattern_t *p = shown();
+    uint32_t s;
+    for (s = 0; s < NSTEP; s++) {
+        int32_t x = 17 + (int32_t)s * 14 + (int32_t)(s / 4u) * 2;
+        uint32_t f = p->n[s][ui.inst].flags;
+        if (f & N_ON)
+            disc(x, y + 7, 3, GROUP_RGB[ui.inst]);
+        else
+            cv_rect(x, y + 7, 1, 1, s % 4u ? C_DIM : C_GRAY);
+        if (play.playing && s == play.step)
+            ring(x, y + 7, 5, C_FG);
+        if ((int)s == ui.sel_step)
+            frame(x - 6, y + 1, 13, 13, C_FG);
+    }
+}
+
+static void cn_panel(int32_t x, int32_t y, int32_t w, int32_t h, const char *label)
+{
+    uint32_t seed = 7u, k;
+    for (k = 0; k < 12u; k++)          /* a few fixed stars behind */
+        cv_pset(x + (int32_t)(rnd_next(&seed) % (uint32_t)w), y + (int32_t)(rnd_next(&seed) % (uint32_t)h), C_LINE);
+    if (label && label[0])
+        cv_text(x + 6, y + 2, &FONT_T, label, C_DIM);
+}
+
+/* ------------------------------------------------- the engines as sky maps --- */
+static void cn_engine(const anim_t *a)
+{
+    int32_t cx = a->x + a->w / 2, cy = a->y + a->h / 2 + 4, k;
+    float e = a->v * env_of(a->t, decay_s(a->pv)), ph = (float)(a->now % 100000u) * 0.001f;
+    uint16_t gc = GROUP_RGB[a->inst];
+    switch (a->eng) {
+    case ENG_MEMBRANE:                  /* a planet, its rings leaving it, smaller as the pitch falls */
+        disc(cx, cy, 4 + (int32_t)(8.0f * e), mix_rgb(C_FG, C_BG, 0.4f + 0.6f * e));
+        for (k = 0; k < 3; k++) {
+            float r = (a->t - 0.05f * (float)k) * 260.0f;
+            if (r > 4.0f && r < 130.0f)
+                ellipse(cx, cy, (int32_t)r, (int32_t)(r * 0.38f), mix_rgb(gc, C_BG, 1.0f - r / 130.0f));
+        }
+        ellipse(cx, cy, 26, 9, C_LINE);
+        break;
+    case ENG_CLAP: {                    /* the hands as stars in a row, lit in turn, joined */
+        int32_t n = 2 + a->pv[1] * 6 / 127, gap = 6 + a->pv[2] / 8;
+        for (k = 0; k < n; k++) {
+            int32_t x = cx - (n - 1) * 14 + k * 28, y = cy + (k & 1 ? -10 : 8);
+            float dt = a->t * 1000.0f - (float)(k * gap), lit = dt < 0.0f ? 0.0f : fm_expf(-dt / 70.0f) * a->v;
+            if (k)
+                cv_line(x - 28, cy + ((k - 1) & 1 ? -10 : 8), x, y, C_LINE);
+            disc(x, y, 2 + (int32_t)(4.0f * lit), mix_rgb(gc, C_DIM, lit));
+            if (lit > 0.3f)
+                ring(x, y, 9 - (int32_t)(4.0f * lit), mix_rgb(C_FG, C_BG, lit));
+        }
+        break;
+    }
+    case ENG_SNARE: {                   /* a cluster: the body a bright star, the wires the dust around it */
+        uint32_t seed = 3u;
+        float n = a->v * env_of(a->t, 0.05f + (float)a->pv[5] * 0.004f);
+        disc(cx, cy, 3 + (int32_t)(6.0f * e), mix_rgb(C_FG, C_BG, 0.3f + 0.7f * e));
+        for (k = 0; k < 60; k++) {
+            int32_t x = cx + (int32_t)(rnd_next(&seed) % 200u) - 100, y = a->y + 8 + (int32_t)(rnd_next(&seed) % (uint32_t)(a->h - 12));
+            if ((float)(rnd_next(&seed) % 100u) < n * 100.0f + 3.0f)
+                cv_pset(x, y, mix_rgb(gc, C_BG, n + 0.15f));
+        }
+        break;
+    }
+    case ENG_METAL: {                   /* six stars on a turning hexagon, the lines between them shimmering */
+        int32_t px = 0, py = 0, fx = 0, fy = 0;
+        float sp = 0.6f + (float)a->pv[1] * 0.03f, r = 18.0f + 26.0f * e;
+        for (k = 0; k <= 6; k++) {
+            float an = (float)k * 1.0472f + ph * sp;
+            int32_t x = cx + (int32_t)(r * fm_cosf(an)), y = cy + (int32_t)(r * 0.55f * fm_sinf(an));
+            if (k) {
+                cv_line(px, py, x, y, mix_rgb(gc, C_BG, 0.2f + 0.8f * e * (0.5f + 0.5f * fm_sinf(ph * 9.0f + (float)k))));
+            } else {
+                fx = x;
+                fy = y;
+            }
+            if (k < 6)
+                disc(x, y, 1 + (int32_t)(2.0f * e), C_FG);
+            px = x;
+            py = y;
+        }
+        (void)fx, (void)fy;
+        disc(cx, cy, 1, C_GRAY);
+        break;
+    }
+    case ENG_TRASH: {                   /* stars on a coarse grid (the bits), blinking in held frames (the stutter) */
+        int32_t g = 4 + (127 - a->pv[1]) / 16;
+        uint32_t seed = (a->now / (40u + a->pv[6])) * 2654435761u;
+        for (k = 0; k < 40; k++) {
+            int32_t x = a->x + 4 + (int32_t)(rnd_next(&seed) % (uint32_t)(a->w - 8)), y = a->y + 4 + (int32_t)(rnd_next(&seed) % (uint32_t)(a->h - 8));
+            if ((float)(rnd_next(&seed) % 100u) < e * 100.0f + 4.0f)
+                cv_rect(x / g * g, y / g * g, g - 1, g - 1, mix_rgb(gc, C_BG, 0.25f + 0.75f * e));
+        }
+        break;
+    }
+    case ENG_RISER: {                   /* the stars streaking upwards, faster as it climbs */
+        float len = 0.2f + (float)a->pv[4] * 0.03f, p = fm_clampf(a->t / len, 0.0f, 1.0f);
+        uint32_t seed = 11u;
+        for (k = 0; k < 34; k++) {
+            int32_t x = a->x + 6 + (int32_t)(rnd_next(&seed) % (uint32_t)(a->w - 12));
+            int32_t sp = 10 + (int32_t)(rnd_next(&seed) % 30u), y0 = (int32_t)(rnd_next(&seed) % (uint32_t)a->h);
+            int32_t y = a->y + a->h - 2 - (y0 + (int32_t)((float)a->now * 0.001f * (float)sp * (1.0f + 6.0f * p))) % (a->h - 4);
+            int32_t tail = 1 + (int32_t)(10.0f * p);
+            cv_rect(x, y, 1, tail, mix_rgb(gc, C_BG, a->t < len + 0.4f ? 0.3f + 0.7f * p : 0.2f));
+        }
+        break;
+    }
+    default: {                          /* BASS: an orbit, the wave against itself (more turns as the filter opens) */
+        int32_t px = 0, py = 0, nh = 1 + (int32_t)(4.0f * e) + a->pv[2] / 64;
+        for (k = 0; k <= 120; k++) {
+            float t = (float)k * 0.0523599f, sx = 0.0f, sy = 0.0f;
+            int32_t j, x, y;
+            for (j = 1; j <= nh; j++) {
+                sx += fm_sinf((float)j * t) / (float)j;
+                sy += fm_sinf((float)j * (2.0f * t + ph * 0.8f)) / (float)j;
+            }
+            x = cx + (int32_t)(sx * 40.0f);
+            y = cy + (int32_t)(sy * 18.0f);
+            if (k)
+                cv_line(px, py, x, y, mix_rgb(gc, C_BG, 0.35f + 0.65f * e));
+            px = x;
+            py = y;
+        }
+    }
+    }
+}
+
+static const theme_t THEME_CONSTELLATION = {
+    .id = TH_CONSTELLATION,
+    .name = "CONSTELLATION",
+    .bg = RGB(0, 0, 0), .fg = RGB(255, 255, 255), .line = RGB(34, 34, 40), .dim = RGB(74, 74, 82),
+    .gray = RGB(150, 150, 158), .hi = RGB(255, 255, 255), .hit = RGB(255, 255, 255), .rec = RGB(255, 40, 40),
+    .knob = {RGB(64, 150, 255), RGB(40, 215, 120), RGB(255, 186, 0), RGB(255, 84, 120)},
+    .group = {RGB(255, 96, 32), RGB(255, 96, 32), RGB(255, 96, 32), RGB(255, 186, 0), RGB(255, 186, 0),
+              RGB(64, 150, 255), RGB(64, 150, 255), RGB(64, 150, 255), RGB(40, 215, 120), RGB(40, 215, 120),
+              RGB(255, 84, 120)},
+    .dots = cn_dots,
+    .panel = cn_panel,
+    .home = cn_home,
+    .engine = cn_engine,
+    .home_ms = 33, .idle_ms = 90,
+    .fade = 0.86f,
+};

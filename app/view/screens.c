@@ -1,0 +1,801 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 tutelws */
+/* PO-77's screens (docs/design/block-4-ui-screens.md): HOME, the pages of the knobs, STEP EDIT, the SEQ grid, GLO,
+ * the Performance FX, LFO, VELOCITY, the dialogs and the browser: what is on each and where. How it looks is the
+ * theme's (view/theme.h). Included by view/views.c. */
+
+static const char *const PAGE_NAME[NPAGE + 1] = {"ENGINE", "ENV", "FX", "STEP EDIT"};
+static const char *const PFX_KNOB[16][4] = {
+    {"DEPTH", "", "", ""}, {"DEPTH", "TONE", "", ""}, {"DEPTH", "", "", ""}, {"TIME", "FEEDBK", "", ""},
+    {"CUTOFF", "RESO", "", ""}, {"SPEED", "DIR", "", ""}, {"CUTOFF", "RESO", "", ""}, {"SPEED", "DIR", "", ""},
+    {"RATE", "VEL RMP", "PITCH RMP", "ACCEL"}, {"RATE", "VEL RMP", "PITCH RMP", "ACCEL"}, {"LENGTH", "", "", ""},
+    {"LENGTH", "", "", ""}, {"AMOUNT", "", "", ""}, {"DEPTH", "TONE", "", ""}, {"SPEED", "", "", ""},
+    {"RATE", "DEPTH", "", ""}};
+static const char *const GLO_NAME[NGLO] = {"DELAY", "REVERB", "LO-FI", "COMP / DRIVE", "SIDECHAIN", "MIX"};
+static const char *const GLO_KNOB[NGLO][4] = {{"TIME", "FEEDBK", "TONE", "WOW"}, {"SIZE", "DECAY", "DAMP", "PRE"},
+                                              {"BITS", "RATE", "WOW", "HISS"}, {"AMOUNT", "RELEASE", "DRIVE", "OUTPUT"},
+                                              {"AMOUNT", "RELEASE", "SHAPE", ""}, {"LEVEL", "PAN", "", "WIDTH"}};
+
+/* ------------------------------------------------------------- pieces --- */
+static int lfo_hint(void)              /* LFO held, no knob turned yet: the hint over the screen */
+{
+    return (ui.btn >> B_LFO & 1u) && !ui.lfo_used && !dlg.id;
+}
+
+static void draw_lfo_hint(void)        /* over whatever screen it is, under the header */
+{
+    cv_begin(240, 34, C_BG);
+    cv_rect(0, 0, 240, 34, mix_rgb(KNOB_RGB[1], C_BG, 0.16f));
+    cv_rect(0, 0, 4, 34, KNOB_RGB[1]);
+    cv_text(12, 2, &FONT_B, "LFO", KNOB_RGB[1]);
+    cv_text(12, 18, &FONT_XS, "TURN A KNOB TO ADD AN LFO TO IT", C_FG);
+    cv_rect(0, 33, 240, 1, KNOB_RGB[1]);
+    cv_blit(0, 30);
+}
+
+/* HOME / SEQ: the send being turned, over the whole screen (Ableton's automation lane): the screen under it dimmed
+ * (the steps as dark blocks, the beats as faint lines), one dashed line in steps on top, until it lapses */
+static void lane_strip(int32_t y0, int32_t h)
+{
+    const pattern_t *p = shown();
+    uint32_t s, j = ui.lane, i;
+    int32_t prev = -1, k;
+    const int32_t top = 40, bot = 196, cw = 15;
+    uint16_t lc = KNOB_RGB[ui.lane & 3u], bg = mix_rgb(lc, C_BG, 0.04f);
+    cv_at(y0, h, bg);
+    for (s = 4; s < NSTEP; s += 4)    /* the beats */
+        cv_rect((int32_t)s * cw, 32, 1, 208, mix_rgb(lc, C_BG, 0.14f));
+    if (play.playing)                  /* where it plays */
+        cv_rect((int32_t)play.step * cw, 32, cw, 208, mix_rgb(lc, C_BG, 0.1f));
+    for (s = 0; s < NSTEP; s++)        /* the steps, dim: the chosen instrument's lighter, the others below it */
+        for (i = 0; i < NINST; i++)
+            if (p->n[s][i].flags & N_ON)
+                cv_rect((int32_t)s * cw + 2, i == ui.inst ? 206 : 238 - 2 * (int32_t)i, cw - 4, i == ui.inst ? 8 : 1,
+                        mix_rgb(i == ui.inst ? GROUP_RGB[i] : C_DIM, C_BG, i == ui.inst ? 0.35f : 0.5f));
+    for (s = 0; s < NSTEP; s++) {      /* the line: a level a step, risers between, dashed */
+        int32_t v = send_at(p, s, ui.inst, j), x = (int32_t)s * cw, y = bot - v * (bot - top) / 127;
+        uint16_t c = (int)s == ui.hold_step ? C_FG : lc;
+        if (prev >= 0 && prev != y)
+            for (k = prev < y ? prev : y; k < (prev < y ? y : prev); k += 5)
+                cv_rect(x, k, 2, 3, lc);
+        for (k = 0; k < cw; k += 5)
+            cv_rect(x + k, y, 3, 2, c);
+        prev = y;
+    }
+    cv_blit(0, (uint32_t)y0);
+}
+
+static void draw_lane(void)
+{
+    lane_strip(32, 104);
+    lane_strip(136, 104);
+}
+
+static uint32_t fx_sig(void)           /* the effects sounding (each row's), and EDIT held: a change redraws the header */
+{
+    uint32_t r, s = ((ui.btn >> B_EDIT & 1u) ? 1u : 0u) | (lfo_hint() ? 2u : 0u);
+    for (r = 0; r < NPROW; r++)
+        s = s << 5 | pfx_active(r)->fx;
+    return s;
+}
+
+static void header(const char *right, uint16_t right_c)
+{
+    char fx[32];
+    if (fx_names(fx)) {                /* the effects sounding, on any screen, in the title's place */
+        right = fx;
+        right_c = KNOB_RGB[1];
+    } else if (ui.btn >> B_EDIT & 1u) {
+        right = "FX: WHITE KEYS";
+        right_c = KNOB_RGB[1];
+    }
+    TH_DO(header, right, right_c);
+}
+
+static void status_line(int32_t y)
+{
+    cv_at(y, 20, C_BG);
+    TH_DO(status, y);
+    cv_blit(0, (uint32_t)y);
+}
+
+static void step_dots(int32_t y)
+{
+    cv_at(y, 14, C_BG);
+    TH_DO(dots, y);
+    cv_blit(0, (uint32_t)y);
+}
+
+static void card(int32_t k, const char *name, const char *value, uint32_t bar, int locked)
+{
+    if (name[0])
+        TH_DO(card, k, name, value, bar, locked);
+}
+
+static void foot(int32_t y, const char *a, const char *b) { TH_DO(foot, y, a, b); }
+
+/* -------------------------------------------------------------- HOME --- */
+static void draw_home(void)
+{
+    look_t l;
+    uint32_t now = plat_ms(), band;
+    look_now(&l, now);
+    if (l.freeze)
+        return;
+    for (band = 0; band < 2u; band++) {   /* the stage, rows 30..206, in two bands */
+        int32_t y0 = 30 + (int32_t)band * 88;
+        cv_at(y0, 88, C_BG);
+        TH->home(&l, now);
+        look_post(&l, y0, 88, now);
+        cv_blit(0, (uint32_t)y0);
+    }
+}
+
+static void home_foot(void)
+{
+    char t[24];
+    cv_at(206, 34, C_BG);
+    cv_text(10, 208, &FONT_XS, ui.arp ? "ARP: KEYS PLAY THE INSTRUMENT" :
+                               ui.rec ? "WHITE KEYS: STEPS   BLACK: LIVE" : "BLACK KEYS: INSTRUMENTS", C_GRAY);
+    cv_text(10, 224, &FONT_XS, "K1-K3: SENDS   K4: IN VEL", C_DIM);
+    int_text((int32_t)plat_cpu_pct(), t);
+    text_cat(t, "% CPU");
+    cv_text(230 - text_w(&FONT_XS, t), 224, &FONT_XS, t, C_DIM);
+    cv_blit(0, 206);
+}
+
+/* -------------------------------------------------------------- pages --- */
+static void draw_curves(uint32_t inst, const uint8_t *pv, int32_t y0, int32_t h)
+{
+    float span = 1.0f, pitch;
+    int32_t x, pax = 0, pay = 0, ppx = 0, ppy = 0;
+    (void)drum_shape(inst, pv, 0.0f, &pitch, &span);
+    cv_rect(8, y0 + h, 224, 1, C_LINE);
+    for (x = 0; x <= 224; x += 2) {
+        float t = span * (float)x / 224.0f, sp;
+        float a = drum_shape(inst, pv, t, &pitch, &sp);
+        int32_t ay = y0 + h - (int32_t)(fm_clampf(a, 0.0f, 1.0f) * (float)(h - 2));
+        int32_t py = y0 + h - (int32_t)(fm_clampf(pitch, 0.0f, 1.0f) * (float)(h - 2));
+        if (x) {
+            cv_line(ppx, ppy, x + 8, py, KNOB_RGB[1]);
+            cv_line(pax, pay, x + 8, ay, C_FG);
+        }
+        pax = ppx = x + 8;
+        pay = ay;
+        ppy = py;
+    }
+    cv_text(8, y0 - 14, &FONT_XS, "LEVEL", C_FG);
+    cv_text(60, y0 - 14, &FONT_XS, drum_engine[inst] == ENG_RISER ? "RISE" : drum_engine[inst] == ENG_BASS ? "FILTER" : "PITCH",
+            KNOB_RGB[1]);
+}
+
+static int page_anim(void)             /* the ENGINE / FX pages: the engine's animation, not the envelope */
+{
+    return ui.screen == SCR_PAGE && (ui.page == PG_ENGINE || ui.page == PG_FX) && !(ui.seq_mode && ui.sel_step >= 0) &&
+           TH->engine;
+}
+
+static const char *const ENG_NAME[ENG_NONE] = {"MEMBRANE", "CLAP", "SNARE", "METAL", "TRASH", "RISER", "BASS"};
+
+static void draw_engine(uint32_t inst, const uint8_t *pv)
+{
+    anim_t a;
+    uint32_t now = plat_ms();
+    a.inst = inst;
+    a.eng = drum_engine[inst];
+    a.now = now;
+    a.pv = pv;
+    a.t = ui.hit_ms[inst] ? (float)(now - ui.hit_ms[inst]) * 0.001f : 9.0f;
+    if (a.t > 9.0f)
+        a.t = 9.0f;
+    a.v = ui.hit_v[inst];
+    a.x = 2;
+    a.y = 62;
+    a.w = 236;
+    a.h = 80;
+    TH_DO(panel, a.x, a.y, a.w, a.h, ENG_NAME[a.eng < ENG_NONE ? a.eng : 0]);
+    if (a.eng < ENG_NONE)
+        TH->engine(&a);
+}
+
+static void draw_step_edit(void)
+{
+    static const char *const N[4] = {"MICRO", "ROLL", "PITCH", "VEL"};
+    const pattern_t *p = shown();
+    uint32_t lead = lead_inst();
+    const step_t *n = &p->n[ui.sel_step < 0 ? 0 : ui.sel_step][lead];
+    char t[16], u[8];
+    int32_t k;
+    for (k = 0; k < 4; k++) {
+        uint32_t bar = 0;
+        t[0] = 0;
+        switch (k) {
+        case 0:
+            if (n->micro > 0)
+                text_cat(t, "+");
+            int_text(n->micro, u);
+            text_cat(t, u);
+            text_cat(t, "/24");
+            bar = (uint32_t)((n->micro + MICRO_MAX) * 127 / (2 * MICRO_MAX));
+            break;
+        case 1:
+            if (n->roll > 1u) {
+                text_cat(t, "X");
+                int_text(n->roll, u);
+                text_cat(t, u);
+            } else {
+                text_cat(t, "OFF");
+            }
+            bar = (uint32_t)(n->roll > 1u ? n->roll * 127u / 16u : 0u);
+            break;
+        case 2:
+            if (n->pitch > 0)
+                text_cat(t, "+");
+            int_text(n->pitch, u);
+            text_cat(t, u);
+            text_cat(t, " ST");
+            bar = (uint32_t)((n->pitch + 24) * 127 / 48);
+            break;
+        default:
+            if (n->vel)
+                int_text(n->vel, t);
+            else
+                text_cat(t, "KIT");
+            bar = n->vel ? n->vel : drum_in_vel[lead];
+        }
+        card(k, N[k], t, bar, 0);
+    }
+}
+
+static void draw_page(void)
+{
+    char t[24];
+    uint32_t k, inst = lead_inst();
+    uint8_t pv[NPARAM];
+    int locks = ui.seq_mode && ui.sel_step >= 0;
+    for (k = 0; k < NPARAM; k++)
+        pv[k] = (uint8_t)param_now(inst, k);
+    cv_begin(240, 144, C_BG);
+    if (ui.page == PG_STEP) {
+        draw_step_edit();
+    } else {
+        for (k = 0; k < 4u; k++) {
+            uint32_t p = ui.page * 4u + k;
+            pinfo_t pi;
+            drum_pinfo(inst, p, pv, &pi);
+            pinfo_text(&pi, pv[p], t);
+            card((int32_t)k, pi.name, t, pv[p], locks && seq_lock_get(shown(), (uint32_t)ui.sel_step, inst, p) >= 0);
+        }
+        if (page_anim()) {
+            draw_engine(inst, pv);
+        } else {
+            TH_DO(panel, 2, 62, 236, 80, "");
+            draw_curves(inst, pv, 82, 58);
+        }
+    }
+    cv_blit(0, 34);
+    cv_begin(240, 28, C_BG);
+    cv_rect(0, 0, 240, 1, C_LINE);
+    if (locks) {
+        uint32_t i, n = 0;
+        for (i = 0; i < NINST; i++)
+            n += ui.sel_mask >> i & 1u;
+        cv_text(10, 8, &FONT_XS, n > 1u ? "LOCKS ON THE SELECTED" : "LOCK ON THIS STEP", KNOB_RGB[2]);
+    } else {
+        cv_text(10, 8, &FONT_XS, ui.page == PG_STEP ? "SELECT / K1: MICRO   K2-K4: EDIT" : "K1-K4: EDIT   BLACK KEYS: PLAY",
+                C_DIM);
+    }
+    cv_blit(0, 178);
+}
+
+/* -------------------------------------------------------------- SEQ --- */
+static void draw_seq(void)
+{
+    const pattern_t *p = shown();
+    uint32_t band, i, s;
+    const int32_t x0 = 30, cw = 13, rh = 13;
+    for (band = 0; band < 2u; band++) {
+        uint32_t r0 = band ? 6u : 0u, r1 = band ? NINST : 6u;
+        cv_begin(240, (uint32_t)((r1 - r0) * (uint32_t)rh), C_BG);
+        for (i = r0; i < r1; i++) {
+            int32_t y = (int32_t)(i - r0) * rh;
+            uint16_t lc = i == ui.inst ? C_ON : (song.mute >> i & 1u) ? C_LINE : C_GRAY;
+            cv_text(4, y, &FONT_T, INST_SHORT[i], lc);
+            for (s = 0; s < NSTEP; s++) {
+                int32_t x = x0 + (int32_t)s * cw;
+                uint32_t f = p->n[s][i].flags;
+                uint16_t gc = i == ui.inst && TH->cell_chosen ? C_ON : GROUP_RGB[i];
+                TH_DO(cell, x, y, cw, rh, (f & N_TIE) ? CELL_TIE : (f & N_ON) ? CELL_ON : s % 4u ? CELL_OFF : CELL_OFF_BEAT,
+                      gc);
+                if ((f & N_ON) && p->n[s][i].roll > 1u)
+                    cv_rect(x + 1, y + rh - 3, cw - 3, 1, C_FG);
+                if ((int)s == ui.sel_step && (ui.sel_mask >> i & 1u))
+                    frame(x, y + 1, cw - 1, rh - 2, C_ON);
+            }
+            if (play.playing && seq_shown() == play.pat)
+                cv_rect(x0 + (int32_t)play.step * cw, (int32_t)(i - r0) * rh, cw - 1, 1, C_HIT);
+            if (ui.arp && i == ui.inst)    /* ARP: the cursor, on the instrument's row */
+                frame(x0 + (int32_t)ui.cur * cw, (int32_t)(i - r0) * rh, cw - 1, rh, KNOB_RGB[0]);
+        }
+        cv_blit(0, (uint32_t)(52 + (int32_t)r0 * rh));
+    }
+    if (ui.arp)
+        foot(198, ui.rec ? "NOTE: TO THE CURSOR   SAME: OFF" : "KEYS: NOTES   REC: INTO STEPS",
+             "SELECT: CURSOR   ALGO: ERASER");
+    else
+        foot(198, ui.sel_step < 0 ? (ui.rec ? "REC + TAP: PUT / TAKE OFF   HOLD: EDIT" : "HOLD: EDIT   REC: CHANGE STEPS")
+                                  : "BLACK: SELECT   EDIT: STEP EDIT",
+             "K1-K3: SENDS (STEP HELD: ITS)   K4: IN VEL");
+}
+
+/* -------------------------------------------------------------- GLO --- */
+static void pan_text(uint32_t v, char *b)   /* L 40, C, R 12 */
+{
+    int32_t d = (int32_t)v - 64;
+    char n[6];
+    b[0] = 0;
+    if (!d) {
+        text_cat(b, "C");
+        return;
+    }
+    text_cat(b, d < 0 ? "L " : "R ");
+    int_text(d < 0 ? -d : d, n);
+    text_cat(b, n);
+}
+
+static void inst_meters(int32_t y, const uint8_t *v, int pans)   /* the eleven, a bar each, the code under it */
+{
+    uint32_t i;
+    for (i = 0; i < NINST; i++) {
+        int32_t x = 8 + (int32_t)i * 21;
+        TH_DO(meter, x, y, 16, 50, v[i], GROUP_RGB[i], i == ui.inst, (int)(plat_keys() >> BLACK[i] & 1u));
+        if (pans) {
+            cv_rect(x, y + 54, 16, 1, C_LINE);
+            cv_rect(x + (int32_t)(drum_pan[i] * 15u / 127u), y + 52, 2, 5, i == ui.inst ? C_ON : C_GRAY);
+        }
+        cv_text(x + 8 - text_w(&FONT_T, INST_CODE[i]) / 2, y + (pans ? 60 : 50), &FONT_T, INST_CODE[i],
+                i == ui.inst ? C_ON : C_DIM);
+    }
+}
+
+static void draw_mix(void)             /* MIX: the chosen instrument's level and pan; WIDTH; all eleven below */
+{
+    char t[24];
+    uint8_t v[NINST];
+    uint32_t i;
+    cv_begin(240, 144, C_BG);
+    int_text(drum_level[ui.inst], t); /* (100: as it is) */
+    text_cat(t, "%");
+    card(0, "LEVEL", t, drum_level[ui.inst], 0);
+    pan_text(drum_pan[ui.inst], t);
+    card(1, "PAN", t, drum_pan[ui.inst], 0);
+    pct_text(glo_param[G_MIX][3], t);
+    card(3, "WIDTH", t, glo_param[G_MIX][3], 0);
+    for (i = 0; i < NINST; i++)
+        v[i] = drum_level[i];
+    inst_meters(68, v, 1);
+    cv_blit(0, 34);
+    foot(186, "K1 / SELECT: LEVEL   K2: PAN   K4: WIDTH", "BLACK: INSTRUMENT   GLO: NEXT PAGE");
+}
+
+static void draw_glo(void)
+{
+    char t[24];
+    uint32_t k, i, g = ui.glo_page;
+    if (g == G_MIX) {
+        draw_mix();
+        return;
+    }
+    cv_begin(240, 144, C_BG);
+    for (k = 0; k < 4u; k++) {
+        uint32_t v = glo_param[g][k];
+        if (!GLO_KNOB[g][k][0])
+            continue;
+        if (g == G_DELAY && k == 0u) {
+            static const char *const T[6] = {"1/16", "1/8", "3/16", "1/4", "3/8", "1/2"};
+            t[0] = 0;
+            text_cat(t, T[v * 6u / 128u]);
+        } else {
+            pct_text(v, t);
+        }
+        card((int32_t)k, GLO_KNOB[g][k], t, v, 0);
+    }
+    if (g != G_COMP) {                 /* the instruments' sends to it (the sidechain: how much each ducks) */
+        uint8_t v[NINST];
+        char n[8];
+        t[0] = 0;                      /* the chosen instrument's, in numbers */
+        text_cat(t, INST_NAME[ui.inst]);
+        text_cat(t, g == G_SC ? " DUCKS " : " SENDS ");
+        pct_text(g == G_SC ? drum_duck[ui.inst] : drum_send[ui.inst][g], n);
+        text_cat(t, n);
+        cv_text(8, 62, &FONT_XS, t, GROUP_RGB[ui.inst]);
+        for (i = 0; i < NINST; i++)
+            v[i] = (uint8_t)(g == G_SC ? drum_duck[i] : drum_send[i][g]);
+        inst_meters(82, v, 0);
+    }
+    cv_blit(0, 34);
+    foot(186, "GLO: NEXT PAGE   K1-K4: EDIT", g == G_COMP ? "ON THE WHOLE MIX" : "SELECT: THE SEND   BLACK: INSTRUMENT");
+}
+
+/* --------------------------------------------------- Performance FX --- */
+static void draw_pfx(void)
+{
+    const pattern_t *p = shown();
+    char t[16];
+    uint32_t r, s;
+    int held = (ui.btn >> B_EDIT & 1u) && ui.pfx_key >= 0;
+    cv_begin(240, 144, C_BG);
+    if (held) {                        /* an effect held: its name and knobs */
+        uint32_t key = (uint32_t)ui.pfx_key, row = key / 4u, k;
+        cv_text(10, 64, &FONT_M, PFX_NAME[key], C_FG);
+        for (k = 0; k < 4u; k++) {
+            uint32_t v = pfx_live[row].v[k];
+            pct_text(v, t);
+            card((int32_t)k, PFX_KNOB[key][k], t, v, 0);
+        }
+        if (ui.rec && play.playing)
+            cv_text(10, 100, &FONT_XS, "RECORDING ONTO THE STEPS", TH->rec);
+    } else if (ui.btn >> B_EDIT & 1u) {   /* EDIT held: the sixteen, as the keys */
+        for (s = 0; s < 16u; s++) {
+            int32_t x = 6 + (int32_t)(s % 4u) * 58, y = 8 + (int32_t)(s / 4u) * 32;
+            const volatile pfx_t *a = pfx_active(s / 4u);
+            int on = a->fx == s % 4u + 1u;
+            TH_DO(panel, x, y, 54, 26, "");
+            frame(x, y, 54, 26, on ? KNOB_RGB[s / 4u] : C_LINE);
+            cv_text(x + 4, y + 6, &FONT_XS, PFX_NAME[s], on ? C_FG : C_GRAY);
+        }
+    } else {                           /* PERFORMANCE FX SEQ: the recorded effects on the steps */
+        static const char *const ROW[NROW] = {"COLOR", "FILTER", "ROLL", "CHAOS"};
+        for (r = 0; r < NROW; r++) {
+            int32_t y = 10 + (int32_t)r * 26;
+            cv_text(4, y + 2, &FONT_T, ROW[r], C_GRAY);
+            for (s = 0; s < NSTEP; s++) {
+                uint32_t f = p->fx[s][r].fx;
+                int32_t x = 46 + (int32_t)s * 12;
+                if (f & 0x7Fu) {
+                    uint16_t c = (f & FX_MUTE) ? C_DIM : KNOB_RGB[r];
+                    cv_rect(x, y, 10, 14, c);
+                    t[0] = (char)('0' + (f & 0x7Fu));
+                    t[1] = 0;
+                    cv_text(x + 2, y + 1, &FONT_T, t, C_BG);
+                } else {
+                    cv_rect(x + 4, y + 6, 2, 2, s % 4u ? C_LINE : C_GRAY);
+                }
+            }
+            if (play.playing)
+                cv_rect(46 + (int32_t)play.step * 12, y + 16, 10, 2, C_HIT);
+        }
+    }
+    cv_blit(0, 34);
+    foot(186, held ? "K1-K4: THE EFFECT'S KNOBS" : "EDIT HELD + WHITE KEY: PLAY AN FX",
+         held ? (ui.rec ? "REC: WRITTEN ON THE STEPS" : "REC ON TO RECORD") : "WHITE: MUTE A STEP'S FX");
+}
+
+/* -------------------------------------------------------------- LFO --- */
+static void lfo_rate_text(uint32_t r, char *b)
+{
+    static const char *const SYNC[8] = {"4 BAR", "2 BAR", "1 BAR", "1/2", "1/4", "1/8", "1/16", "1/32"};
+    b[0] = 0;
+    if (r < 64u) {
+        text_cat(b, SYNC[r / 8u]);
+    } else {
+        float hz = lfo_rate_hz(r);
+        int32_t c = (int32_t)(hz * 100.0f + 0.5f);
+        char t[8];
+        int_text(c / 100, b);
+        text_cat(b, ".");
+        int_text(c % 100 / 10, t);
+        text_cat(b, t);
+        text_cat(b, "HZ");
+    }
+}
+
+static void draw_lfo(void)
+{
+    static const char *const SHAPE[NSHAPE] = {"SINE", "TRI", "SAW UP", "SAW DN", "SQUARE", "S&H", "ENV"};
+    int idx[NLFO], n = lfo_list(idx), i, sel = ui.lfo_sel < n ? ui.lfo_sel : n - 1, first;
+    char t[24], u[8];
+    cv_begin(240, 144, C_BG);
+    if (!n) {
+        cv_text(10, 40, &FONT_B, "NO LFO HERE YET", C_GRAY);
+        cv_text(10, 70, &FONT_XS, "HOLD LFO AND TURN A KNOB", C_DIM);
+        cv_text(10, 86, &FONT_XS, "ON ENGINE / ENV / FX: ITS PARAMETER", C_DIM);
+        cv_text(10, 102, &FONT_XS, "GETS AN LFO. IN SEQ: ON THE STEP", C_DIM);
+    } else {
+        const lfo_t *l = &song.lfo[idx[sel]];
+        uint8_t pv[NPARAM];
+        pinfo_t pi;
+        int32_t x, py = 0;
+        for (i = 0; i < NPARAM; i++)
+            pv[i] = drum_param[ui.inst][i];
+        drum_pinfo(ui.inst, l->param, pv, &pi);
+        lfo_rate_text(l->rate, t);
+        card(0, "RATE", t, l->rate, 0);
+        card(1, "SHAPE", SHAPE[l->shape], (uint32_t)l->shape * 127u / (NSHAPE - 1u), 0);
+        pct_text(l->depth, t);
+        card(2, "DEPTH", t, l->depth, 0);
+        card(3, "TARGET", pi.name, (uint32_t)l->param * 127u / 11u, 0);
+        for (x = 0; x <= 110; x++) {   /* the shape */
+            float w = lfo_wave(l->shape, (float)x / 110.0f, (uint32_t)x / 14u);
+            int32_t y = 80 - (int32_t)(w * 16.0f);
+            if (x)
+                cv_line(8 + x - 1, py, 8 + x, y, KNOB_RGB[1]);
+            py = y;
+        }
+        first = sel > 3 ? sel - 3 : 0;  /* the list */
+        for (i = first; i < n && i < first + 4; i++) {
+            const lfo_t *q = &song.lfo[idx[i]];
+            int32_t y = 60 + (i - first) * 20;
+            drum_pinfo(ui.inst, q->param, pv, &pi);
+            t[0] = 0;
+            text_cat(t, pi.name);
+            cv_text(130, y, &FONT_XS, t, i == sel ? C_FG : C_GRAY);
+            t[0] = 0;
+            if (q->step == LFO_ALL)
+                text_cat(t, "ALL");
+            else {
+                text_cat(t, "S");
+                int_text(q->step + 1, u);
+                text_cat(t, u);
+            }
+            cv_text(200, y, &FONT_XS, t, i == sel ? KNOB_RGB[2] : C_DIM);
+            if (i == sel)
+                cv_rect(124, y + 2, 3, 10, C_ON);
+        }
+    }
+    cv_blit(0, 34);
+    foot(186, "SELECT: CHOOSE   K1-K4: EDIT", "OCT-: DELETE   LFO HELD + KNOB: ADD");
+}
+
+/* ---------------------------------------------------------- VELOCITY --- */
+static void draw_vel(void)
+{
+    static const char *const LV[3] = {"LOW", "MID", "HIGH"};
+    char t[24], u[8];
+    int32_t k, s;
+    cv_begin(240, 144, C_BG);
+    int_text(vg.shape + 1, t);
+    text_cat(t, "/");
+    int_text(NSHAPE_V, u);
+    text_cat(t, u);
+    card(0, "SHAPE", t, vg.shape * 127u / (NSHAPE_V - 1u), 0);
+    for (k = 1; k < 4; k++) {
+        int_text(vg.lv[3 - k], t);
+        card(k, LV[3 - k], t, vg.lv[3 - k], 0);
+    }
+    cv_text(8, 60, &FONT_S, VSHAPE_NAME[vg.shape], KNOB_RGB[0]);
+    for (s = 0; s < (int32_t)NSTEP; s++) {     /* the shape as dots (OP-1 Field style); the hits lit */
+        int32_t cx = 16 + s * 14, lv = VSHAPE[vg.shape][s] - '0';
+        int hit = vg.was[s].flags & N_ON;
+        uint16_t c = hit ? KNOB_RGB[3 - lv] : C_LINE;
+        disc(cx, 96, 2 + lv * 2, c);
+        if (!hit)
+            disc(cx, 96, lv * 2, C_BG);
+        if (play.playing && play.pat == vg.pat && (uint32_t)s == play.step)
+            cv_rect(cx - 5, 107, 10, 2, C_HIT);
+    }
+    t[0] = 0;                          /* RUSHING OR DRAGGING?! */
+    if (!vg.shift) {
+        text_cat(t, "ON TIME");
+    } else {
+        text_cat(t, vg.shift < 0 ? "RUSHING " : "DRAGGING ");
+        if (vg.shift > 0)
+            text_cat(t, "+");
+        int_text(vg.shift, u);
+        text_cat(t, u);
+        text_cat(t, "/24");
+    }
+    cv_text(8, 120, &FONT_XS, t, vg.shift ? C_FG : C_GRAY);
+    cv_rect(150, 126, 80, 1, C_LINE);
+    cv_rect(190, 122, 1, 9, C_DIM);
+    cv_rect(190 + vg.shift * 3 - 1, 121, 3, 11, vg.shift < 0 ? KNOB_RGB[1] : vg.shift > 0 ? KNOB_RGB[3] : C_GRAY);
+    cv_blit(0, 34);
+    foot(186, "SELECT: RUSHING OR DRAGGING?!", "OCT+: APPLY   OCT-: CANCEL   K1: SHAPE");
+}
+
+/* ----------------------------------------------------------- dialogs --- */
+static void draw_browse(void)
+{
+    uint8_t ids[NSLOT + 1];
+    int np = br_projects(ids), i, used = 0, first = ui.br_proj > 5 ? ui.br_proj - 5 : 0;
+    char t[40], n[8];
+    cv_begin(240, 144, C_BG);
+    cv_text(8, 4, &FONT_XS, "PROJECTS", KNOB_RGB[0]);
+    for (i = first; i <= np && i < first + 6; i++) {   /* the projects, then NEW PROJECT */
+        int32_t y = 22 + (i - first) * 18;
+        int working = i < np && ids[i] == proj_id;
+        t[0] = 0;
+        if (i == np) {
+            text_cat(t, "+ NEW PROJECT");
+        } else {
+            text_cat(t, "PROJECT ");
+            int_text(ids[i] + 1, n);
+            text_cat(t, n);
+        }
+        TH_DO(row, y, i == ui.br_proj, t,
+              i < np ? (working ? (slot_of(proj_id) < 0 ? "NEW, WORKING ON" : "WORKING ON") : "SAVED") : 0,
+              working ? KNOB_RGB[2] : C_DIM);
+    }
+    for (i = 0; i < (int)NSLOT; i++)
+        used += slot_head[i].kind != SK_NONE;
+    t[0] = 0;
+    int_text(used, t);
+    text_cat(t, "/13 PROJECTS   ");
+    int_text(kit_count(), n);
+    text_cat(t, n);
+    text_cat(t, "/16 KITS");
+    cv_text(8, 130, &FONT_T, t, C_DIM);
+    cv_blit(0, 34);
+    foot(186, "SELECT: PROJECT   SAVE: KEEP THIS ONE", "OCT+: LOAD   OCT-: DELETE   HOME: BACK");
+}
+
+static void bottom_dots(void)           /* every screen's last rows: the chosen instrument's steps, as on HOME */
+{
+    cv_begin(240, 24, C_BG);
+    cv_blit(0, 216);
+    step_dots(222);
+}
+
+/* ------------------------------------------------------------ the frame --- */
+int app_stats_quiet(void) { return !play.playing; }
+
+void app_ui_init(void)
+{
+    plat_stats_enable(1);              /* the debug stats every 5 minutes (tools/fm1_remote.py stats): late halves etc. */
+    theme_use(ui.theme);
+    lcd_fill(0, 0, 240, 240, C_BG);
+    ui.redraw = 1;
+}
+
+void app_frame(void)
+{
+    static uint32_t shown_screen = 0xFFu, msg_was, last_step = 0xFFu, last_pat = 0xFFu, last_play, last_fx,
+                    shown_theme = 0xFFu;
+    uint32_t now = plat_ms(), i, ps, scr;
+    int anim = 0, moved;
+    input();
+    if (!TH || TH->id != ui.theme)
+        theme_use(ui.theme);
+    for (i = 0; i < NINST; i++) {
+        uint32_t h = drum_hits[i];
+        if (h != ui.hits_seen[i]) {
+            ui.hits_seen[i] = h;
+            ui.glow[i] = 0.35f + 0.65f * drum_hit_vel[i];
+            ui.hit_ms[i] = now ? now : 1u;
+            ui.hit_v[i] = drum_hit_vel[i];
+        }
+        if (ui.glow[i] > 0.0f)
+            anim = 1;
+    }
+    if (ui.msg_until && now >= ui.msg_until) {
+        ui.msg_until = 0;
+        ui.redraw = 1;
+    }
+    if (ui.msg_until != msg_was) {
+        msg_was = ui.msg_until;
+        ui.redraw = 1;
+    }
+    if (plat_buttons() || plat_keys())
+        ui.saved_at = now;             /* (nothing is saved under the fingers) */
+    if (!play.playing && !dlg.id && now - ui.saved_at > 3000u) {   /* the work kept, while nothing plays or is touched */
+        ui.saved_at = now;
+        st_save_work(0);
+    }
+    if (ui.lane_until && now >= ui.lane_until) {   /* the send's lane lapsed: the screen without it */
+        ui.lane_until = 0;
+        lcd_fill(0, 0, 240, 240, C_BG);
+        ui.redraw = 1;
+    }
+    scr = ui.screen;                   /* (EDIT held: the effects on the screen one is on; the header names them) */
+    if (dlg.id)
+        scr = 0x80u;
+    if (fx_sig() != last_fx) {
+        last_fx = fx_sig();
+        ui.redraw = 1;
+    }
+    if (scr != shown_screen || TH->id != shown_theme) {
+        shown_screen = scr;
+        shown_theme = TH->id;
+        lcd_fill(0, 0, 240, 240, C_BG);
+        ui.redraw = 1;
+    }
+    ps = play.step;
+    moved = ps != last_step || play.pat != last_pat || play.playing != last_play;
+    last_step = ps;
+    last_pat = play.pat;
+    last_play = play.playing;
+    if (scr == 0x80u) {                /* a question */
+        if (ui.redraw) {
+            header("?", KNOB_RGB[2]);
+            TH_DO(dialog);
+        }
+    } else if (scr == SCR_BROWSE) {
+        if (ui.redraw)
+            header("PROJECTS", KNOB_RGB[0]);
+        if (ui.redraw || ui.redraw_page)
+            draw_browse();
+    } else if (now < ui.lane_until && (scr == SCR_HOME || scr == SCR_SEQ)) {   /* a send turned: its lane over all */
+        if (ui.redraw)
+            header(SEND_NAME[ui.lane], KNOB_RGB[ui.lane]);
+        if (ui.redraw || ui.redraw_page || moved)
+            draw_lane();
+    } else if (scr == SCR_HOME) {
+        uint32_t ms = play.playing ? TH->home_ms : TH->idle_ms;
+        if (ui.redraw)
+            header(ui.arp ? "ARP" : "HOME", ui.arp ? KNOB_RGB[2] : C_GRAY);
+        if (TH->idle_ms && !play.playing)
+            anim = 1;                  /* (the sleeping room still moves now and then) */
+        for (i = 0; i < NPROW; i++)
+            if (pfx_active(i)->fx)
+                anim = 1;
+        if (ui.redraw || ui.redraw_page || moved || (anim && now - ui.anim_at >= (ms ? ms : 33u))) {
+            ui.anim_at = now;
+            draw_home();
+            for (i = 0; i < NINST; i++)    /* (TAPE STOP: the lights fade slower) */
+                ui.glow[i] = ui.glow[i] < 0.02f ? 0.0f :
+                             ui.glow[i] * (pfx_active(ROW_CHAOS)->fx == PF_TAPESTOP ? 0.95f : TH->fade);
+        }
+        if (ui.redraw)
+            home_foot();
+    } else if (scr == SCR_SEQ) {
+        if (ui.redraw)
+            header("SEQ", KNOB_RGB[0]);
+        if (ui.redraw || moved)
+            status_line(30);
+        if (ui.redraw || ui.redraw_page || moved)
+            draw_seq();
+    } else if (scr == SCR_GLO) {
+        if (ui.redraw)
+            header(GLO_NAME[ui.glo_page], KNOB_RGB[2]);
+        if (ui.redraw || ui.redraw_page)
+            draw_glo();
+        if (ui.redraw || ui.redraw_page || moved)
+            bottom_dots();
+    } else if (scr == SCR_VEL) {
+        if (ui.redraw)
+            header("VELOCITY", KNOB_RGB[3]);
+        if (ui.redraw || ui.redraw_page || moved)
+            draw_vel();
+        if (ui.redraw || ui.redraw_page || moved)
+            bottom_dots();
+    } else if (scr == SCR_LFO) {
+        if (ui.redraw)
+            header("LFO", KNOB_RGB[1]);
+        if (ui.redraw || ui.redraw_page)
+            draw_lfo();
+        if (ui.redraw || ui.redraw_page || moved)
+            bottom_dots();
+    } else if (scr == SCR_PFX) {
+        if (ui.redraw)
+            header("PERF FX SEQ", KNOB_RGB[3]);
+        if (ui.redraw || ui.redraw_page || moved)
+            draw_pfx();
+        if (ui.redraw || ui.redraw_page || moved)
+            bottom_dots();
+    } else {
+        int tick = page_anim() && now - ui.anim_at >= 40u && (now - ui.hit_ms[lead_inst()] < 4000u || TH->idle_ms);
+        if (ui.redraw) {
+            char t[24];
+            t[0] = 0;
+            if (ui.seq_mode && ui.sel_step >= 0) {
+                char n[4];
+                text_cat(t, ui.page == PG_STEP ? "STEP EDIT " : "STEP ");
+                int_text(ui.sel_step + 1, n);
+                text_cat(t, n);
+            } else {
+                text_cat(t, PAGE_NAME[ui.page]);
+            }
+            header(t, KNOB_RGB[ui.page & 3u]);
+        }
+        if (ui.redraw || ui.redraw_page || tick) {
+            ui.anim_at = now;
+            draw_page();
+        }
+        if (ui.redraw || moved)
+            step_dots(214);
+    }
+
+    if (lfo_hint() && scr != 0x80u)    /* (drawn last: on top) */
+        draw_lfo_hint();
+    ui.redraw = ui.redraw_page = 0;
+}

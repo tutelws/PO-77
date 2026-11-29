@@ -9,11 +9,12 @@ Updated: 2026-11-28.
 - **First full version** (2026-11-26): everything in blocks 0, 2, 3, 4 — 11 instruments, the sequencer, UNDO, Performance FX, GLO, LFO, storage, HOME themes. ~31 % CPU in the emulator on a full beat. Tests: `./build.sh --host` (app/tests/*.txt).
 - Changes since: snapshots removed (13 project slots of 16 KB instead); mutes: SEQ + black key mutes the instrument, no step mute (REC is the one switch for changing steps; in SEQ mode a tap with REC puts / takes off, holding a step edits it); SEQ + white keys — always the pattern order; SEQ + SELECT — the pattern to edit; the VELOCITY screen (SEQ + EDIT); new LED levels (block 0, 0.11).
 
-- Web installer (2026-11-29): `./build.sh --release X.Y && python3 tools/site.py X.Y` → app/build/site (fm1-base's installer with the m-bootloader option, the front page); tried locally over `python -m http.server` until GitHub Pages (the repository is private). No browser emulator in the site yet (needs Emscripten).
+- Web installer (2026-11-29): `python3 tools/release.py X.Y && python3 tools/site.py X.Y` (since 0.15 the package in all 7 sets of themes, picked by boxes on the page) → app/build/site (fm1-base's installer with the m-bootloader option, the front page); tried locally over `python -m http.server` until GitHub Pages (the repository is private). No browser emulator in the site yet (needs Emscripten).
 
 - On the FM-1 (2026-11-29, 0.1): runs. Seen: now and then every LED blinks at once with a crackle, also when only hammering one key. Not reproduced in the emulator; 0.2 erases flash in slices, saves only after 3 s untouched, renders aside (audio_aside) and keeps the debug stats (late halves, longest render): `tools/fm1_remote.py stats`. If late halves show, the render goes to RAM (PLAT_RAM_CODE, ~24 KB of the 32 KiB).
 
-- Renamed OP-69 → PO-DRM → PO-77 (2026-11-29). The screen font is Rajdhani for every theme (app/fonts, `X0X_FONTSET=rajdhani` in build.sh). A cyber theme (after Cyberpunk 2077) is mocked up in design/ ("cyber-lite": less decoration); next it becomes a theme of the whole interface on HOME + SELECT.
+- Renamed OP-69 → PO-DRM → PO-77 (2026-11-29). The screen font is Rajdhani for every theme (app/fonts, `X0X_FONTSET=rajdhani` in build.sh). A cyber theme (after Cyberpunk 2077) is mocked up in design/ ("cyber-lite": less decoration).
+- Themes (0.15, 2026-11-30): the screens split into app/view/ (what and where) and app/themes/ (how it looks, a file each); CYBER (the default), CONSTELLATION, UMAMI each restyle every screen and have their own HOME stage and engine animations; the Performance FX bend HOME's picture in every theme. Build flag PO77_THEMES.
 
 ### Decided without the user (change if wanted)
 - UMAMI: abstract lamps, "cosy-strange"; projects have no names (PROJECT n); 16 kits.
