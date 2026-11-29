@@ -72,6 +72,15 @@ int seq_lock_set(pattern_t *p, uint32_t step, uint32_t inst, uint32_t param, uin
     return 0;
 }
 
+void seq_lock_del(pattern_t *p, uint32_t step, uint32_t inst, uint32_t param)
+{
+    uint32_t i, j = 0;
+    for (i = 0; i < p->nlock; i++)
+        if (!(p->lock[i].step == step && p->lock[i].inst == inst && p->lock[i].param == param))
+            p->lock[j++] = p->lock[i];
+    p->nlock = (uint8_t)j;
+}
+
 void seq_locks_clear(pattern_t *p, int step, int inst)
 {
     uint32_t i, j = 0;
@@ -217,11 +226,11 @@ static void fire(uint32_t pat, uint32_t step, uint32_t inst, float len)
         skip_pat[inst] = -1;
         return;
     }
-    vel = (float)(n->vel ? n->vel : drum_def_vel[inst]) * (1.0f / 127.0f);
+    vel = (float)(n->vel ? n->vel : drum_in_vel[inst]) * (1.0f / 127.0f);
     {                                  /* the step's parameter locks, until the instrument's next hit */
         const pattern_t *p = &song.pat[pat];
         for (i = 0; i < p->nlock; i++)
-            if (p->lock[i].step == step && p->lock[i].inst == inst && p->lock[i].param < NPARAM) {
+            if (p->lock[i].step == step && p->lock[i].inst == inst && p->lock[i].param < NLOCKP) {
                 mask |= 1u << p->lock[i].param;
                 drum_lock_val[inst][p->lock[i].param] = p->lock[i].val;
             }
@@ -312,7 +321,7 @@ static void fire_window(float from, float n, float len)
         for (i = 0; i < NINST; i++)
             if (m >> i & 1u) {
                 const step_t *a = &song.pat[p].n[s][i];
-                float vel = (float)((a->flags & N_ON) && a->vel ? a->vel : drum_def_vel[i]) * (1.0f / 127.0f);
+                float vel = (float)((a->flags & N_ON) && a->vel ? a->vel : drum_in_vel[i]) * (1.0f / 127.0f);
                 float semis = (a->flags & N_ON) ? (float)a->pitch : 0.0f;
                 drum_lock_mask[i] = 0;
                 drum_trigger(i, fm_clampf(vel + ramp_vel, 0.05f, 1.0f), semis + ramp_semis);

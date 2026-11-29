@@ -1,4 +1,4 @@
-# GLO opens on MIX: the chosen instrument's level (SELECT or K1), pan (K2), chorus (K3, the FX page's CHORUS), WIDTH
+# GLO opens on MIX: the chosen instrument's level (SELECT or K1), pan (K2), WIDTH (K4)
 wait 700
 tapkey b5
 tap GLO
@@ -13,9 +13,10 @@ expect level5 94
 turn K2 20 200
 wait 30
 expect pan5 76
+# K3: nothing on MIX (the chorus is the instrument's, its FX page)
 turn K3 30 200
 wait 30
-expect param11 50
+expect param11 20
 shot mix.png
 # the next page: DELAY; out and in again: MIX first
 tap GLO

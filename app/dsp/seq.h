@@ -89,6 +89,7 @@ void seq_skip_once(uint32_t inst, uint32_t pat, uint32_t step);
 int seq_lock_get(const pattern_t *p, uint32_t step, uint32_t inst, uint32_t param);   /* -1 none */
 int seq_lock_set(pattern_t *p, uint32_t step, uint32_t inst, uint32_t param, uint32_t val);   /* 0 ok, -1 full */
 void seq_locks_clear(pattern_t *p, int step, int inst);   /* -1: any */
+void seq_lock_del(pattern_t *p, uint32_t step, uint32_t inst, uint32_t param);
 
 /* LFOs (dsp/lfo.c) */
 void lfo_block(uint32_t frames);       /* audio interrupt: the modulations, into drum_mod */

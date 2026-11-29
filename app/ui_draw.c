@@ -23,7 +23,7 @@ static const char *const PFX_KNOB[16][4] = {
 static const char *const GLO_NAME[NGLO] = {"DELAY", "REVERB", "LO-FI", "COMP / DRIVE", "SIDECHAIN", "MIX"};
 static const char *const GLO_KNOB[NGLO][4] = {{"TIME", "FEEDBK", "TONE", "WOW"}, {"SIZE", "DECAY", "DAMP", "PRE"},
                                               {"BITS", "RATE", "WOW", "HISS"}, {"AMOUNT", "RELEASE", "DRIVE", "OUTPUT"},
-                                              {"AMOUNT", "RELEASE", "SHAPE", ""}, {"LEVEL", "PAN", "CHORUS", "WIDTH"}};
+                                              {"AMOUNT", "RELEASE", "SHAPE", ""}, {"LEVEL", "PAN", "", "WIDTH"}};
 
 /* ------------------------------------------------------------- values --- */
 static void note_name(int32_t note, char *b)
@@ -175,6 +175,20 @@ static void draw_lfo_hint(void)        /* over whatever screen it is, under the 
     cv_text(12, 18, &FONT_XS, "TURN A KNOB TO ADD AN LFO TO IT", C_WHITE);
     cv_rect(0, 33, 240, 1, KNOB_RGB[1]);
     cv_blit(0, 30);
+}
+
+/* HOME / SEQ: the send being turned, as a lane of dashes over the steps (the screen under it as it is: drawn straight
+ * to the LCD, again after each redraw of the screen, until it lapses) */
+static void draw_lane(void)
+{
+    const pattern_t *p = shown();
+    uint32_t s, j = ui.lane;
+    for (s = 0; s < NSTEP; s++) {
+        int32_t v = send_at(p, s, ui.inst, j), x = 30 + (int32_t)s * 13, y = 186 - v * 120 / 127;
+        int hit = p->n[s][ui.inst].flags & N_ON, locked = seq_lock_get(p, s, ui.inst, P_SEND0 + j) >= 0;
+        uint16_t c = (int)s == ui.hold_step ? C_WHITE : hit ? RGB(255, 70, 70) : RGB(110, 30, 30);
+        lcd_fill(x, y, 11, locked ? 3 : 2, c);
+    }
 }
 
 static uint32_t fx_sig(void)           /* the effects sounding (each row's), and EDIT held: a change redraws the header */
@@ -503,7 +517,7 @@ static void home_foot(void)
     cv_begin(240, 34, C_BLACK);
     cv_text(10, 2, &FONT_XS, ui.arp ? "ARP: KEYS PLAY THE INSTRUMENT" :
                              ui.rec ? "WHITE KEYS: STEPS   BLACK: LIVE" : "BLACK KEYS: INSTRUMENTS", C_GRAY);
-    cv_text(10, 18, &FONT_XS, "EDIT HELD: PERFORMANCE FX", C_DIM);
+    cv_text(10, 18, &FONT_XS, "K1-K3: SENDS   K4: IN VEL", C_DIM);
     int_text((int32_t)plat_cpu_pct(), t);
     text_cat(t, "% CPU");
     cv_text(230 - text_w(&FONT_XS, t), 18, &FONT_XS, t, C_DIM);
@@ -578,7 +592,7 @@ static void draw_step_edit(void)
                 int_text(n->vel, t);
             else
                 text_cat(t, "KIT");
-            bar = n->vel ? n->vel : drum_def_vel[lead];
+            bar = n->vel ? n->vel : drum_in_vel[lead];
         }
         card(k, N[k], t, bar, 0);
     }
@@ -664,7 +678,7 @@ static void draw_seq(void)
     else
     foot(198, ui.sel_step < 0 ? (ui.rec ? "REC + TAP: PUT / TAKE OFF   HOLD: EDIT" : "HOLD: EDIT   REC: CHANGE STEPS")
                               : "BLACK: SELECT   EDIT: STEP EDIT",
-         "SEQ + SELECT: PATTERN   +OCT-: CLEAR");
+         "K1-K3: SENDS (STEP HELD: ITS)   K4: IN VEL");
 }
 
 /* -------------------------------------------------------------- GLO --- */
@@ -682,7 +696,7 @@ static void pan_text(uint32_t v, char *b)   /* L 40, C, R 12 */
     text_cat(b, n);
 }
 
-static void draw_mix(void)             /* MIX: the chosen instrument's level, pan, chorus; WIDTH; all eleven below */
+static void draw_mix(void)             /* MIX: the chosen instrument's level and pan; WIDTH; all eleven below */
 {
     char t[24];
     uint32_t i;
@@ -692,8 +706,6 @@ static void draw_mix(void)             /* MIX: the chosen instrument's level, pa
     card(0, "LEVEL", t, drum_level[ui.inst], 0);
     pan_text(drum_pan[ui.inst], t);
     card(1, "PAN", t, drum_pan[ui.inst], 0);
-    pct_text(drum_param[ui.inst][P_CHORUS], t);
-    card(2, "CHORUS", t, drum_param[ui.inst][P_CHORUS], 0);
     pct_text(glo_param[G_MIX][3], t);
     card(3, "WIDTH", t, glo_param[G_MIX][3], 0);
     for (i = 0; i < NINST; i++) {      /* a level bar each, its place under it, the chorus as a halo */
@@ -701,14 +713,12 @@ static void draw_mix(void)             /* MIX: the chosen instrument's level, pa
         int32_t px = x + (int32_t)(drum_pan[i] * 15u / 127u);
         cv_rect(x, 118 - 50, 16, 50, i == ui.inst ? C_DIM : C_LINE);
         cv_rect(x, 118 - h, 16, h, (plat_keys() >> BLACK[i] & 1u) ? C_WHITE : GROUP_RGB[i]);
-        if (drum_param[i][P_CHORUS])
-            cv_rect(x - 1, 118 - h, 1, h, GROUP_RGB[i]), cv_rect(x + 16, 118 - h, 1, h, GROUP_RGB[i]);
         cv_rect(x, 122, 16, 1, C_LINE);
         cv_rect(px, 120, 2, 5, i == ui.inst ? C_WHITE : C_GRAY);
         cv_text(x + 8 - text_w(&FONT_T, INST_CODE[i]) / 2, 128, &FONT_T, INST_CODE[i], i == ui.inst ? C_WHITE : C_DIM);
     }
     cv_blit(0, 34);
-    foot(186, "K1: LEVEL   K2: PAN   K3: CHORUS   K4: WIDTH", "SELECT: LEVEL   BLACK: INSTRUMENT   GLO: NEXT");
+    foot(186, "K1 / SELECT: LEVEL   K2: PAN   K4: WIDTH", "BLACK: INSTRUMENT   GLO: NEXT PAGE");
 }
 
 static void draw_glo(void)
@@ -1031,6 +1041,10 @@ void app_frame(void)
         ui.saved_at = now;
         st_save_work(0);
     }
+    if (ui.lane_until && now >= ui.lane_until) {   /* the send's lane lapsed: the screen without it */
+        ui.lane_until = 0;
+        ui.redraw = 1;
+    }
     scr = ui.screen;                   /* (EDIT held: the effects on the screen one is on; the header names them) */
     if (dlg.id)
         scr = 0x80u;
@@ -1134,6 +1148,8 @@ void app_frame(void)
     } else if (moved) {
         step_dots(214);
     }
+    if (now < ui.lane_until && (scr == SCR_HOME || scr == SCR_SEQ))
+        draw_lane();
     if (lfo_hint() && scr != 0x80u)    /* (drawn last: on top) */
         draw_lfo_hint();
     ui.redraw = ui.redraw_page = 0;

@@ -18,7 +18,8 @@ const uint8_t drum_engine[NINST] = {ENG_MEMBRANE, ENG_MEMBRANE, ENG_MEMBRANE, EN
 volatile uint32_t drum_hits[NINST];
 volatile float drum_hit_vel[NINST];
 volatile uint16_t drum_lock_mask[NINST];
-volatile uint8_t drum_lock_val[NINST][NPARAM];
+volatile uint8_t drum_lock_val[NINST][NLOCKP];
+volatile uint8_t drum_in_vel[NINST];
 volatile int16_t drum_mod[NINST][NPARAM];
 
 static const uint8_t DEFAULTS[NINST][NPARAM] = {
@@ -42,6 +43,7 @@ void drum_default_inst(uint32_t inst)
     uint32_t j;
     for (j = 0; j < NPARAM; j++)
         drum_param[inst][j] = DEFAULTS[inst][j];
+    drum_in_vel[inst] = drum_def_vel[inst];
 }
 
 void drum_defaults(void)

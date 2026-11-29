@@ -5,7 +5,7 @@
  * Included by ui.c. */
 
 #define OP_MAGIC 0x3936504Fu           /* "OP69" (the name it had: kept, so its saves still load) */
-#define OP_VER 2u                     /* 2: CHORUS in VEL's place, MIX (level, pan, WIDTH); 1 still loads */
+#define OP_VER 3u                     /* 2: CHORUS in VEL's place, MIX (level, pan, WIDTH); 3: IN VEL; 1, 2 load */
 #define SECT 4096u
 #define WORK_A 0x97000u                /* 6 sectors each */
 #define WORK_B 0x9D000u
@@ -32,7 +32,16 @@ typedef struct {                       /* a kit: the eleven instruments' sound *
     uint8_t duck[NINST];
     int8_t semis[NINST];
     uint8_t level[NINST], pan[NINST];  /* (version 2) */
+    uint8_t in_vel[NINST];             /* (version 3) */
 } kit_t;
+typedef struct {                       /* a kit as version 2 kept it */
+    uint8_t used, rsv[3];
+    uint8_t param[NINST][NPARAM];
+    uint8_t send[NINST][NSEND];
+    uint8_t duck[NINST];
+    int8_t semis[NINST];
+    uint8_t level[NINST], pan[NINST];
+} kit2_t;
 typedef struct {                       /* a kit as version 1 kept it */
     uint8_t used, rsv[3];
     uint8_t param[NINST][NPARAM];
@@ -121,6 +130,7 @@ static uint32_t ser_project(void)      /* the project into blob (after the head'
     n = put(n, (const void *)drum_duck, sizeof drum_duck);
     n = put(n, (const void *)drum_level, sizeof drum_level);
     n = put(n, (const void *)drum_pan, sizeof drum_pan);
+    n = put(n, (const void *)drum_in_vel, sizeof drum_in_vel);
     n = put(n, ui.semis, sizeof ui.semis);
     n = put(n, (const void *)glo_param, sizeof glo_param);
     n = put(n, song.lfo, sizeof song.lfo);
@@ -179,6 +189,10 @@ static int de_project(const uint8_t *d, uint32_t len, uint32_t ver)   /* a blob'
     } else {
         from_v1((uint8_t (*)[NPARAM])drum_param, (uint8_t *)drum_level, (uint8_t *)drum_pan);
     }
+    if (ver >= 3u)
+        GET(drum_in_vel, sizeof drum_in_vel);
+    else
+        memcpy((void *)drum_in_vel, drum_def_vel, sizeof drum_in_vel);
     GET(ui.semis, sizeof ui.semis);
     GET(glo_param, ver >= 2u ? sizeof glo_param : (uint32_t)G_MIX * 4u);   /* (version 1: no MIX page) */
     GET(song.lfo, sizeof song.lfo);
@@ -271,8 +285,15 @@ static void st_load_kits(void)
         return;
     at = va && (!vb || a.seq >= b.seq) ? KITS_A : KITS_B;
     kits_seq = at == KITS_A ? a.seq : b.seq;
-    if ((at == KITS_A ? a.ver : b.ver) >= 2u) {
+    if ((at == KITS_A ? a.ver : b.ver) >= 3u) {
         memcpy(kits, plat_data(at) + sizeof(st_head_t), sizeof kits);
+    } else if ((at == KITS_A ? a.ver : b.ver) == 2u) {   /* version 2's: IN VEL from the defaults */
+        const kit2_t *o = (const kit2_t *)(const void *)(plat_data(at) + sizeof(st_head_t));
+        uint32_t i;
+        for (i = 0; i < NKIT; i++) {
+            memcpy(&kits[i], &o[i], sizeof(kit2_t));
+            memcpy(kits[i].in_vel, drum_def_vel, sizeof kits[i].in_vel);
+        }
     } else {                           /* version 1's kits, made over */
         const kit1_t *o = (const kit1_t *)(const void *)(plat_data(at) + sizeof(st_head_t));
         uint32_t i;
@@ -285,6 +306,7 @@ static void st_load_kits(void)
             memcpy(kits[i].duck, k1.duck, sizeof k1.duck);
             memcpy(kits[i].semis, k1.semis, sizeof k1.semis);
             from_v1(kits[i].param, kits[i].level, kits[i].pan);
+            memcpy(kits[i].in_vel, drum_def_vel, sizeof kits[i].in_vel);
         }
     }
 }
@@ -306,6 +328,7 @@ static void kit_from_now(kit_t *k)
     memcpy(k->semis, ui.semis, sizeof k->semis);
     memcpy(k->level, (const void *)drum_level, sizeof k->level);
     memcpy(k->pan, (const void *)drum_pan, sizeof k->pan);
+    memcpy(k->in_vel, (const void *)drum_in_vel, sizeof k->in_vel);
 }
 
 static void kit_to_now(const kit_t *k)
@@ -316,6 +339,7 @@ static void kit_to_now(const kit_t *k)
     memcpy(ui.semis, k->semis, sizeof k->semis);
     memcpy((void *)drum_level, k->level, sizeof k->level);
     memcpy((void *)drum_pan, k->pan, sizeof k->pan);
+    memcpy((void *)drum_in_vel, k->in_vel, sizeof k->in_vel);
 }
 
 static int kit_count(void)

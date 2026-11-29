@@ -27,7 +27,12 @@ enum { I_KICK, I_808, I_TOM, I_CLAP, I_SNARE, I_CH, I_OH, I_CYM, I_TRASH, I_RISE
 /* the parameters, 0..127 each: the UI writes, the render reads (a byte is read whole) */
 extern volatile uint8_t drum_param[NINST][NPARAM];
 extern const uint8_t drum_engine[NINST];
-extern const uint8_t drum_def_vel[NINST];   /* a hit's velocity when its step has none (and a key's) */
+extern const uint8_t drum_def_vel[NINST];   /* the input velocities' defaults */
+extern volatile uint8_t drum_in_vel[NINST];  /* IN VEL (K4 on HOME / SEQ): a key's velocity, baked into what is entered;
+                                              * a step with none (0) plays at it */
+#define NSENDP 3u                      /* a step can lock the instrument's sends too: DELAY, REVERB, LO-FI */
+#define P_SEND0 NPARAM                 /* (their lock numbers: P_SEND0 + S_DELAY ..) */
+#define NLOCKP (NPARAM + NSENDP)
 
 void drum_defaults(void);
 void drum_default_inst(uint32_t inst);
@@ -40,7 +45,7 @@ void drum_silence(void);
 /* audio interrupt (the sequencer): a hit now, with the locks in drum_lock_* applying until the next */
 void drum_trigger(uint32_t inst, float vel, float semis);
 extern volatile uint16_t drum_lock_mask[NINST];          /* bit p: parameter p locked for the sounding hit */
-extern volatile uint8_t drum_lock_val[NINST][NPARAM];
+extern volatile uint8_t drum_lock_val[NINST][NLOCKP];
 extern volatile int16_t drum_mod[NINST][NPARAM];         /* the LFOs' offsets, -127 .. 127 */
 /* a parameter as the sound uses it now: the lock, else the knob, and the LFOs on it */
 static inline uint32_t drum_eff(uint32_t inst, uint32_t p)

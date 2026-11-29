@@ -32,6 +32,8 @@ static struct {
     uint32_t hold_at;
     uint8_t step_used;
     uint8_t pfx_from;                  /* the screen PERF FX SEQ was opened from */
+    uint8_t lane;                      /* HOME / SEQ: the send whose lane is shown, until when */
+    uint32_t lane_until;
     uint8_t cur;                       /* ARP in SEQ: the step a note goes to (SELECT moves it, ALGORITHM erases) */
     int8_t ent_step;                   /* ... the step the last note went to (SELECT with its key held: ties) */
     uint32_t erase_at;
@@ -63,7 +65,7 @@ static struct {
     uint32_t anim_at;
 } ui;
 
-static inline float vel_of(uint32_t inst) { return (float)drum_def_vel[inst] * (1.0f / 127.0f); }
+static inline float vel_of(uint32_t inst) { return (float)drum_in_vel[inst] * (1.0f / 127.0f); }
 static inline pattern_t *shown(void) { return &song.pat[seq_shown()]; }
 
 /* ------------------------------------------------------------------ sound --- */
@@ -201,7 +203,7 @@ static void step_set(pattern_t *p, uint32_t s, uint32_t inst, int on)
     step_t *n = &p->n[s][inst];
     if (on) {
         n->flags = N_ON;
-        n->vel = 0;
+        n->vel = drum_in_vel[inst];    /* (IN VEL, baked)*/
         n->pitch = ui.semis[inst];
         n->micro = 0;
         n->roll = 0;
@@ -287,7 +289,7 @@ static void live_record(uint32_t inst)
     take_mark(pat, ahead && step == 0u);
     n = &song.pat[pat].n[step][inst];
     n->flags = N_ON;
-    n->vel = 0;
+    n->vel = drum_in_vel[inst];        /* (IN VEL, baked) */
     n->pitch = ui.semis[inst];
     n->micro = 0;
     n->roll = 0;
@@ -615,6 +617,57 @@ static int32_t fast(int role, int32_t d)
     return d * (per <= 12u ? 8 : per <= 25u ? 4 : per <= 45u ? 2 : 1);
 }
 
+/* HOME / SEQ: K1-K3 the chosen instrument's sends (DELAY, REVERB, LO-FI) as a lane over the steps. Turned alone it
+ * moves the whole lane: the instrument's send and every step's lock with it, each stopped at 0 / 127 (where a step's
+ * meets the instrument's, the lock goes: turned to the end, the lane is flat). With a step held (not in ARP): that
+ * step's own (a lock), the step kept on release. REC or not. */
+static const char *const SEND_NAME[NSEND] = {"DELAY", "REVERB", "LO-FI"};
+
+static int send_at(const pattern_t *p, uint32_t s, uint32_t inst, uint32_t j)   /* a step's send: its lock, else */
+{
+    int v = seq_lock_get(p, s, inst, P_SEND0 + j);
+    return v >= 0 ? v : drum_send[inst][j];
+}
+
+static void send_turn(uint32_t j, int32_t d)
+{
+    pattern_t *p = shown();
+    uint32_t inst = ui.inst, s, base;
+    int h = ui.hold_step;
+    ui.lane = (uint8_t)j;
+    ui.lane_until = plat_ms() + 1500u;
+    if (h >= 0 && !ui.arp && (plat_keys() >> WHITE[h] & 1u)) {   /* a step held: its own */
+        int v;
+        ui.step_used = 1;
+        if (!(p->n[h][inst].flags & N_ON)) {
+            app_say(SEND_NAME[j], "NO HIT ON THIS STEP");
+            return;
+        }
+        v = clamp(send_at(p, (uint32_t)h, inst, j) + d, 0, 127);
+        if (v == drum_send[inst][j])
+            seq_lock_del(p, (uint32_t)h, inst, P_SEND0 + j);
+        else if (seq_lock_set(p, (uint32_t)h, inst, P_SEND0 + j, (uint32_t)v))
+            app_say("LOCKS", "FULL");
+        say_int(SEND_NAME[j], v * 100 / 127, "% STEP");
+        ui.redraw_page = 1;
+        return;
+    }
+    base = (uint32_t)clamp(drum_send[inst][j] + d, 0, 127);   /* the whole lane */
+    drum_send[inst][j] = (uint8_t)base;
+    for (s = 0; s < NSTEP; s++) {
+        int v = seq_lock_get(p, s, inst, P_SEND0 + j);
+        if (v < 0)
+            continue;
+        v = clamp(v + d, 0, 127);
+        if ((uint32_t)v == base)
+            seq_lock_del(p, s, inst, P_SEND0 + j);
+        else
+            seq_lock_set(p, s, inst, P_SEND0 + j, (uint32_t)v);
+    }
+    say_int(SEND_NAME[j], (int32_t)(base * 100u / 127u), "%");
+    ui.redraw_page = 1;
+}
+
 static void knob_param(uint32_t p, int32_t d)
 {
     uint32_t m = edit_mask(), lead = lead_inst(), i;
@@ -679,7 +732,7 @@ static void knob_step(uint32_t k, int32_t d)   /* STEP EDIT: micro, roll, pitch,
         case 1: n->roll = (uint8_t)clamp((n->roll ? n->roll : 1) + d, 1, 16); break;
         case 2: n->pitch = (int8_t)clamp(n->pitch + d, -24, 24); break;
         default: {
-            int32_t v = n->vel ? n->vel : drum_def_vel[i];
+            int32_t v = n->vel ? n->vel : drum_in_vel[i];
             n->vel = (uint8_t)clamp(v + d, 1, 127);
         }
         }
@@ -1194,17 +1247,28 @@ static void white_key(uint32_t s)
         seq_step_down(s);
         return;
     }
-    if (ui.rec) {                      /* REC: step entry, as the PO-12 */
-        pattern_t *p = shown();
-        int on = !(p->n[s][ui.inst].flags & N_ON);
-        undo_push(seq_shown());
-        step_set(p, s, ui.inst, on);
-        if (on)
-            drum_hit(ui.inst, vel_of(ui.inst), (float)ui.semis[ui.inst]);
-        ui.redraw = 1;
-    } else {
+    ui.hold_step = (int8_t)s;          /* held: K1-K3 lock its sends; REC's change comes on release (home_step_up) */
+    ui.hold_at = plat_ms();
+    ui.step_used = 0;
+    if (!ui.rec)
         listen_step(seq_shown(), s);
-    }
+}
+
+static void home_step_up(uint32_t s)   /* outside SEQ: a step let go: with REC (and no knob turned), entered / off */
+{
+    pattern_t *p = shown();
+    int on;
+    if (ui.hold_step != (int8_t)s)
+        return;
+    ui.hold_step = -1;
+    if (!ui.rec || ui.step_used)
+        return;
+    on = !(p->n[s][ui.inst].flags & N_ON);
+    undo_push(seq_shown());
+    step_set(p, s, ui.inst, on);
+    if (on)
+        drum_hit(ui.inst, vel_of(ui.inst), (float)ui.semis[ui.inst]);
+    ui.redraw = 1;
 }
 
 static void input(void)
@@ -1365,6 +1429,8 @@ static void input(void)
             pfx_release(k);
             if (ui.seq_mode)
                 seq_step_up(k);
+            else
+                home_step_up(k);
         }
     if (rel >> B_EDIT & 1u) {          /* EDIT let go: the effects stop; tapped: STEP EDIT or the effects' steps */
         pfx_all_off();
@@ -1530,14 +1596,23 @@ static void input(void)
             continue;
         }
         if (ui.screen == SCR_GLO) {
-            if (ui.glo_page == G_MIX && k < 3u) {   /* MIX: the chosen instrument's level, pan, chorus */
-                volatile uint8_t *v = k == 0u ? &drum_level[ui.inst] : k == 1u ? &drum_pan[ui.inst] :
-                                      &drum_param[ui.inst][P_CHORUS];
-                *v = (uint8_t)clamp(*v + f, 0, 127);
+            if (ui.glo_page == G_MIX && k < 3u) {   /* MIX: the chosen instrument's level, pan (K3: none) */
+                volatile uint8_t *v = k == 0u ? &drum_level[ui.inst] : &drum_pan[ui.inst];
+                if (k < 2u)
+                    *v = (uint8_t)clamp(*v + f, 0, 127);
             } else {
                 glo_param[ui.glo_page][k] = (uint8_t)clamp(glo_param[ui.glo_page][k] + f, 0, 127);
             }
             ui.redraw_page = 1;
+            continue;
+        }
+        if (ui.screen == SCR_HOME || ui.screen == SCR_SEQ) {   /* HOME / SEQ: the sends and IN VEL, never away */
+            if (k < 3u) {
+                send_turn(k, f);
+            } else {
+                drum_in_vel[ui.inst] = (uint8_t)clamp(drum_in_vel[ui.inst] + f, 1, 127);
+                say_int("IN VEL", drum_in_vel[ui.inst], 0);
+            }
             continue;
         }
         if (ui.screen != SCR_PAGE)     /* a knob turned elsewhere: back to the last page */
@@ -1581,6 +1656,10 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "glopage")) *got = ui.glo_page;
     else if (!strncmp(what, "level", 5)) *got = drum_level[atoi(what + 5) % NINST];
     else if (!strncmp(what, "pan", 3)) *got = drum_pan[atoi(what + 3) % NINST];
+    else if (!strncmp(what, "invel", 5)) *got = drum_in_vel[atoi(what + 5) % NINST];
+    else if (!strncmp(what, "send", 4) && what[4] >= '0' && what[4] <= '9')   /* sendS.I.J: step S's send J */
+        *got = send_at(p, (uint32_t)arg2(what + 4, 0) % NSTEP, (uint32_t)arg2(what + 4, 1) % NINST,
+                       (uint32_t)arg2(what + 4, 2) % NSEND);
     else if (!strcmp(what, "cur")) *got = ui.cur;
     else if (!strncmp(what, "pitch", 5)) *got = p->n[arg2(what + 5, 0) % NSTEP][arg2(what + 5, 1) % NINST].pitch;
     else if (!strcmp(what, "rec")) *got = ui.rec;

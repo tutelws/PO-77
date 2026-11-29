@@ -1,0 +1,56 @@
+# HOME / SEQ: K1-K3 the sends as a lane (whole: the instrument's and every step's lock with it, stopped at the ends;
+# a step held: its own), K4 IN VEL (baked into what is entered); never off the screen
+wait 700
+tapkey b4
+tap REC
+tapkey w0
+tapkey w4
+tapkey w8
+tap REC
+wait 30
+expect steps4 3
+expect vel0.4 105
+# IN VEL: 105 - 25 = 80; a new step gets it
+turn K4 -25 200
+wait 30
+expect invel4 80
+expect screen 0
+tap REC
+tapkey w12
+tap REC
+wait 30
+expect vel12.4 80
+# the snare's reverb (25): step 5 held, up 20: that step alone
+expect send0.4.1 25
+key w4 down
+wait 30
+turn K2 20 200
+key w4 up
+wait 30
+expect send4.4.1 45
+expect send0.4.1 25
+expect steps4 4
+shot lane.png
+# the whole lane up 10: both move
+turn K2 10 200
+wait 30
+expect send0.4.1 35
+expect send4.4.1 55
+# to the top: the step's lock meets it, the lane is flat
+turn K2 100 200
+wait 30
+expect send0.4.1 127
+expect send4.4.1 127
+expect nlock 0
+turn K2 -50 200
+wait 30
+expect send4.4.1 77
+expect screen 0
+# SEQ: the same, the screen stays
+tap SEQ
+wait 20
+turn K1 5 200
+wait 30
+expect screen 2
+expect send0.4.0 5
+tap SEQ

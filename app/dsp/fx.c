@@ -157,8 +157,8 @@ void fx_inst(uint32_t inst, const float *x, float *mid, float *side, uint32_t n)
     c = u7(drum_eff(inst, P_CHORUS));
     ch_amt[inst] += (c - ch_amt[inst]) * 0.2f;
     c = ch_amt[inst];
-    for (j = 0; j < NSEND; j++)
-        s[j] = u7(drum_send[inst][j]) * lv;
+    for (j = 0; j < NSEND; j++)        /* the send: the hit's lock (its step's), else the instrument's */
+        s[j] = u7((drum_lock_mask[inst] >> (P_SEND0 + j) & 1u) ? drum_lock_val[inst][P_SEND0 + j] : drum_send[inst][j]) * lv;
     float m0 = fm_sin_turns(ch_ph[inst]), m1, dm;   /* the sway: once a block, straight lines between */
     ch_ph[inst] += CH_RATE[inst] * (float)n / SR;
     ch_ph[inst] -= (float)(int)ch_ph[inst];

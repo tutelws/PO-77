@@ -39,7 +39,9 @@ The black keys choose and play an instrument from any menu but ARP.
 - **SELECT** — BPM; in the browser, the projects; on a GLO page with sends, the chosen instrument's send (or those held); on MIX, its level.
 - **ALGORITHM** — swing.
 - **PRESET** — kits (right: the library, auditioned; back: the current one; left: "Create new KIT?"; a changed kit: save it? → overwrite?).
-- **The 4 right knobs** — the current page's parameters.
+- **The 4 right knobs** — the current page's parameters. On HOME and SEQ they never take one off the screen:
+  - **K1 / K2 / K3 — the chosen instrument's sends** (DELAY, REVERB, LO-FI), shown as a lane of red dashes over the steps while turned (after Ableton's automation). Turned alone, the whole lane moves: the instrument's send and every step's own with it, each stopped at 0 / 127 like a clipper (where a step's meets the instrument's it is gone: turned to the end, the lane is flat; not given back on the way down). With a step held: that step's own send (a lock: from its hit to the instrument's next), and the step is kept on release (no REC change, no tap). REC or not; in ARP only the whole lane.
+  - **K4 — IN VEL**, the instrument's input velocity (a record gain): keys play at it and everything entered gets it, baked into the step (then STEP EDIT and VELOCITY edit it).
 - **Turned fast, a knob goes further** (ranges: parameters, BPM, sends, levels): a detent a step when slow, ×2 / ×4 / ×8 as the detents come faster (under 45 / 25 / 12 ms each). Lists (types, shapes, patterns, kits, projects) keep a detent a step.
 
 ## 0.5 Buttons
