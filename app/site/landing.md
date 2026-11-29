@@ -1,6 +1,6 @@
-# PO-DRM
+# PO-77
 
-PO-DRM turns the M-VAVE FM-1 into a drum machine: eleven synthesized instruments on the black keys, a 16-step
+PO-77 turns the M-VAVE FM-1 into a drum machine: eleven synthesized instruments on the black keys, a 16-step
 sequencer with pattern chains, parameter locks and per-step rolls, and a performance mode that records the effects
 you play onto the steps.
 
@@ -12,4 +12,4 @@ FM-1 now. You install it at your own risk, and the installer can put M-VAVE's ow
 - The [Source](https://github.com/tutelws/fm1-op-69) is under GPL-3.0. It's built on fm1-base and felucca-bsp, which
   come from Felucca by Leo Kuroshita, Hügelton Instruments.
 
-M-VAVE and FM-1 are trademarks of their owners. PO-DRM is not affiliated with M-VAVE.
+M-VAVE and FM-1 are trademarks of their owners. PO-77 is not affiliated with M-VAVE.

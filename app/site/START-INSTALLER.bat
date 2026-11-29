@@ -1,5 +1,5 @@
 @echo off
-rem PO-DRM web installer: Web MIDI needs localhost (or https), not a file opened from the disk.
+rem PO-77 web installer: Web MIDI needs localhost (or https), not a file opened from the disk.
 cd /d "%~dp0"
 set "PY="
 py -3 --version >nul 2>nul && set "PY=py -3"

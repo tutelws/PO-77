@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 tutelws */
-/* PO-DRM's sequencer: the project (16 patterns of 16 steps, a chain of them), played by the audio interrupt
+/* PO-77's sequencer: the project (16 patterns of 16 steps, a chain of them), played by the audio interrupt
  * (seq_block, from drum_render), edited by the main loop. */
 #pragma once
 #include <stdint.h>

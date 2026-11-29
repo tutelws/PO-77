@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 tutelws */
-/* PO-DRM's screens (docs/design/block-4-ui-screens.md): HOME, the pages of the knobs, STEP EDIT, the SEQ grid, GLO,
+/* PO-77's screens (docs/design/block-4-ui-screens.md): HOME, the pages of the knobs, STEP EDIT, the SEQ grid, GLO,
  * the Performance FX. Included by ui.c. */
 
 static const char *const PAGE_NAME[NPAGE + 1] = {"ENGINE", "ENV", "FX", "STEP EDIT"};

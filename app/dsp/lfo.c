@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 tutelws */
-/* PO-DRM's LFOs (an -O2 unit): each moves one parameter of one instrument, on the whole instrument or on one step's
+/* PO-77's LFOs (an -O2 unit): each moves one parameter of one instrument, on the whole instrument or on one step's
  * hit. Synced rates follow the tempo, and while the sequencer plays their phase follows the song's position. */
 #include "seq.h"
 #include "fastmath.h"

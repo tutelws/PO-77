@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 tutelws */
-/* PO-DRM's sound (an -O2 unit, fm1.toml o2): the seven engines (MEMBRANE, CLAP, SNARE, METAL, TRASH, RISER, BASS),
+/* PO-77's sound (an -O2 unit, fm1.toml o2): the seven engines (MEMBRANE, CLAP, SNARE, METAL, TRASH, RISER, BASS),
  * a filter and a drive on each instrument, the mix. Single-precision floats only (the FM-1's FPU). */
 #include "drum.h"
 #include "fastmath.h"

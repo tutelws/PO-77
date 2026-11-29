@@ -1,4 +1,4 @@
-# PO-DRM milestone 0 in the host simulator:
+# PO-77 milestone 0 in the host simulator:
 #   python3 base/tools/build.py --host app && app/build/host/op69_host app/tests/m0.txt app/build/host
 wait 700
 shot home.png

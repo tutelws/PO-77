@@ -1,11 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 tutelws */
-/* PO-DRM: the app's half of the contract with fm1-base (device/unity.c, host/plat_host.c). */
+/* PO-77: the app's half of the contract with fm1-base (device/unity.c, host/plat_host.c). */
 #pragma once
 #include <stdint.h>
 #include "plat.h"
 
-#define APP_NAME "PO-DRM"
+#define APP_NAME "PO-77"
 #define APP_SPLASH_RGB RGB(255, 96, 32)
 #define APP_BLOCK 128u                   /* frames per audio block: 2.9 ms at 44.1 kHz (a drum machine's latency) */
 #define FM1B_ERASE_SLICED 1              /* a flash erase in ~1 ms windows, the sound and the lights on between them */
