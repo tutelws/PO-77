@@ -225,10 +225,10 @@ def home(d):
     memory(d, KICK_STEPS, play=4)
 
 
-def engine(d):
-    header(d, 0, "ENGINE", CYAN, seed=21)
-    knob_cols(d, ["TUNE", "CLICK", "BODY", "TYPE"], ["46HZ", "39%", "16%", "KICK"], [0.3, 0.39, 0.16, 0])
-    # the hit's shape, on a grid (the game's graph panels)
+def env(d):
+    """ENV: the hit's shape (the curves live here only; ENGINE has the engine's animation, design/anim.py)"""
+    header(d, 0, "ENV", YELLOW, seed=21)
+    knob_cols(d, ["DECAY", "PITCH", "P.TIME", "CURVE"], ["0.62S", "28%", "11MS", "31%"], [0.45, 0.28, 0.1, 0.31])
     chamfer(d, 2, 96, 236, 74, cut=8, outline=RED_D if DETAIL else PANEL, fill=PANEL, corners="tr,bl")
     for gx in range(12, 236, 16) if DETAIL else ():
         for gy in range(108, 168, 10):
@@ -241,8 +241,8 @@ def engine(d):
     d.line(pt, fill=YELLOW)
     d.line(lv, fill=CYAN)
     brackets(d, 6, 112, 228, 54, 5, RED)
-    text(d, 230, 152, "DECAY 0.62S", "T", RED_D, "ra")
-    hints(d, "K1-K4: EDIT   ALGO: TYPE", "BLACK: PLAY   WHITE: LISTEN")
+    text(d, 230, 100, "DECAY 0.62S", "T", RED_D, "ra")       # (above the curves, clear of them)
+    hints(d, "K1-K4: EDIT", "BLACK: PLAY   WHITE: LISTEN")
     memory(d, KICK_STEPS, play=4)
 
 
@@ -290,7 +290,7 @@ def glo(d):
 
 
 def dialog(d):
-    engine(d)
+    env(d)
     d.rectangle([0, 40, 239, 199], fill=BG)
     # LIMITED ACCESS AREA: a cyan bar, the "!" box beside it
     d.rectangle([6, 70, 26, 92], outline=CYAN)
@@ -338,7 +338,7 @@ def browse(d):
     micro(d, 120, 230, 116, RED_DD, seed=31)
 
 
-SCREENS = [("home", home), ("engine", engine), ("seq", seq), ("glo", glo), ("dialog", dialog), ("browse", browse)]
+SCREENS = [("home", home), ("env", env), ("seq", seq), ("glo", glo), ("dialog", dialog), ("browse", browse)]
 
 
 def main():

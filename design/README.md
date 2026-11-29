@@ -6,8 +6,10 @@ Screens drawn at the FM-1's 240×240 before they go into the firmware: cheap to 
 python3 design/mock.py [cyber|cyber-lite|cyber-lite-barlow]   # design/out/THEME_*.png and THEME_sheet.png (twice the size, six screens)
 ```
 
+- `anim.py` — the ENGINE page's animations, one an engine (MEMBRANE, CLAP, SNARE, METAL, TRASH, RISER, BASS), as
+  GIFs: `python3 design/anim.py` → `out/anim_*.gif`, `out/anim_sheet.gif`. The envelope's curves are on ENV only.
 - `mock.py` — the palette, the frames (chamfered panels, brackets, small print, barcodes, slanted cells) and the
-  screens: HOME, ENGINE, SEQ, GLO, a dialog, the browser.
+  screens: HOME, ENV, SEQ, GLO, a dialog, the browser.
 - Fonts: Rajdhani, the firmware's own (`app/fonts`, SIL Open Font License), and Barlow Semi Condensed (`fonts/`, the
   one it had before, for comparison), at the sizes fm1-base's `tools/gen_font.py` makes for its sets.
 
