@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Mock-ups of the PO-77 screens in a theme, at the FM-1's 240x240, before any of it goes into the firmware.
 
-    python3 design/mock.py [THEME]          # default: cyber; writes design/out/THEME_*.png and THEME_sheet.png
+    python3 design/mock.py [THEME]          # cyber (default), cyber-lite; writes design/out/THEME_*.png, THEME_sheet.png
 
 Cheap to change: the palette, the frames and the layouts are all here. The fonts are the sizes fm1-base's
 tools/gen_font.py would make (Rajdhani: T 12, XS 14, S 17, B 17, M 26, L 35)."""
@@ -15,9 +15,22 @@ HERE = Path(__file__).resolve().parent
 OUT = HERE / "out"
 W = H = 240
 
-FONT = {k: ImageFont.truetype(str(HERE / "fonts" / f), s) for k, (f, s) in {
-    "T": ("Rajdhani-SemiBold.ttf", 12), "XS": ("Rajdhani-Bold.ttf", 14), "S": ("Rajdhani-SemiBold.ttf", 17),
-    "B": ("Rajdhani-Bold.ttf", 17), "M": ("Rajdhani-Bold.ttf", 26), "L": ("Rajdhani-Bold.ttf", 35)}.items()}
+FONTSETS = {                    # tools/gen_font.py's sets: Rajdhani, and Barlow (the one PO-77 has now)
+    "rajdhani": {"T": ("Rajdhani-SemiBold.ttf", 12), "XS": ("Rajdhani-Bold.ttf", 14), "S": ("Rajdhani-SemiBold.ttf", 17),
+                 "B": ("Rajdhani-Bold.ttf", 17), "M": ("Rajdhani-Bold.ttf", 26), "L": ("Rajdhani-Bold.ttf", 35)},
+    "barlow": {"T": ("BarlowSemiCondensed-SemiBold.ttf", 10), "XS": ("BarlowSemiCondensed-SemiBold.ttf", 12),
+               "S": ("BarlowSemiCondensed-Medium.ttf", 15), "B": ("BarlowSemiCondensed-Bold.ttf", 15),
+               "M": ("BarlowSemiCondensed-SemiBold.ttf", 23), "L": ("BarlowSemiCondensed-Bold.ttf", 31)}}
+# a theme: its font set, and how much decoration (1: small print, barcodes, brackets, scan lines; 0: the frames only)
+THEMES = {"cyber": ("rajdhani", 1), "cyber-lite": ("barlow", 0)}
+FONT = {}
+DETAIL = 1
+
+
+def use(theme):
+    global DETAIL
+    fs, DETAIL = THEMES[theme]
+    FONT.update({k: ImageFont.truetype(str(HERE / "fonts" / f), n) for k, (f, n) in FONTSETS[fs].items()})
 
 # ---------------------------------------------------------------------------------------------- the palette ---
 BG = (10, 4, 6)                 # near black, a red cast
@@ -47,6 +60,8 @@ def chamfer(d, x, y, w, h, cut=5, outline=RED_D, fill=None, corners="tr,bl"):
 
 def brackets(d, x, y, w, h, n=4, col=RED):
     """the corners only, as on the game's panels"""
+    if not DETAIL:
+        return
     for (cx, cy, sx, sy) in ((x, y, 1, 1), (x + w - 1, y, -1, 1), (x, y + h - 1, 1, -1), (x + w - 1, y + h - 1, -1, -1)):
         d.line([(cx, cy), (cx + sx * n, cy)], fill=col)
         d.line([(cx, cy), (cx, cy + sy * n)], fill=col)
@@ -54,6 +69,8 @@ def brackets(d, x, y, w, h, n=4, col=RED):
 
 def micro(d, x, y, w, col=RED_D, rows=1, seed=0):
     """unreadable small print: blocks two pixels high, as the game's serial numbers at this size"""
+    if not DETAIL:
+        return
     r = random.Random(seed)
     for row in range(rows):
         cx = x
@@ -64,6 +81,8 @@ def micro(d, x, y, w, col=RED_D, rows=1, seed=0):
 
 
 def barcode(d, x, y, w, h, col=RED_D, seed=1):
+    if not DETAIL:
+        return
     r = random.Random(seed)
     cx = x
     while cx < x + w:
@@ -109,7 +128,8 @@ def header(d, inst, title, title_col=CYAN, seed=0):
     text(d, 30, 3, INST[inst], "B", CYAN)
     x = 236 - d.textlength(title, font=FONT["B"])
     text(d, x, 3, title, "B", title_col)
-    d.line([(108, 21), (x - 6, 21)], fill=RED_D)
+    if DETAIL:
+        d.line([(108, 21), (x - 6, 21)], fill=RED_D)
     micro(d, 110, 8, int(x - 120), RED_DD, seed=seed)
     text(d, 4, 24, "PAT 1/2 // 120 BPM // SW 54%", "T", RED)
     micro(d, 160, 28, 76, RED_D, seed=seed + 7)
@@ -139,7 +159,7 @@ def hints(d, a, b, y=174):
 def knob_cols(d, names, vals, fill, y=46):
     for k in range(4):
         x = 4 + k * 59
-        chamfer(d, x, y, 55, 46, cut=4, outline=RED_DD, fill=PANEL, corners="tr")
+        chamfer(d, x, y, 55, 46, cut=4, outline=RED_DD if DETAIL else PANEL, fill=PANEL, corners="tr")
         d.rectangle([x, y, x + 1, y + 10], fill=KNOB[k])
         text(d, x + 5, y + 1, names[k], "T", KNOB[k])
         f = "M" if d.textlength(vals[k], font=FONT["M"]) <= 47 else "B"
@@ -168,7 +188,7 @@ def home(d):
         else:
             d.rectangle([x, 62, x + 25, 80], outline=RED_D)
     # CODE MATRIX: the eleven instruments as the black keys (3+2+3+2+1); a hit lit, the chosen cyan, a mute hatched
-    chamfer(d, 2, 88, 236, 80, cut=8, outline=RED_D, fill=PANEL, corners="tr,bl")
+    chamfer(d, 2, 88, 236, 80, cut=8, outline=RED_D if DETAIL else PANEL, fill=PANEL, corners="tr,bl")
     d.rectangle([2, 88, 90, 99], fill=RED)
     text(d, 6, 87, "CODE MATRIX", "T", BG)
     micro(d, 96, 94, 136, RED_D, seed=5)
@@ -179,7 +199,8 @@ def home(d):
         y0 = 112
         if i == 0:                                     # the chosen: cyan
             d.rectangle([x, y0, x + 16, y0 + 20], outline=CYAN)
-            d.rectangle([x - 2, y0 - 2, x + 18, y0 + 22], outline=CYAN_D)
+            if DETAIL:
+                d.rectangle([x - 2, y0 - 2, x + 18, y0 + 22], outline=CYAN_D)
             text(d, x + 9, y0 + 2, CODE[i], "XS", CYAN, "ma")
         elif i in (4,):                                # just hit: yellow
             d.rectangle([x, y0, x + 16, y0 + 20], fill=YELLOW)
@@ -206,8 +227,8 @@ def engine(d):
     header(d, 0, "ENGINE", CYAN, seed=21)
     knob_cols(d, ["TUNE", "CLICK", "BODY", "TYPE"], ["46HZ", "39%", "16%", "KICK"], [0.3, 0.39, 0.16, 0])
     # the hit's shape, on a grid (the game's graph panels)
-    chamfer(d, 2, 96, 236, 74, cut=8, outline=RED_D, fill=PANEL, corners="tr,bl")
-    for gx in range(12, 236, 16):
+    chamfer(d, 2, 96, 236, 74, cut=8, outline=RED_D if DETAIL else PANEL, fill=PANEL, corners="tr,bl")
+    for gx in range(12, 236, 16) if DETAIL else ():
         for gy in range(108, 168, 10):
             d.point((gx, gy), fill=RED_DD)
     text(d, 8, 100, "SIGNAL", "T", RED)
@@ -249,7 +270,7 @@ def seq(d):
 def glo(d):
     header(d, 4, "DELAY", YELLOW, seed=41)
     knob_cols(d, ["TIME", "FEEDBK", "TONE", "WOW"], ["3/16", "43%", "55%", "16%"], [0.4, 0.43, 0.55, 0.16])
-    chamfer(d, 2, 96, 236, 74, cut=8, outline=RED_D, fill=PANEL, corners="tr,bl")
+    chamfer(d, 2, 96, 236, 74, cut=8, outline=RED_D if DETAIL else PANEL, fill=PANEL, corners="tr,bl")
     text(d, 8, 97, "SNARE SENDS 16%", "XS", YELLOW)
     sends = [0, 0, 0.1, 0, 0.16, 0.25, 0, 0, 0, 0.6, 0]
     for i in range(11):
@@ -320,12 +341,14 @@ SCREENS = [("home", home), ("engine", engine), ("seq", seq), ("glo", glo), ("dia
 
 def main():
     theme = sys.argv[1] if len(sys.argv) > 1 else "cyber"
+    use(theme)
     OUT.mkdir(exist_ok=True)
     shots = []
     for name, fn in SCREENS:
         img = Image.new("RGB", (W, H), BG)
         fn(ImageDraw.Draw(img))
-        scanlines(img)
+        if DETAIL:
+            scanlines(img)
         img.save(OUT / f"{theme}_{name}.png")
         shots.append(img)
     z, pad = 2, 12                     # the sheet: twice the size, three across
