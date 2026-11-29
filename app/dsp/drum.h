@@ -12,11 +12,13 @@
 
 enum { PG_ENGINE, PG_ENV, PG_FX };
 /* the parameters, page by page: [page * 4 + knob]. The names are MEMBRANE's; every engine has its own (drum_pinfo),
- * but FILTER, RESO, DRIVE and VEL keep their places on FX (TRASH: RING for DRIVE; BASS: DRIVE CRUSH SUB VEL) */
+ * but FILTER, RESO, DRIVE and CHORUS keep their places on FX (TRASH: RING for DRIVE; BASS: DRIVE CRUSH SUB CHORUS).
+ * CHORUS (the instrument in stereo: two moving copies, left and right) took VEL's place: a step's velocity is its
+ * own (STEP EDIT, VELOCITY), else the instrument's drum_def_vel; how loud it sits is GLO's MIX (drum_level) */
 enum {
     P_TUNE, P_CLICK, P_BODY, P_MODEL,      /* ENGINE */
     P_DECAY, P_PAMT, P_PTIME, P_CURVE,     /* ENV */
-    P_FILTER, P_RESO, P_DRIVE, P_VEL       /* FX */
+    P_FILTER, P_RESO, P_DRIVE, P_CHORUS    /* FX */
 };
 enum { MODEL_KICK, MODEL_TOM, MODEL_808 };
 enum { ENG_MEMBRANE, ENG_CLAP, ENG_SNARE, ENG_METAL, ENG_TRASH, ENG_RISER, ENG_BASS, ENG_NONE };
@@ -25,6 +27,7 @@ enum { I_KICK, I_808, I_TOM, I_CLAP, I_SNARE, I_CH, I_OH, I_CYM, I_TRASH, I_RISE
 /* the parameters, 0..127 each: the UI writes, the render reads (a byte is read whole) */
 extern volatile uint8_t drum_param[NINST][NPARAM];
 extern const uint8_t drum_engine[NINST];
+extern const uint8_t drum_def_vel[NINST];   /* a hit's velocity when its step has none (and a key's) */
 
 void drum_defaults(void);
 void drum_default_inst(uint32_t inst);

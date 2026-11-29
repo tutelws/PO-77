@@ -36,7 +36,7 @@ The black keys choose and play an instrument from any menu but ARP.
 
 ## 0.4 Encoders
 - **MASTER** — volume, always (dialogs included).
-- **SELECT** — BPM; in the browser, the projects; on a GLO page with sends, the chosen instrument's send (or those held).
+- **SELECT** — BPM; in the browser, the projects; on a GLO page with sends, the chosen instrument's send (or those held); on MIX, its level.
 - **ALGORITHM** — swing.
 - **PRESET** — kits (right: the library, auditioned; back: the current one; left: "Create new KIT?"; a changed kit: save it? → overwrite?).
 - **The 4 right knobs** — the current page's parameters.
@@ -57,7 +57,7 @@ The black keys choose and play an instrument from any menu but ARP.
 - **EDIT**: held — Performance FX on the white keys (block 3), on whatever screen one is on: the screen stays (HOME keeps its animation, SEQ its grid), the header names the effects sounding. Tapped (pressed and let go with no effect played meanwhile) — from any screen "PERFORMANCE FX SEQ" (the effects' steps: mute/unmute), tapped again back where one was; with a step held in SEQ mode, "STEP EDIT" (micro-timing, roll 0–16, pitch, velocity; micro-timing on K1 or SELECT). Held and an effect played: let go, nothing opens.
 - **FX / SEL (the ENGINE page) / ENV / LFO** — pages of the right knobs.
 - **LFO**: hold LFO + turn a parameter — an LFO is created. While LFO is held and no knob turned yet, a hint lies over the screen one is on: "TURN A KNOB TO ADD AN LFO TO IT". Its page: SELECT goes through the LFOs; Rate (part of the travel synced, part free, as on the OP-1 Field), Shape, Depth, Target. OCT− deletes. From SEQ — an LFO on the step.
-- **GLO**: tap — the global effects' pages in turn. Hold — the project browser (one list: SELECT — a project, OCT+ — load / new, OCT− — delete; a project left is saved into its slot).
+- **GLO**: tap — the global pages in turn, MIX first (from another screen GLO always opens on MIX), then DELAY, REVERB, LO-FI, COMP / DRIVE, SIDECHAIN. Hold — the project browser (one list: SELECT — a project, OCT+ — load / new, OCT− — delete; a project left is saved into its slot).
 - **SAVE**: tap — save the project into its slot (a dialog); hold — save the kit.
 - **PLAY** — start/stop. Each start begins the pattern chain from the first.
 - **Octave buttons**: alone, outside ARP and dialogs — UNDO (down) / REDO (up); on release, if nothing else was pressed meanwhile. In a chord with a key/button held: OCT− deletes, OCT+ copies.

@@ -12,6 +12,8 @@
 volatile uint8_t glo_param[NGLO][4];
 volatile uint8_t drum_send[NINST][NSEND];
 volatile uint8_t drum_duck[NINST];
+volatile uint8_t drum_level[NINST];
+volatile uint8_t drum_pan[NINST];
 volatile pfx_t pfx_live[NPROW];
 volatile pfx_t pfx_step[NPROW];
 
@@ -23,7 +25,9 @@ void fx_defaults(void)
         {60, 50, 40, 20},              /* LO-FI: bits, rate, wow, hiss */
         {40, 50, 30, 100},             /* COMP / DRIVE: amount, release, drive, output */
         {0, 50, 64, 0},                /* SIDECHAIN: amount, release, shape */
+        {0, 0, 0, 64},                 /* MIX: (level, pan, chorus are the instrument's), WIDTH */
     };
+    static const uint8_t PAN[NINST] = {64, 64, 54, 70, 64, 56, 74, 80, 48, 64, 64};
     /* each instrument: delay, reverb, lo-fi sends */
     static const uint8_t S[NINST][NSEND] = {{0, 0, 0}, {0, 0, 0}, {10, 20, 0}, {0, 35, 0}, {0, 25, 0}, {0, 0, 0},
                                             {15, 10, 0}, {0, 40, 0}, {0, 0, 60}, {40, 50, 0}, {0, 0, 0}};
@@ -36,6 +40,8 @@ void fx_defaults(void)
         for (j = 0; j < NSEND; j++)
             drum_send[i][j] = S[i][j];
         drum_duck[i] = D[i];
+        drum_level[i] = 100;
+        drum_pan[i] = PAN[i];
     }
 }
 
@@ -119,18 +125,68 @@ static float duck_gain(uint32_t inst)
     return 1.0f - amt * fm_powf(sc_env, sh);
 }
 
-void fx_inst(uint32_t inst, const float *x, float *dry, uint32_t n)
+/* CHORUS: each instrument's short line, read twice by a slow wobble a half-turn apart, left and right */
+#define CH_N 512u                      /* 11.6 ms */
+static int16_t chl[NINST][CH_N] POOL;
+static uint16_t ch_w[NINST], ch_ring[NINST];   /* where it writes; samples it still sounds after its input stops */
+static float ch_ph[NINST], ch_amt[NINST];
+static const float CH_RATE[NINST] = {0.31f, 0.27f, 0.43f, 0.71f, 0.53f, 0.83f, 0.67f, 0.37f, 0.91f, 0.23f, 0.29f};
+
+int fx_inst_ringing(uint32_t inst) { return ch_ring[inst] != 0u; }
+
+static inline float ch_read(const int16_t *b, float pos)   /* (CH_N a power of two: masks, not divisions) */
 {
-    float g = duck_gain(inst), s[NSEND];
-    uint32_t k, j;
+    int32_t i0;
+    float fr;
+    if (pos < 0.0f)
+        pos += (float)CH_N;
+    i0 = (int32_t)pos;
+    fr = pos - (float)i0;
+    return from16(b[(uint32_t)i0 & (CH_N - 1u)]) * (1.0f - fr) + from16(b[(uint32_t)(i0 + 1) & (CH_N - 1u)]) * fr;
+}
+
+void fx_inst(uint32_t inst, const float *x, float *mid, float *side, uint32_t n)
+{
+    float g = duck_gain(inst), s[NSEND], lv = u7(drum_level[inst]) * 1.27f, p, gl, gr, c;
+    int16_t *b = chl[inst];
+    uint32_t k, j, w = ch_w[inst], live = 0;
+    lv *= lv;                          /* (a level's knob: by ear, not by number) */
+    p = (float)drum_pan[inst] * (1.0f / 127.0f) * 1.5707963f;   /* constant power, 1 / 1 in the middle */
+    gl = fm_cosf(p) * 1.4142136f * lv * g;
+    gr = fm_sinf(p) * 1.4142136f * lv * g;
+    c = u7(drum_eff(inst, P_CHORUS));
+    ch_amt[inst] += (c - ch_amt[inst]) * 0.2f;
+    c = ch_amt[inst];
     for (j = 0; j < NSEND; j++)
-        s[j] = u7(drum_send[inst][j]);
+        s[j] = u7(drum_send[inst][j]) * lv;
+    float m0 = fm_sin_turns(ch_ph[inst]), m1, dm;   /* the sway: once a block, straight lines between */
+    ch_ph[inst] += CH_RATE[inst] * (float)n / SR;
+    ch_ph[inst] -= (float)(int)ch_ph[inst];
+    m1 = fm_sin_turns(ch_ph[inst]);
+    dm = (m1 - m0) / (float)n;
     for (k = 0; k < n; k++) {
-        float y = x[k] * g;
-        dry[k] += y;
+        float y = x[k] * g, l = y, r = y;
+        if (y != 0.0f)
+            live = 1;
+        if (c > 0.002f) {              /* two copies 5..9 ms late, swaying apart: wide, not doubled */
+            float m = m0 + dm * (float)k, d0 = 300.0f + 90.0f * m, d1 = 300.0f - 90.0f * m;
+            float wl, wr;
+            b[w] = to16(y);
+            wl = ch_read(b, (float)w - d0);
+            wr = ch_read(b, (float)w - d1);
+            w = (w + 1u) & (CH_N - 1u);
+            l = y * (1.0f - 0.45f * c) + wl * 0.9f * c;
+            r = y * (1.0f - 0.45f * c) + wr * 0.9f * c;
+        }
+        l *= gl;
+        r *= gr;
+        mid[k] += 0.5f * (l + r);
+        side[k] += 0.5f * (l - r);
         for (j = 0; j < NSEND; j++)
             bus[j][k] += y * s[j];
     }
+    ch_w[inst] = (uint16_t)w;
+    ch_ring[inst] = (uint16_t)(c > 0.002f ? (live ? CH_N : (ch_ring[inst] > n ? ch_ring[inst] - n : 0u)) : 0u);
 }
 
 /* ------------------------------------------------------------------ master --- */
@@ -141,7 +197,7 @@ static float delay_time_s(uint32_t v)  /* 1/16, 1/8, 3/16, 1/4, 3/8, 1/2 of a be
     return fm_minf(t, (float)(DLY_N - 64u) / SR);
 }
 
-void fx_master(float *mix, uint32_t n)
+void fx_master(float *mix, float *side, uint32_t n)
 {
     const volatile pfx_t *pc = pfx_active(ROW_COLOR), *pf = pfx_active(ROW_FILTER), *pr = pfx_active(ROW_ROLL),
                          *ph = pfx_active(ROW_CHAOS);
@@ -157,6 +213,8 @@ void fx_master(float *mix, uint32_t n)
     float c_drive = u7(glo_param[G_COMP][2]), c_out = 1.4f * u7(glo_param[G_COMP][3]);
     float sc_k = fm_expf(-1.0f / (rexp(0.05f, 0.8f, u7(glo_param[G_SC][1])) * SR / 4.0f));
     float throw_amt = 0.0f, fb_extra = 0.0f;
+    float s_want = 2.0f * u7(glo_param[G_MIX][3]);   /* WIDTH */
+    static float s_gain = 1.0f;
     uint32_t k, row;
     /* the performance effects: how long each has been on */
     const volatile pfx_t *rows[NPROW] = {pc, pf, pr, ph};
@@ -182,6 +240,9 @@ void fx_master(float *mix, uint32_t n)
             pf_since[row] += n;
         }
     }
+    if (pf->fx || pr->fx >= PF_REPEAT8 || ph->fx == PF_TAPESTOP || ph->fx == PF_WARBLE || pc->fx == PF_LORATE ||
+        pc->fx == PF_CRUSH)
+        s_want = 0.0f;                 /* an effect on the mid alone: the side folds in (mono while it is on) */
     if (pc->fx == PF_THROW) {          /* the whole mix into the delay while held */
         throw_amt = 1.0f;
         d_time = delay_time_s(pc->v[0]) * SR;
@@ -193,7 +254,7 @@ void fx_master(float *mix, uint32_t n)
         d_tone = 0.05f + 0.5f * u7(ph->v[1]);
     }
     for (k = 0; k < n; k++) {
-        float x = mix[k], y, rv, w;
+        float x = mix[k], y, rv, w, rv_side = 0.0f;
         uint32_t j;
         /* DELAY: a darkened, wobbling (BBD-like) line */
         {
@@ -226,6 +287,7 @@ void fx_master(float *mix, uint32_t n)
                 comb[j][comb_i[j]] = in + comb_lp[j] * r_fb;
                 comb_i[j] = (comb_i[j] + 1u) % COMB_N[j];
                 out += c;
+                rv_side += j & 1u ? -c : c;    /* (the combs' difference: the room's width) */
             }
             for (j = 0; j < 2u; j++) {
                 float b = ap[j][ap_i[j]];
@@ -235,6 +297,7 @@ void fx_master(float *mix, uint32_t n)
             }
             rv = fm_flush(out);
             x += rv * 0.6f;
+            side[k] += fm_flush(rv_side) * 0.35f;
         }
         /* LO-FI: fewer bits, a lower rate, a wobble, hiss */
         {
@@ -346,6 +409,9 @@ void fx_master(float *mix, uint32_t n)
             x += c_drive * (w - x);
         }
         mix[k] = x * c_out;
+        side[k] *= s_gain * (c_amt > 0.0f ? comp_gain * (1.0f + c_amt) : 1.0f) * c_out;   /* the side: as wide as
+                                                                                       * asked, as loud as the mid */
+        s_gain += (s_want - s_gain) * 0.002f;
         sc_env *= sc_k;
     }
     sc_env = fm_flush(sc_env);

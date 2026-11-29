@@ -4,7 +4,7 @@ Status: draft 2026-11-26 (rev. 3). MEMBRANE agreed.
 
 ## 2.0 General
 Each instrument has three pages of 4 knobs: ENGINE (the SEL button), ENV, FX + LFO. Pages may differ between engines and change with the model (a knob's label changes with the model).
-The basic FX page: Filter (left LP / right HP / centre off) · Reso · Drive (saturation after the filter, analog "fat", dry/wet as on the Pērkons) · Velocity (the hit's default level; a step's velocity from STEP EDIT overrides it).
+The basic FX page: Filter (left LP / right HP / centre off) · Reso · Drive (saturation after the filter, analog "fat", dry/wet as on the Pērkons) · Chorus (the instrument in stereo: two copies 5–9 ms late, swaying apart, left and right; it took Velocity's place in version 2 — a step's velocity is its own, from STEP EDIT or VELOCITY, else the instrument's default; how loud it sits is GLO's MIX).
 Long sounds keep ringing after their step. No overlap: a new hit of the same instrument fades the previous one in 5–10 ms.
 Velocity "as on a real drum": it changes level and brightness (click, pitch depth, noise/brightness of the attack). Required for MEMBRANE, SNARE and the hats; for all where possible.
 Pitch: the Tune knob sets the base; ARP and a step's pitch transpose from it.
@@ -37,7 +37,7 @@ Pitch: the Tune knob sets the base; ARP and a step's pitch transpose from it.
 ## 2.5 TRASH — 9
 - ENGINE: Tune · Bits · Rate · Chaos
 - ENV: Decay · Pitch Drop · Stutter · Gate
-- FX: Filter · Reso · Ring · Velocity
+- FX: Filter · Reso · Ring · Chorus
 
 ## 2.6 RISER — 10
 - ENGINE: Source (noise ↔ tone) · Start Pitch · End Pitch · Sweep
@@ -49,16 +49,20 @@ Pitch: the Tune knob sets the base; ARP and a step's pitch transpose from it.
 - Morphing: Wave — far left SUB, middle saw/square, far right NOISE (an idea from the OP-1 Field).
 - ENGINE: Wave · Cutoff · Reso · Env Mod
 - ENV: Decay · Accent · Slide · Attack
-- FX: Drive · Crush · Sub · Velocity
+- FX: Drive · Crush · Sub · Chorus
 
 ## 2.8 GLO
-Pages in turn with GLO taps:
+Pages in turn with GLO taps (GLO from elsewhere opens on MIX):
+0. MIX: the chosen instrument's Level (also SELECT; 100 % = as it is) · Pan · Chorus (the same as its FX page's) · Width (the master's stereo width; 0 mono). Below, all eleven: a level bar each, its place, the chorus as a halo.
 1. DELAY (BBD style): Time · Feedback · Tone · Wow — send
 2. REVERB: Size · Decay · Damp · Pre-delay — send
 3. LO-FI (TE style): Bits · Rate · Wow/Flutter · Hiss — send
 4. COMP / DRIVE (master): Amount · Release · Drive · Output
 5. SIDECHAIN: Amount · Release · Shape; the source is always the Kick (1); hold a black key + SELECT — how much that instrument "pumps".
 Sends: on an effect's page, hold black key(s) + SELECT.
+
+## Stereo (version 2)
+The instruments are mono at their source; each one's CHORUS and pan put it in stereo, the REVERB's return is stereo (its combs' difference), DELAY and LO-FI stay mono. The master works mid / side: the Performance FX and COMP act on the mid, the side follows the master's gain and folds to the middle while an effect that bends time or tone is on (filters, REPEAT, TAPE STOP, WARBLE, LO-RATE, CRUSH). Version 1's projects and kits load: their Velocity becomes the MIX level, the chorus off, in the middle (they sound as they did).
 
 ## CPU load (watch)
 Reverb, METAL×3 + TRASH, rolls up to 16.

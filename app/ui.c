@@ -63,7 +63,7 @@ static struct {
     uint32_t anim_at;
 } ui;
 
-static inline float vel_of(uint32_t inst) { return (float)drum_param[inst][P_VEL] * (1.0f / 127.0f); }
+static inline float vel_of(uint32_t inst) { return (float)drum_def_vel[inst] * (1.0f / 127.0f); }
 static inline pattern_t *shown(void) { return &song.pat[seq_shown()]; }
 
 /* ------------------------------------------------------------------ sound --- */
@@ -679,7 +679,7 @@ static void knob_step(uint32_t k, int32_t d)   /* STEP EDIT: micro, roll, pitch,
         case 1: n->roll = (uint8_t)clamp((n->roll ? n->roll : 1) + d, 1, 16); break;
         case 2: n->pitch = (int8_t)clamp(n->pitch + d, -24, 24); break;
         default: {
-            int32_t v = n->vel ? n->vel : drum_param[i][P_VEL];
+            int32_t v = n->vel ? n->vel : drum_def_vel[i];
             n->vel = (uint8_t)clamp(v + d, 1, 127);
         }
         }
@@ -1384,8 +1384,11 @@ static void input(void)
     }
     if (rel >> B_GLO & 1u) {           /* GLO tapped: the global effects, a page a tap */
         if (plat_ms() - ui.glo_at < 600u) {
-            if (ui.screen == SCR_GLO)
-                ui.glo_page = (uint8_t)((ui.glo_page + 1u) % NGLO);
+            static const uint8_t ORDER[NGLO] = {G_MIX, G_DELAY, G_REVERB, G_LOFI, G_COMP, G_SC};
+            uint32_t o = 0;
+            while (o < NGLO && ORDER[o] != ui.glo_page)
+                o++;
+            ui.glo_page = ui.screen == SCR_GLO ? ORDER[(o + 1u) % NGLO] : G_MIX;   /* (in: MIX first) */
             ui.screen = SCR_GLO;
         } else {                       /* GLO held: the projects */
             st_scan_slots();
@@ -1472,12 +1475,14 @@ static void input(void)
             int idx[NLFO], n = lfo_list(idx);
             ui.lfo_sel = (uint8_t)clamp(ui.lfo_sel + d, 0, n > 0 ? n - 1 : 0);
             ui.redraw_page = 1;
-        } else if (ui.screen == SCR_GLO && ui.glo_page != G_COMP) {   /* the send: the chosen instrument's, or those held */
+        } else if (ui.screen == SCR_GLO && ui.glo_page != G_COMP) {   /* the send (MIX: the level): the chosen
+                                                                         * instrument's, or those held */
             if (!held)
                 held = 1u << ui.inst;
             for (i = 0; i < NINST; i++)
                 if (held >> i & 1u) {
-                    volatile uint8_t *v = ui.glo_page == G_SC ? &drum_duck[i] : &drum_send[i][ui.glo_page];
+                    volatile uint8_t *v = ui.glo_page == G_SC ? &drum_duck[i] :
+                                          ui.glo_page == G_MIX ? &drum_level[i] : &drum_send[i][ui.glo_page];
                     *v = (uint8_t)clamp(*v + f, 0, 127);
                 }
             ui.redraw_page = 1;
@@ -1525,7 +1530,13 @@ static void input(void)
             continue;
         }
         if (ui.screen == SCR_GLO) {
-            glo_param[ui.glo_page][k] = (uint8_t)clamp(glo_param[ui.glo_page][k] + f, 0, 127);
+            if (ui.glo_page == G_MIX && k < 3u) {   /* MIX: the chosen instrument's level, pan, chorus */
+                volatile uint8_t *v = k == 0u ? &drum_level[ui.inst] : k == 1u ? &drum_pan[ui.inst] :
+                                      &drum_param[ui.inst][P_CHORUS];
+                *v = (uint8_t)clamp(*v + f, 0, 127);
+            } else {
+                glo_param[ui.glo_page][k] = (uint8_t)clamp(glo_param[ui.glo_page][k] + f, 0, 127);
+            }
             ui.redraw_page = 1;
             continue;
         }
@@ -1567,6 +1578,9 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "screen")) *got = ui.screen;
     else if (!strcmp(what, "page")) *got = ui.page;
     else if (!strcmp(what, "arp")) *got = ui.arp;
+    else if (!strcmp(what, "glopage")) *got = ui.glo_page;
+    else if (!strncmp(what, "level", 5)) *got = drum_level[atoi(what + 5) % NINST];
+    else if (!strncmp(what, "pan", 3)) *got = drum_pan[atoi(what + 3) % NINST];
     else if (!strcmp(what, "cur")) *got = ui.cur;
     else if (!strncmp(what, "pitch", 5)) *got = p->n[arg2(what + 5, 0) % NSTEP][arg2(what + 5, 1) % NINST].pitch;
     else if (!strcmp(what, "rec")) *got = ui.rec;

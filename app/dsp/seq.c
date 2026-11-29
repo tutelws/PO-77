@@ -217,7 +217,7 @@ static void fire(uint32_t pat, uint32_t step, uint32_t inst, float len)
         skip_pat[inst] = -1;
         return;
     }
-    vel = (float)(n->vel ? n->vel : drum_param[inst][P_VEL]) * (1.0f / 127.0f);
+    vel = (float)(n->vel ? n->vel : drum_def_vel[inst]) * (1.0f / 127.0f);
     {                                  /* the step's parameter locks, until the instrument's next hit */
         const pattern_t *p = &song.pat[pat];
         for (i = 0; i < p->nlock; i++)
@@ -312,7 +312,7 @@ static void fire_window(float from, float n, float len)
         for (i = 0; i < NINST; i++)
             if (m >> i & 1u) {
                 const step_t *a = &song.pat[p].n[s][i];
-                float vel = (float)((a->flags & N_ON) && a->vel ? a->vel : drum_param[i][P_VEL]) * (1.0f / 127.0f);
+                float vel = (float)((a->flags & N_ON) && a->vel ? a->vel : drum_def_vel[i]) * (1.0f / 127.0f);
                 float semis = (a->flags & N_ON) ? (float)a->pitch : 0.0f;
                 drum_lock_mask[i] = 0;
                 drum_trigger(i, fm_clampf(vel + ramp_vel, 0.05f, 1.0f), semis + ramp_semis);

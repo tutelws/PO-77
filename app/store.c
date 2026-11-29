@@ -5,7 +5,7 @@
  * Included by ui.c. */
 
 #define OP_MAGIC 0x3936504Fu           /* "OP69" (the name it had: kept, so its saves still load) */
-#define OP_VER 1u
+#define OP_VER 2u                     /* 2: CHORUS in VEL's place, MIX (level, pan, WIDTH); 1 still loads */
 #define SECT 4096u
 #define WORK_A 0x97000u                /* 6 sectors each */
 #define WORK_B 0x9D000u
@@ -31,7 +31,27 @@ typedef struct {                       /* a kit: the eleven instruments' sound *
     uint8_t send[NINST][NSEND];
     uint8_t duck[NINST];
     int8_t semis[NINST];
+    uint8_t level[NINST], pan[NINST];  /* (version 2) */
 } kit_t;
+typedef struct {                       /* a kit as version 1 kept it */
+    uint8_t used, rsv[3];
+    uint8_t param[NINST][NPARAM];
+    uint8_t send[NINST][NSEND];
+    uint8_t duck[NINST];
+    int8_t semis[NINST];
+} kit1_t;
+
+/* version 1's VEL (where CHORUS is now) as a MIX level, the chorus off: an old project sounds as it did */
+static void from_v1(uint8_t (*param)[NPARAM], uint8_t *level, uint8_t *pan)
+{
+    uint32_t i, v;
+    for (i = 0; i < NINST; i++) {
+        v = (uint32_t)param[i][P_CHORUS] * 100u / drum_def_vel[i];
+        level[i] = (uint8_t)(v > 127u ? 127u : v);
+        pan[i] = 64;
+        param[i][P_CHORUS] = 0;
+    }
+}
 
 static uint8_t blob[BLOB_MAX] __attribute__((section(".pool")));
 static kit_t kits[NKIT];
@@ -56,7 +76,7 @@ static int st_read_head(uint32_t at, st_head_t *h)
     if (!p)
         return 0;
     memcpy(h, p, sizeof *h);
-    if (h->magic != OP_MAGIC || h->ver != OP_VER || h->len > BLOB_MAX - sizeof *h)
+    if (h->magic != OP_MAGIC || h->ver < 1u || h->ver > OP_VER || h->len > BLOB_MAX - sizeof *h)
         return 0;
     return crc32(p + sizeof *h, h->len) == h->crc;
 }
@@ -99,6 +119,8 @@ static uint32_t ser_project(void)      /* the project into blob (after the head'
     n = put(n, (const void *)drum_param, sizeof drum_param);
     n = put(n, (const void *)drum_send, sizeof drum_send);
     n = put(n, (const void *)drum_duck, sizeof drum_duck);
+    n = put(n, (const void *)drum_level, sizeof drum_level);
+    n = put(n, (const void *)drum_pan, sizeof drum_pan);
     n = put(n, ui.semis, sizeof ui.semis);
     n = put(n, (const void *)glo_param, sizeof glo_param);
     n = put(n, song.lfo, sizeof song.lfo);
@@ -135,7 +157,7 @@ static uint32_t ser_project(void)      /* the project into blob (after the head'
     return n;
 }
 
-static int de_project(const uint8_t *d, uint32_t len)   /* a blob's body into the project */
+static int de_project(const uint8_t *d, uint32_t len, uint32_t ver)   /* a blob's body into the project */
 {
     uint32_t n = 0, p, i, cnt;
 #define GET(dst, l) do { if (n + (l) > len) return -1; memcpy((void *)(dst), d + n, (l)); n += (l); } while (0)
@@ -151,8 +173,14 @@ static int de_project(const uint8_t *d, uint32_t len)   /* a blob's body into th
     GET(drum_param, sizeof drum_param);
     GET(drum_send, sizeof drum_send);
     GET(drum_duck, sizeof drum_duck);
+    if (ver >= 2u) {
+        GET(drum_level, sizeof drum_level);
+        GET(drum_pan, sizeof drum_pan);
+    } else {
+        from_v1((uint8_t (*)[NPARAM])drum_param, (uint8_t *)drum_level, (uint8_t *)drum_pan);
+    }
     GET(ui.semis, sizeof ui.semis);
-    GET(glo_param, sizeof glo_param);
+    GET(glo_param, ver >= 2u ? sizeof glo_param : (uint32_t)G_MIX * 4u);   /* (version 1: no MIX page) */
     GET(song.lfo, sizeof song.lfo);
     for (p = 0; p < NPAT; p++) {
         pattern_t *q = &song.pat[p];
@@ -203,7 +231,7 @@ static void st_load_work(void)
     at = va && (!vb || a.seq >= b.seq) ? WORK_A : WORK_B;
     {
         st_head_t *h = at == WORK_A ? &a : &b;
-        if (de_project(plat_data(at) + sizeof *h, h->len) == 0) {
+        if (de_project(plat_data(at) + sizeof *h, h->len, h->ver) == 0) {
             work_seq = h->seq;
             work_crc = h->crc;
         } else {                       /* a bad one: start afresh */
@@ -243,7 +271,22 @@ static void st_load_kits(void)
         return;
     at = va && (!vb || a.seq >= b.seq) ? KITS_A : KITS_B;
     kits_seq = at == KITS_A ? a.seq : b.seq;
-    memcpy(kits, plat_data(at) + sizeof(st_head_t), sizeof kits);
+    if ((at == KITS_A ? a.ver : b.ver) >= 2u) {
+        memcpy(kits, plat_data(at) + sizeof(st_head_t), sizeof kits);
+    } else {                           /* version 1's kits, made over */
+        const kit1_t *o = (const kit1_t *)(const void *)(plat_data(at) + sizeof(st_head_t));
+        uint32_t i;
+        for (i = 0; i < NKIT; i++) {
+            kit1_t k1;
+            memcpy(&k1, &o[i], sizeof k1);
+            kits[i].used = k1.used;
+            memcpy(kits[i].param, k1.param, sizeof k1.param);
+            memcpy(kits[i].send, k1.send, sizeof k1.send);
+            memcpy(kits[i].duck, k1.duck, sizeof k1.duck);
+            memcpy(kits[i].semis, k1.semis, sizeof k1.semis);
+            from_v1(kits[i].param, kits[i].level, kits[i].pan);
+        }
+    }
 }
 
 static int st_save_kits(void)
@@ -261,6 +304,8 @@ static void kit_from_now(kit_t *k)
     memcpy(k->send, (const void *)drum_send, sizeof k->send);
     memcpy(k->duck, (const void *)drum_duck, sizeof k->duck);
     memcpy(k->semis, ui.semis, sizeof k->semis);
+    memcpy(k->level, (const void *)drum_level, sizeof k->level);
+    memcpy(k->pan, (const void *)drum_pan, sizeof k->pan);
 }
 
 static void kit_to_now(const kit_t *k)
@@ -269,6 +314,8 @@ static void kit_to_now(const kit_t *k)
     memcpy((void *)drum_send, k->send, sizeof k->send);
     memcpy((void *)drum_duck, k->duck, sizeof k->duck);
     memcpy(ui.semis, k->semis, sizeof k->semis);
+    memcpy((void *)drum_level, k->level, sizeof k->level);
+    memcpy((void *)drum_pan, k->pan, sizeof k->pan);
 }
 
 static int kit_count(void)
@@ -335,7 +382,7 @@ static int st_load_slot(int i)
     const st_head_t *h = &slot_head[i];
     if (h->kind == SK_NONE)
         return -1;
-    return de_project(plat_data(SLOT0 + (uint32_t)i * SLOT_SZ) + sizeof *h, h->len);
+    return de_project(plat_data(SLOT0 + (uint32_t)i * SLOT_SZ) + sizeof *h, h->len, h->ver);
 }
 
 static void st_delete_slot(int i)

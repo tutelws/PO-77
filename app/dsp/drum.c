@@ -22,19 +22,20 @@ volatile uint8_t drum_lock_val[NINST][NPARAM];
 volatile int16_t drum_mod[NINST][NPARAM];
 
 static const uint8_t DEFAULTS[NINST][NPARAM] = {
-    {40, 50, 20, 0, 55, 70, 40, 60, 64, 20, 30, 110},       /* KICK: tune click body model | decay pitch ptime curve */
-    {80, 15, 10, 127, 85, 30, 50, 40, 64, 10, 45, 110},     /* 808 */
-    {60, 40, 25, 64, 50, 35, 45, 40, 64, 20, 20, 100},      /* TOM */
-    {70, 64, 50, 50, 50, 70, 30, 0, 64, 10, 20, 105},       /* CLAP: tone hands spread room | decay snap human attack */
-    {60, 50, 75, 70, 45, 55, 40, 40, 64, 10, 25, 105},      /* SNARE: tune body noise snappy | bdec ndec pitch ptime */
-    {64, 50, 80, 30, 45, 0, 0, 127, 64, 10, 10, 95},        /* C.HAT: tune metal color noise | decay att hold choke */
-    {64, 50, 75, 35, 60, 0, 10, 127, 64, 10, 10, 95},       /* O.HAT */
-    {50, 80, 60, 50, 60, 5, 10, 0, 64, 10, 15, 90},         /* CYMBAL */
-    {70, 70, 50, 60, 50, 40, 50, 0, 64, 20, 40, 95},        /* LO-FI: tune bits rate chaos | decay drop stutter gate */
-    {50, 20, 90, 80, 64, 70, 40, 0, 64, 10, 20, 100},       /* RISER: source start end sweep | length curve tail att */
-    {45, 50, 80, 70, 50, 60, 30, 0, 40, 0, 40, 105},        /* BASS: wave cutoff reso envmod | decay accent slide att |
-                                                             * drive crush sub vel */
+    {40, 50, 20, 0, 55, 70, 40, 60, 64, 20, 30, 0},       /* KICK: tune click body model | decay pitch ptime curve */
+    {80, 15, 10, 127, 85, 30, 50, 40, 64, 10, 45, 0},     /* 808 */
+    {60, 40, 25, 64, 50, 35, 45, 40, 64, 20, 20, 15},      /* TOM */
+    {70, 64, 50, 50, 50, 70, 30, 0, 64, 10, 20, 30},       /* CLAP: tone hands spread room | decay snap human attack */
+    {60, 50, 75, 70, 45, 55, 40, 40, 64, 10, 25, 10},      /* SNARE: tune body noise snappy | bdec ndec pitch ptime */
+    {64, 50, 80, 30, 45, 0, 0, 127, 64, 10, 10, 20},        /* C.HAT: tune metal color noise | decay att hold choke */
+    {64, 50, 75, 35, 60, 0, 10, 127, 64, 10, 10, 25},       /* O.HAT */
+    {50, 80, 60, 50, 60, 5, 10, 0, 64, 10, 15, 40},         /* CYMBAL */
+    {70, 70, 50, 60, 50, 40, 50, 0, 64, 20, 40, 0},        /* LO-FI: tune bits rate chaos | decay drop stutter gate */
+    {50, 20, 90, 80, 64, 70, 40, 0, 64, 10, 20, 35},       /* RISER: source start end sweep | length curve tail att */
+    {45, 50, 80, 70, 50, 60, 30, 0, 40, 0, 40, 0},        /* BASS: wave cutoff reso envmod | decay accent slide att |
+                                                             * drive crush sub chorus */
 };
+const uint8_t drum_def_vel[NINST] = {110, 110, 100, 105, 105, 95, 95, 90, 95, 100, 105};
 
 void drum_default_inst(uint32_t inst)
 {
@@ -113,23 +114,19 @@ static uint32_t riser_steps(uint32_t v) { return 1u + (v * 15u + 63u) / 127u; }
 void drum_pinfo(uint32_t inst, uint32_t p, const uint8_t *pv, pinfo_t *o)
 {
     static const char *const NAMES[ENG_NONE][NPARAM] = {
-        {"TUNE", "CLICK", "BODY", "MODEL", "DECAY", "PITCH", "P.TIME", "CURVE", "FILTER", "RESO", "DRIVE", "VEL"},
-        {"TONE", "HANDS", "SPREAD", "ROOM", "DECAY", "SNAP", "HUMAN", "ATTACK", "FILTER", "RESO", "DRIVE", "VEL"},
-        {"TUNE", "BODY", "NOISE", "SNAPPY", "B.DECAY", "N.DECAY", "PITCH", "P.TIME", "FILTER", "RESO", "DRIVE", "VEL"},
-        {"TUNE", "METAL", "COLOR", "NOISE", "DECAY", "ATTACK", "HOLD", "CHOKE", "FILTER", "RESO", "DRIVE", "VEL"},
-        {"TUNE", "BITS", "RATE", "CHAOS", "DECAY", "DROP", "STUTTER", "GATE", "FILTER", "RESO", "RING", "VEL"},
-        {"SOURCE", "START", "END", "SWEEP", "LENGTH", "CURVE", "TAIL", "ATTACK", "FILTER", "RESO", "DRIVE", "VEL"},
-        {"WAVE", "CUTOFF", "RESO", "ENV MOD", "DECAY", "ACCENT", "SLIDE", "ATTACK", "DRIVE", "CRUSH", "SUB", "VEL"},
+        {"TUNE", "CLICK", "BODY", "MODEL", "DECAY", "PITCH", "P.TIME", "CURVE", "FILTER", "RESO", "DRIVE", "CHORUS"},
+        {"TONE", "HANDS", "SPREAD", "ROOM", "DECAY", "SNAP", "HUMAN", "ATTACK", "FILTER", "RESO", "DRIVE", "CHORUS"},
+        {"TUNE", "BODY", "NOISE", "SNAPPY", "B.DECAY", "N.DECAY", "PITCH", "P.TIME", "FILTER", "RESO", "DRIVE", "CHORUS"},
+        {"TUNE", "METAL", "COLOR", "NOISE", "DECAY", "ATTACK", "HOLD", "CHOKE", "FILTER", "RESO", "DRIVE", "CHORUS"},
+        {"TUNE", "BITS", "RATE", "CHAOS", "DECAY", "DROP", "STUTTER", "GATE", "FILTER", "RESO", "RING", "CHORUS"},
+        {"SOURCE", "START", "END", "SWEEP", "LENGTH", "CURVE", "TAIL", "ATTACK", "FILTER", "RESO", "DRIVE", "CHORUS"},
+        {"WAVE", "CUTOFF", "RESO", "ENV MOD", "DECAY", "ACCENT", "SLIDE", "ATTACK", "DRIVE", "CRUSH", "SUB", "CHORUS"},
     };
     uint32_t e = drum_engine[inst], v = pv[p];
     int model = model_of(pv[P_MODEL]);
     o->name = NAMES[e][p];
     o->kind = K_PCT;
     o->val = (float)v;
-    if (p == P_VEL) {
-        o->kind = K_NUM;
-        return;
-    }
     if (p == P_FILTER && e != ENG_BASS) {
         o->kind = K_FILTER;
         o->val = filt_hz(v);
@@ -889,7 +886,7 @@ void drum_trigger(uint32_t inst, float vel, float semis)
 
 void drum_render(int32_t *lr, uint32_t n, uint32_t master_q12)
 {
-    float buf[CB], dry[CB];
+    float buf[CB], dry[CB], side[CB];
     float gain = (float)master_q12 * (1.0f / 4096.0f) * 8300000.0f;
     uint32_t i, k, done;
     for (done = 0; done < n; done += CB) {
@@ -905,12 +902,18 @@ void drum_render(int32_t *lr, uint32_t n, uint32_t master_q12)
             lfo_block(64);             /* the LFOs move every 64 samples */
         fx_bus_clear();
         for (k = 0; k < CB; k++)
-            dry[k] = 0.0f;
+            dry[k] = side[k] = 0.0f;
         for (i = 0; i < NINST; i++) {
             inst_t *s = &ins[i];
             ctl_t *c = &ctl[i];
-            if (!s->v.on && !s->tail.on)
+            if (!s->v.on && !s->tail.on) {
+                if (fx_inst_ringing(i)) {      /* its chorus still sounding: silence through it */
+                    for (k = 0; k < CB; k++)
+                        buf[k] = 0.0f;
+                    fx_inst(i, buf, dry, side, CB);
+                }
                 continue;
+            }
             if ((done & 63u) == 0u)    /* the knobs, read again every 64 samples */
                 decode(i, c);
             for (k = 0; k < CB; k++)
@@ -933,15 +936,13 @@ void drum_render(int32_t *lr, uint32_t n, uint32_t master_q12)
             }
             s->ic1 = fm_flush(s->ic1);
             s->ic2 = fm_flush(s->ic2);
-            fx_inst(i, buf, dry, CB);  /* to the mix, the sends and the sidechain */
+            fx_inst(i, buf, dry, side, CB);   /* to the mix (in stereo), the sends and the sidechain */
         }
-        fx_master(dry, CB);            /* the global effects, the performance effects */
+        fx_master(dry, side, CB);      /* the global effects, the performance effects */
         for (k = 0; k < CB; k++) {
-            float y;
             gain_now += (gain - gain_now) * 0.004f;   /* MASTER glides: no step at a block's edge */
-            y = fm_tanhf(dry[k]) * gain_now;
-            lr[2 * (done + k)] = (int32_t)y;
-            lr[2 * (done + k) + 1] = (int32_t)y;
+            lr[2 * (done + k)] = (int32_t)(fm_tanhf(dry[k] + side[k]) * gain_now);
+            lr[2 * (done + k) + 1] = (int32_t)(fm_tanhf(dry[k] - side[k]) * gain_now);
         }
     }
 }

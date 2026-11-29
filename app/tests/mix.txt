@@ -1,0 +1,33 @@
+# GLO opens on MIX: the chosen instrument's level (SELECT or K1), pan (K2), chorus (K3, the FX page's CHORUS), WIDTH
+wait 700
+tapkey b5
+tap GLO
+wait 30
+expect screen 3
+expect glopage 5
+expect level5 100
+turn K1 -10 200
+turn SELECT 4 200
+wait 30
+expect level5 94
+turn K2 20 200
+wait 30
+expect pan5 76
+turn K3 30 200
+wait 30
+expect param11 50
+shot mix.png
+# the next page: DELAY; out and in again: MIX first
+tap GLO
+wait 30
+expect glopage 0
+tap HOME
+tap GLO
+wait 30
+expect glopage 5
+# stereo: the open hat with its chorus and to the right
+tap HOME
+wav stereo.wav
+tapkey b5
+wait 400
+wavstop

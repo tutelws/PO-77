@@ -7,11 +7,14 @@
 #include <stdint.h>
 #include "drum.h"
 
-enum { G_DELAY, G_REVERB, G_LOFI, G_COMP, G_SC, NGLO };
+enum { G_DELAY, G_REVERB, G_LOFI, G_COMP, G_SC, G_MIX, NGLO };   /* (MIX shown first: glo_order) */
 enum { S_DELAY, S_REVERB, S_LOFI, NSEND };
 extern volatile uint8_t glo_param[NGLO][4];
 extern volatile uint8_t drum_send[NINST][NSEND];   /* each instrument's sends, 0..127 */
 extern volatile uint8_t drum_duck[NINST];          /* how much the kick's sidechain ducks each, 0..127 */
+extern volatile uint8_t drum_level[NINST];         /* MIX: each instrument's level (100 = as it is), 0..127 */
+extern volatile uint8_t drum_pan[NINST];           /* MIX: each one's place, 0 left .. 64 middle .. 127 right */
+/* the master's stereo WIDTH: glo_param[G_MIX][3] (64 = as it is, 0 mono, 127 twice as wide) */
 void fx_defaults(void);
 
 /* Performance FX: four rows of four, one active per row; the player's held one wins over the step's */
@@ -34,5 +37,10 @@ static inline const volatile pfx_t *pfx_active(uint32_t row)
 void fx_silence(void);
 void fx_hit(uint32_t inst, float vel);                 /* a hit: the kick starts the sidechain */
 void fx_bus_clear(void);
-void fx_inst(uint32_t inst, const float *x, float *dry, uint32_t n);   /* an instrument into the mix and sends */
-void fx_master(float *mix, uint32_t n);                /* the returns, the master, the performance effects */
+/* an instrument into the mix (mid and side: L = mid + side, R = mid - side) and the sends, through its CHORUS and
+ * its MIX level and pan */
+void fx_inst(uint32_t inst, const float *x, float *mid, float *side, uint32_t n);
+int fx_inst_ringing(uint32_t inst);    /* its chorus still has sound in it: run fx_inst on silence */
+/* the returns, the master, the performance effects: on the mid; the side follows the master's gain and folds to
+ * the middle while an effect that bends time or tone is on */
+void fx_master(float *mid, float *side, uint32_t n);

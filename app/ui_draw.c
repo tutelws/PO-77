@@ -20,10 +20,10 @@ static const char *const PFX_KNOB[16][4] = {
     {"RATE", "VEL RMP", "PITCH RMP", "ACCEL"}, {"RATE", "VEL RMP", "PITCH RMP", "ACCEL"}, {"LENGTH", "", "", ""},
     {"LENGTH", "", "", ""}, {"AMOUNT", "", "", ""}, {"DEPTH", "TONE", "", ""}, {"SPEED", "", "", ""},
     {"RATE", "DEPTH", "", ""}};
-static const char *const GLO_NAME[NGLO] = {"DELAY", "REVERB", "LO-FI", "COMP / DRIVE", "SIDECHAIN"};
+static const char *const GLO_NAME[NGLO] = {"DELAY", "REVERB", "LO-FI", "COMP / DRIVE", "SIDECHAIN", "MIX"};
 static const char *const GLO_KNOB[NGLO][4] = {{"TIME", "FEEDBK", "TONE", "WOW"}, {"SIZE", "DECAY", "DAMP", "PRE"},
                                               {"BITS", "RATE", "WOW", "HISS"}, {"AMOUNT", "RELEASE", "DRIVE", "OUTPUT"},
-                                              {"AMOUNT", "RELEASE", "SHAPE", ""}};
+                                              {"AMOUNT", "RELEASE", "SHAPE", ""}, {"LEVEL", "PAN", "CHORUS", "WIDTH"}};
 
 /* ------------------------------------------------------------- values --- */
 static void note_name(int32_t note, char *b)
@@ -578,7 +578,7 @@ static void draw_step_edit(void)
                 int_text(n->vel, t);
             else
                 text_cat(t, "KIT");
-            bar = n->vel ? n->vel : drum_param[lead][P_VEL];
+            bar = n->vel ? n->vel : drum_def_vel[lead];
         }
         card(k, N[k], t, bar, 0);
     }
@@ -668,10 +668,57 @@ static void draw_seq(void)
 }
 
 /* -------------------------------------------------------------- GLO --- */
+static void pan_text(uint32_t v, char *b)   /* L 40, C, R 12 */
+{
+    int32_t d = (int32_t)v - 64;
+    char n[6];
+    b[0] = 0;
+    if (!d) {
+        text_cat(b, "C");
+        return;
+    }
+    text_cat(b, d < 0 ? "L " : "R ");
+    int_text(d < 0 ? -d : d, n);
+    text_cat(b, n);
+}
+
+static void draw_mix(void)             /* MIX: the chosen instrument's level, pan, chorus; WIDTH; all eleven below */
+{
+    char t[24];
+    uint32_t i;
+    cv_begin(240, 144, C_BLACK);
+    int_text(drum_level[ui.inst], t); /* (100: as it is) */
+    text_cat(t, "%");
+    card(0, "LEVEL", t, drum_level[ui.inst], 0);
+    pan_text(drum_pan[ui.inst], t);
+    card(1, "PAN", t, drum_pan[ui.inst], 0);
+    pct_text(drum_param[ui.inst][P_CHORUS], t);
+    card(2, "CHORUS", t, drum_param[ui.inst][P_CHORUS], 0);
+    pct_text(glo_param[G_MIX][3], t);
+    card(3, "WIDTH", t, glo_param[G_MIX][3], 0);
+    for (i = 0; i < NINST; i++) {      /* a level bar each, its place under it, the chorus as a halo */
+        int32_t x = 8 + (int32_t)i * 21, h = (int32_t)(drum_level[i] * 50u / 127u);
+        int32_t px = x + (int32_t)(drum_pan[i] * 15u / 127u);
+        cv_rect(x, 118 - 50, 16, 50, i == ui.inst ? C_DIM : C_LINE);
+        cv_rect(x, 118 - h, 16, h, (plat_keys() >> BLACK[i] & 1u) ? C_WHITE : GROUP_RGB[i]);
+        if (drum_param[i][P_CHORUS])
+            cv_rect(x - 1, 118 - h, 1, h, GROUP_RGB[i]), cv_rect(x + 16, 118 - h, 1, h, GROUP_RGB[i]);
+        cv_rect(x, 122, 16, 1, C_LINE);
+        cv_rect(px, 120, 2, 5, i == ui.inst ? C_WHITE : C_GRAY);
+        cv_text(x + 8 - text_w(&FONT_T, INST_CODE[i]) / 2, 128, &FONT_T, INST_CODE[i], i == ui.inst ? C_WHITE : C_DIM);
+    }
+    cv_blit(0, 34);
+    foot(186, "K1: LEVEL   K2: PAN   K3: CHORUS   K4: WIDTH", "SELECT: LEVEL   BLACK: INSTRUMENT   GLO: NEXT");
+}
+
 static void draw_glo(void)
 {
     char t[24];
     uint32_t k, i, g = ui.glo_page;
+    if (g == G_MIX) {
+        draw_mix();
+        return;
+    }
     cv_begin(240, 144, C_BLACK);
     for (k = 0; k < 4u; k++) {
         uint32_t v = glo_param[g][k];
