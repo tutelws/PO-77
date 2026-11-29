@@ -1,0 +1,33 @@
+# (a black key and a step put each play once too)
+# a white key without REC: the step heard (all it holds), nothing changed
+wait 700
+tap REC
+tapkey b0
+tapkey w0
+tapkey b4
+tapkey w0
+tap REC
+wait 50
+expect steps0 1
+expect steps4 1
+expect hits0 2
+expect hits4 2
+# HOME: the step, both instruments
+tapkey w0
+wait 50
+expect hits0 3
+expect hits4 3
+expect steps0 1
+# an empty step: nothing
+tapkey w3
+wait 50
+expect hits0 3
+# SEQ mode: the same, the step chosen meanwhile
+tap SEQ
+wait 20
+tapkey w0
+wait 50
+expect hits0 4
+expect hits4 4
+expect steps4 1
+tap SEQ

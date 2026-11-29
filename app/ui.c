@@ -1060,14 +1060,21 @@ static void black_key(uint32_t i)
     play_inst(i);
 }
 
+static void listen_step(uint32_t pat, uint32_t s)   /* a white key without REC: the step heard, nothing changed */
+{
+    seq_audition = (uint16_t)((pat << 4 | s) + 1u);
+}
+
 static void white_key(uint32_t s)
 {
     if (ui.btn >> B_EDIT & 1u) {       /* EDIT held: an effect */
         pfx_press(s);
         return;
     }
-    if (ui.screen == SCR_VEL && !(ui.btn >> B_SEQ & 1u))   /* (the steps are the velocity screen's now) */
+    if (ui.screen == SCR_VEL && !(ui.btn >> B_SEQ & 1u)) {   /* VELOCITY: the step heard as it now is */
+        listen_step(vg.pat, s);
         return;
+    }
     if (ui.screen == SCR_PFX && !(ui.btn >> B_OCTDN & 1u) && !(ui.btn >> B_SEQ & 1u)) {
         pfx_step_mute(s);
         return;
@@ -1084,6 +1091,8 @@ static void white_key(uint32_t s)
         return;
     }
     if (ui.seq_mode) {
+        if (!ui.rec)
+            listen_step(seq_shown(), s);
         seq_step_down(s);
         return;
     }
@@ -1095,6 +1104,8 @@ static void white_key(uint32_t s)
         if (on)
             drum_hit(ui.inst, vel_of(ui.inst), (float)ui.semis[ui.inst]);
         ui.redraw = 1;
+    } else {
+        listen_step(seq_shown(), s);
     }
 }
 

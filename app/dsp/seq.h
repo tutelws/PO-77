@@ -80,6 +80,7 @@ void seq_set_chain(const uint8_t *pats, uint32_t n);   /* takes over at the end 
 int seq_pattern_empty(uint32_t p);
 extern int8_t seq_edit;                /* the pattern chosen to edit (SEQ + SELECT), -1: the playing one */
 uint32_t seq_shown(void);              /* the pattern the keys show and edit */
+extern volatile uint16_t seq_audition;  /* (pattern << 4 | step) + 1: the step played once, all it holds (the UI's ask) */
 /* live recording: where a hit now lands (pattern, step), rounded to the nearest step; 1 if it rounded forward (the
  * step's own hit is then skipped once: it has just sounded) */
 void seq_quantize(uint32_t *pat, uint32_t *step, int *ahead);

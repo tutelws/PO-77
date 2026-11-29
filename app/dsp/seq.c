@@ -98,6 +98,7 @@ int seq_pattern_empty(uint32_t p)
 }
 
 int8_t seq_edit = -1;
+volatile uint16_t seq_audition;
 uint32_t seq_shown(void) { return seq_edit >= 0 ? (uint32_t)seq_edit : play.pat; }
 
 void seq_start(void)
@@ -352,7 +353,12 @@ static void step_begins(void) { load_step_fx(); }
 void seq_block(uint32_t frames)
 {
     float left = (float)frames;
-    uint32_t i;
+    uint32_t i, a = seq_audition;
+    if (a) {                           /* a step listened to: its hits as the sequence plays them (locks, pitch, rolls) */
+        seq_audition = 0;
+        for (i = 0; i < NINST; i++)
+            fire((a - 1u) >> 4, (a - 1u) & 15u, i, step_len((a - 1u) & 15u));
+    }
     for (i = 0; i < NINST; i++) {      /* rolls: the hits still due */
         roll_t *r = &rolls[i];
         if (!r->left)

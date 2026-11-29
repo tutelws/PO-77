@@ -44,12 +44,13 @@ The black keys choose and play an instrument from any menu but ARP.
 ## 0.5 Buttons
 - **HOME**: tap — the main screen, leaves ARP. Hold + an octave button — UNDO/REDO in ARP. Hold + turn SELECT — the HOME theme (easter egg).
 - **ARP**: toggles the chosen instrument's chromatic mode; the octave buttons change octave.
-- **SEQ**: tap — step editing mode. In SEQ mode: with REC, tap a white key — put the current instrument on the step or take it off; without REC a tap changes nothing; hold a white key — the step is chosen while held: the knobs write locks, black keys multi-select, EDIT opens STEP EDIT (the step stays chosen after release).
+- **SEQ**: tap — step editing mode. In SEQ mode: with REC, tap a white key — put the current instrument on the step or take it off; without REC a tap plays the step (all it holds) and changes nothing; hold a white key — the step is chosen while held: the knobs write locks, black keys multi-select, EDIT opens STEP EDIT (the step stays chosen after release).
   - Hold SEQ + white keys (in any mode) — the pattern order, while SEQ is held: one tap each, repeats allowed, up to 16; the patterns pressed light at once.
   - Hold SEQ + SELECT — the pattern to edit ("EDIT n" on the screen); the order is kept. A new order brings the keys back to the playing pattern.
   - Hold SEQ + black key — mute/unmute the instrument (anywhere).
   - Hold SEQ + EDIT — the VELOCITY screen for the current instrument in this pattern (0.13).
   - Hold SEQ + OCT+ — copy the pattern; hold SEQ + OCT− — clear the pattern.
+- **White keys without REC** (HOME, SEQ mode, VELOCITY, the pages): play the step — every instrument on it, with its locks, pitch, velocity and roll — and change nothing.
 - **REC**: toggle; the one switch for changing the sequence (without it nothing is written or taken off; there is no step mute). White keys set/clear a step of the current instrument. While playing, black keys (HOME) or the keys (ARP) record live, quantized. Toggling it never changes the screen; kept across HOME, ARP and SEQ mode.
 - **EDIT**: step + EDIT — "STEP EDIT" (micro-timing, roll 0–16, pitch, velocity; micro-timing on K1 or SELECT). Held while playing — Performance FX on the white keys (block 3). Tap — "PERFORMANCE FX SEQ" (mute/unmute the dots).
 - **FX / SEL (the ENGINE page) / ENV / LFO** — pages of the right knobs.
