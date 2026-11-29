@@ -650,9 +650,16 @@ static void draw_seq(void)
             }
             if (play.playing && seq_shown() == play.pat)
                 cv_rect(x0 + (int32_t)play.step * cw, (int32_t)(i - r0) * rh, cw - 1, 1, C_WHITE);
+            if (ui.arp && i == ui.inst) {   /* ARP: the cursor, on the instrument's row */
+                frame(x0 + (int32_t)ui.cur * cw, (int32_t)(i - r0) * rh, cw - 1, rh, KNOB_RGB[0]);
+            }
         }
         cv_blit(0, (uint32_t)(52 + (int32_t)r0 * rh));
     }
+    if (ui.arp)
+        foot(198, ui.rec ? "NOTE: TO THE CURSOR   SAME: OFF" : "KEYS: NOTES   REC: INTO STEPS",
+             "SELECT: CURSOR   ALGO: ERASER");
+    else
     foot(198, ui.sel_step < 0 ? (ui.rec ? "REC + TAP: PUT / TAKE OFF   HOLD: EDIT" : "HOLD: EDIT   REC: CHANGE STEPS")
                               : "BLACK: SELECT   EDIT: STEP EDIT",
          "SEQ + SELECT: PATTERN   +OCT-: CLEAR");

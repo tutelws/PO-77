@@ -32,6 +32,9 @@ static struct {
     uint32_t hold_at;
     uint8_t step_used;
     uint8_t pfx_from;                  /* the screen PERF FX SEQ was opened from */
+    uint8_t cur;                       /* ARP in SEQ: the step a note goes to (SELECT moves it, ALGORITHM erases) */
+    int8_t ent_step;                   /* ... the step the last note went to, and when (a chord: one step) */
+    uint32_t ent_at, erase_at;
     int8_t prev_sel;
     uint16_t sel_mask;                 /* SEQ: the instruments of that step being edited */
     uint32_t keys, btn;                /* held at the last input */
@@ -89,6 +92,7 @@ void app_init(void)
     ui.arp_key = -1;
     ui.sel_step = -1;
     ui.hold_step = -1;
+    ui.ent_step = -1;
 }
 
 /* ------------------------------------------------------------------- text --- */
@@ -286,6 +290,54 @@ static void live_record(uint32_t inst)
     n->roll = 0;
     if (ahead)
         seq_skip_once(inst, pat, step);
+}
+
+/* ARP in SEQ with REC: step entry. A note goes to the cursor's step and the cursor moves on; the note already there,
+ * played again, comes off (the cursor stays); keys pressed together (within 40 ms) are a chord: one step, the lowest
+ * note kept (an instrument plays one note at a time) */
+static void arp_enter(void)
+{
+    pattern_t *p = shown();
+    uint32_t now = plat_ms(), c = ui.cur;
+    step_t *n;
+    if (ui.ent_step >= 0 && now - ui.ent_at < 40u) {
+        n = &p->n[ui.ent_step][ui.inst];
+        if ((n->flags & N_ON) && ui.semis[ui.inst] < n->pitch)
+            n->pitch = ui.semis[ui.inst];
+        return;
+    }
+    n = &p->n[c][ui.inst];
+    undo_push(seq_shown());
+    if ((n->flags & N_ON) && n->pitch == ui.semis[ui.inst]) {
+        step_set(p, c, ui.inst, 0);
+        ui.ent_step = -1;
+        app_say("NOTE", "TAKEN OFF");
+    } else {
+        step_set(p, c, ui.inst, 1);
+        ui.ent_step = (int8_t)c;
+        ui.ent_at = now;
+        ui.cur = (uint8_t)((c + 1u) % NSTEP);
+    }
+    ui.redraw_page = 1;
+}
+
+static void arp_erase(int32_t d)       /* ALGORITHM in ARP + SEQ: the eraser, the instrument's notes as it passes */
+{
+    pattern_t *p = shown();
+    uint32_t now = plat_ms();
+    if (now - ui.erase_at > 500u)      /* a new stroke: one UNDO takes it back */
+        undo_push(seq_shown());
+    ui.erase_at = now;
+    for (; d; d += d > 0 ? -1 : 1) {
+        if (d < 0)
+            ui.cur = (uint8_t)((ui.cur + NSTEP - 1u) % NSTEP);
+        if (p->n[ui.cur][ui.inst].flags & N_ON)
+            step_set(p, ui.cur, ui.inst, 0);
+        if (d > 0)
+            ui.cur = (uint8_t)((ui.cur + 1u) % NSTEP);
+    }
+    ui.ent_step = -1;
+    ui.redraw_page = 1;
 }
 
 static void play_inst(uint32_t inst)   /* a black key (or ARP's key): heard now, recorded when REC records */
@@ -1274,6 +1326,8 @@ static void input(void)
             ui.semis[ui.inst] = (int8_t)((int32_t)k - KEY_C4 + 12 * ui.octave);
             ui.arp_key = (int8_t)k;
             play_inst(ui.inst);
+            if (ui.seq_mode && ui.rec)  /* in SEQ: to the cursor's step */
+                arp_enter();
             continue;
         }
         for (i = 0; i < NINST; i++)
@@ -1359,7 +1413,11 @@ static void input(void)
         for (i = 0; i < NINST; i++)
             if (keys >> BLACK[i] & 1u)
                 held |= 1u << i;
-        if (ui.screen == SCR_VEL) {    /* VELOCITY: RUSHING OR DRAGGING?! */
+        if (ui.arp && ui.seq_mode) {  /* ARP in SEQ: the cursor */
+            ui.cur = (uint8_t)(((int32_t)ui.cur + d % (int32_t)NSTEP + (int32_t)NSTEP) % (int32_t)NSTEP);
+            ui.ent_step = -1;
+            ui.redraw_page = 1;
+        } else if (ui.screen == SCR_VEL) {    /* VELOCITY: RUSHING OR DRAGGING?! */
             vg_select(d);
         } else if (ui.screen == SCR_PAGE && ui.page == PG_STEP && ui.sel_step >= 0 && !(btn >> B_SEQ & 1u)) {
             knob_step(0, d);           /* STEP EDIT: the offset */
@@ -1403,9 +1461,13 @@ static void input(void)
             say_int("BPM", song.bpm, 0);
         }
     }
-    if ((d = plat_enc(EN_ALGO)) != 0) {       /* ALGORITHM: the swing */
-        song.swing = (uint8_t)clamp(song.swing + d, 50, 75);
-        say_int("SWING", song.swing, "%");
+    if ((d = plat_enc(EN_ALGO)) != 0) {       /* ALGORITHM: the swing; in ARP + SEQ, the eraser */
+        if (ui.arp && ui.seq_mode) {
+            arp_erase(d);
+        } else {
+            song.swing = (uint8_t)clamp(song.swing + d, 50, 75);
+            say_int("SWING", song.swing, "%");
+        }
     }
     if ((d = plat_enc(EN_PRESET)) != 0)       /* PRESET: the kits */
         preset_turn(d);
@@ -1480,6 +1542,8 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "screen")) *got = ui.screen;
     else if (!strcmp(what, "page")) *got = ui.page;
     else if (!strcmp(what, "arp")) *got = ui.arp;
+    else if (!strcmp(what, "cur")) *got = ui.cur;
+    else if (!strncmp(what, "pitch", 5)) *got = p->n[arg2(what + 5, 0) % NSTEP][arg2(what + 5, 1) % NINST].pitch;
     else if (!strcmp(what, "rec")) *got = ui.rec;
     else if (!strcmp(what, "seqmode")) *got = ui.seq_mode;
     else if (!strcmp(what, "selstep")) *got = ui.sel_step;

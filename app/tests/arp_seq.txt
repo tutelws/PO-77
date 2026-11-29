@@ -1,0 +1,65 @@
+# ARP in SEQ with REC: notes to the cursor's step (SELECT moves it), the same note again takes it off,
+# a chord (keys together) one step with its lowest note, ALGORITHM the eraser; HOME + OCT- undoes
+wait 700
+tapkey b10
+tap SEQ
+wait 20
+tap ARP
+wait 20
+expect arp 1
+expect seqmode 1
+expect screen 2
+expect cur 0
+# without REC the keys only play
+tapkey w4
+wait 50
+expect steps10 0
+tap REC
+wait 20
+tapkey w4
+wait 60
+tapkey w5
+wait 60
+tapkey w6
+wait 60
+expect steps10 3
+expect pitch0.10 0
+expect pitch1.10 2
+expect pitch2.10 4
+expect cur 3
+shot arp_seq.png
+# a chord: one step, the lowest
+key w6 down
+key w5 down
+wait 10
+key w6 up
+key w5 up
+wait 60
+expect steps10 4
+expect pitch3.10 2
+expect cur 4
+# back to step 1 (SELECT) and the same note: off, the cursor stays
+turn SELECT -3 200
+wait 30
+expect cur 1
+tapkey w5
+wait 60
+expect flags1.10 0
+expect cur 1
+# the eraser: from step 2 on, two steps
+turn SELECT 1 200
+turn ALGO 2 100
+wait 30
+expect flags2.10 0
+expect flags3.10 0
+expect cur 4
+expect steps10 1
+# one UNDO takes the stroke back
+press HOME
+tap OCT-
+release HOME
+wait 30
+expect steps10 3
+tap REC
+tap ARP
+tap SEQ
