@@ -26,15 +26,15 @@ static const uint8_t DEFAULTS[NINST][NPARAM] = {
     {40, 50, 20, 0, 55, 70, 40, 60, 64, 20, 30, 0},       /* KICK: tune click body model | decay pitch ptime curve */
     {80, 15, 10, 127, 85, 30, 50, 40, 64, 10, 45, 0},     /* 808 */
     {60, 40, 25, 64, 50, 35, 45, 40, 64, 20, 20, 15},      /* TOM */
-    {70, 64, 50, 50, 50, 70, 30, 0, 64, 10, 20, 30},       /* CLAP: tone hands spread room | decay snap human attack */
+    {70, 64, 50, 50, 50, 70, 30, 0, 64, 10, 20, 30},       /* CLAP: tone hands spread room | decay snap curve attack */
     {60, 50, 75, 70, 45, 55, 40, 40, 64, 10, 25, 10},      /* SNARE: tune body noise snappy | bdec ndec pitch ptime */
     {64, 50, 80, 30, 45, 0, 0, 127, 64, 10, 10, 20},        /* C.HAT: tune metal color noise | decay att hold choke */
     {64, 50, 75, 35, 60, 0, 10, 127, 64, 10, 10, 25},       /* O.HAT */
     {50, 80, 60, 50, 60, 5, 10, 0, 64, 10, 15, 40},         /* CYMBAL */
     {70, 70, 50, 60, 50, 40, 50, 0, 64, 20, 40, 0},        /* LO-FI: tune bits rate chaos | decay drop stutter gate */
     {50, 20, 90, 80, 64, 70, 40, 0, 64, 10, 20, 35},       /* RISER: source start end sweep | length curve tail att */
-    {45, 50, 80, 70, 50, 60, 30, 0, 40, 0, 40, 0},        /* BASS: wave cutoff reso envmod | decay accent slide att |
-                                                             * drive crush sub chorus */
+    {40, 60, 70, 40, 0, 60, 0, 40, 30, 40, 40, 0},        /* BASS: wave cutoff reso accent | att dec sus rel |
+                                                             * slide drive sub chorus */
 };
 const uint8_t drum_def_vel[NINST] = {110, 110, 100, 105, 105, 95, 95, 90, 95, 100, 105};
 
@@ -54,20 +54,56 @@ void drum_defaults(void)
 }
 
 /* ------------------------------------------------------------------ hits --- */
-typedef struct { uint8_t inst; float vel, semis; } hit_t;
+typedef struct { uint8_t inst, held; float vel, semis; } hit_t;
 #define NHIT 32u
 static hit_t hitq[NHIT];
 static volatile uint32_t hit_w, hit_r;
+static volatile uint32_t rel_req[NINST];   /* a key let go: counts up (the main loop), seen by the render */
+static uint32_t rel_seen[NINST];
 
-void drum_hit(uint32_t inst, float vel, float semis)
+static void hit_q(uint32_t inst, float vel, float semis, int held)
 {
     uint32_t w = hit_w;
     if (inst >= NINST || w - hit_r >= NHIT)
         return;
     hitq[w % NHIT].inst = (uint8_t)inst;
+    hitq[w % NHIT].held = (uint8_t)held;
     hitq[w % NHIT].vel = fm_clampf(vel, 0.0f, 1.0f);
     hitq[w % NHIT].semis = semis;
     hit_w = w + 1u;
+}
+
+void drum_hit(uint32_t inst, float vel, float semis) { hit_q(inst, vel, semis, 0); }
+void drum_hit_held(uint32_t inst, float vel, float semis) { hit_q(inst, vel, semis, 1); }
+void drum_release(uint32_t inst)
+{
+    if (inst < NINST)
+        rel_req[inst]++;
+}
+
+static void cat(char *d, const char *s)
+{
+    while (*d)
+        d++;
+    while ((*d++ = *s++) != 0)
+        ;
+}
+
+void drum_wave_name(uint32_t v, char *out)
+{
+    static const char *const W[4] = {"SINE", "SAW", "SQR", "NOISE"}, *const S[4] = {"SN", "SW", "SQ", "NZ"};
+    uint32_t seg = v * 3u / 127u, at = v * 3u % 127u;   /* (where in the segment, 0..126) */
+    const char *a = W[seg > 3u ? 3u : seg], *b = W[seg + 1u > 3u ? 3u : seg + 1u];
+    out[0] = 0;
+    if (seg >= 3u || at < 13u) {       /* (near a wave: its name) */
+        cat(out, a);
+    } else if (at > 114u) {
+        cat(out, b);
+    } else {                           /* (between: short, to fit a card) */
+        cat(out, S[seg]);
+        cat(out, ">");
+        cat(out, S[seg + 1u > 3u ? 3u : seg + 1u]);
+    }
 }
 
 /* ------------------------------------------------------- parameter maps --- */
@@ -111,18 +147,23 @@ static float metal_decay(uint32_t inst, uint32_t v)
 }
 
 static float step_s(void) { return 60.0f / ((float)song.bpm * 4.0f); }
+/* CLAP's CURVE: the room's tail as exp(-6.9 x^k): k under 1 a long soft tail, over 1 held then cut (gated) */
+static float clap_curve(uint32_t v) { return 0.4f + 3.6f * u7(v) * u7(v); }
+static float b_attack(uint32_t v) { float a = u7(v); return 0.001f + 1.5f * a * a; }
+static float b_decay(uint32_t v) { return rexp(0.03f, 3.0f, u7(v)); }
+static float b_release(uint32_t v) { return rexp(0.01f, 3.0f, u7(v)); }
 static uint32_t riser_steps(uint32_t v) { return 1u + (v * 15u + 63u) / 127u; }
 
 void drum_pinfo(uint32_t inst, uint32_t p, const uint8_t *pv, pinfo_t *o)
 {
     static const char *const NAMES[ENG_NONE][NPARAM] = {
         {"TUNE", "CLICK", "BODY", "MODEL", "DECAY", "PITCH", "P.TIME", "CURVE", "FILTER", "RESO", "DRIVE", "CHORUS"},
-        {"TONE", "HANDS", "SPREAD", "ROOM", "DECAY", "SNAP", "HUMAN", "ATTACK", "FILTER", "RESO", "DRIVE", "CHORUS"},
+        {"TONE", "HANDS", "SPREAD", "ROOM", "DECAY", "SNAP", "CURVE", "ATTACK", "FILTER", "RESO", "DRIVE", "CHORUS"},
         {"TUNE", "BODY", "NOISE", "SNAPPY", "B.DECAY", "N.DECAY", "PITCH", "P.TIME", "FILTER", "RESO", "DRIVE", "CHORUS"},
         {"TUNE", "METAL", "COLOR", "NOISE", "DECAY", "ATTACK", "HOLD", "CHOKE", "FILTER", "RESO", "DRIVE", "CHORUS"},
         {"TUNE", "BITS", "RATE", "CHAOS", "DECAY", "DROP", "STUTTER", "GATE", "FILTER", "RESO", "RING", "CHORUS"},
         {"SOURCE", "START", "END", "SWEEP", "LENGTH", "CURVE", "TAIL", "ATTACK", "FILTER", "RESO", "DRIVE", "CHORUS"},
-        {"WAVE", "CUTOFF", "RESO", "ENV MOD", "DECAY", "ACCENT", "SLIDE", "ATTACK", "DRIVE", "CRUSH", "SUB", "CHORUS"},
+        {"WAVE", "CUTOFF", "RESO", "ACCENT", "ATTACK", "DECAY", "SUSTAIN", "RELEASE", "SLIDE", "DRIVE", "SUB", "CHORUS"},
     };
     uint32_t e = drum_engine[inst], v = pv[p];
     int model = model_of(pv[P_MODEL]);
@@ -192,12 +233,12 @@ void drum_pinfo(uint32_t inst, uint32_t p, const uint8_t *pv, pinfo_t *o)
         else if (p == 6) { o->kind = K_TIME; o->val = 0.02f + 2.0f * u7(v) * u7(v); }
         break;
     case ENG_BASS:
-        if (p == 0) { o->kind = K_WAVE; }
-        else if (p == 1) { o->kind = K_HZ; o->val = rexp(40.0f, 16000.0f, u7(v)); }
-        else if (p == 4) { o->kind = K_TIME; o->val = rexp(0.05f, 2.0f, u7(v)); }
-        else if (p == 6) { o->kind = K_TIME; o->val = 0.25f * u7(v) * u7(v); }
-        else if (p == 7) { o->kind = K_TIME; o->val = 0.05f * u7(v); }
-        else if (p == 9) { o->kind = K_BITS; o->val = (float)(16 - (int)(12.0f * u7(v) + 0.5f)); }
+        if (p == B_WAVE) { o->kind = K_WAVE; }
+        else if (p == B_CUTOFF) { o->kind = K_HZ; o->val = rexp(40.0f, 16000.0f, u7(v)); }
+        else if (p == B_ATTACK) { o->kind = K_TIME; o->val = b_attack(v); }
+        else if (p == B_DECAY) { o->kind = K_TIME; o->val = b_decay(v); }
+        else if (p == B_RELEASE) { o->kind = K_TIME; o->val = b_release(v); }
+        else if (p == B_SLIDE) { o->kind = K_TIME; o->val = 0.25f * u7(v) * u7(v); }
         break;
     }
 }
@@ -220,9 +261,9 @@ typedef struct {
     uint32_t cnt;
     float chaos_f, chaos_r;            /* TRASH: this hit's random pitch and ring */
     uint8_t alt;                       /* TRASH: this hit is the other sound */
-    float sus_s;                       /* BASS: seconds held before the decay (a note tied over steps) */
+    float gate_s;                      /* BASS: the note held for this long (seconds; 1e9: until its key is let go) */
 } voice_t;
-float drum_sustain[NINST];             /* the next hit's sustain (the sequencer's ties), then 0 */
+float drum_gate[NINST];                /* the next hit's gate (the sequencer's step and ties; -1 a key's), then 0 */
 
 typedef struct {
     int eng, model;
@@ -234,12 +275,12 @@ typedef struct {
     float decay_s, k_shape, pamt_oct, ptime_s, glide_k;
     float click, w_imp, w_noise, w_ping, body;           /* MEMBRANE */
     float bp1, bp2, bp3, bpk;                            /* a band-pass: CLAP's tone, METAL's colour */
-    float hands, spread, room, tail_k, snap_k, human, att_n;   /* CLAP */
+    float hands, spread, room, snap_k, curve_k, att_n;   /* CLAP */
     float f0, ratio, body_mix, noise_mix, hp_a, bdec, ndec;     /* SNARE */
     float scale, metal, noise, hold_n, choke;            /* METAL */
     float bits_q, rate_n, chaos, drop, stutter, gate_s, ring;  /* TRASH */
     float src, f_start, f_end, sweep, len_s, curve, tail_s, att;   /* RISER */
-    float wave, cut, reso, envmod, accent, slide_k, crush_q, sub;  /* BASS */
+    float wave, cut, reso, accent, slide_k, sub, sus, att_s, rel_s;  /* BASS */
 } ctl_t;
 
 typedef struct {
@@ -294,7 +335,7 @@ static void decode(uint32_t i, ctl_t *c)
         if (c->eng != ENG_TRASH)
             c->drive = PF(P_DRIVE);
     } else {
-        c->drive = PF(8);
+        c->drive = PF(B_DRIVE);
     }
     c->drive_g = 1.0f + 24.0f * c->drive * c->drive;
     c->drive_bias = 0.25f * c->drive;  /* a little asymmetry: even harmonics, the analogue's warmth */
@@ -325,9 +366,8 @@ static void decode(uint32_t i, ctl_t *c)
         c->spread = (0.004f + 0.022f * PF(2)) * SR;
         c->room = 0.6f * PF(3);
         c->decay_s = rexp(0.05f, 0.8f, PF(4));
-        c->tail_k = fm_expf(-1.0f / (c->decay_s * SR / 6.9f));
         c->snap_k = fm_expf(-1.0f / (0.010f * (1.0f - 0.85f * PF(5)) * SR / 2.3f));
-        c->human = PF(6);
+        c->curve_k = clap_curve(PV(6));
         c->att_n = 0.01f * PF(7) * SR;
         break;
     case ENG_SNARE:
@@ -379,19 +419,19 @@ static void decode(uint32_t i, ctl_t *c)
         c->att = PF(7);
         break;
     case ENG_BASS:
-        c->wave = PF(0);
-        c->cut = rexp(40.0f, 16000.0f, PF(1));
-        c->reso = PF(2);
-        c->envmod = PF(3);
-        c->decay_s = rexp(0.05f, 2.0f, PF(4));
-        c->accent = PF(5);
+        c->wave = PF(B_WAVE);
+        c->cut = rexp(40.0f, 16000.0f, PF(B_CUTOFF));
+        c->reso = PF(B_RESO);
+        c->accent = PF(B_ACCENT);
+        c->att_s = b_attack(PV(B_ATTACK));
+        c->decay_s = b_decay(PV(B_DECAY));
+        c->sus = PF(B_SUSTAIN);
+        c->rel_s = b_release(PV(B_RELEASE));
         {
-            float gs = 0.25f * PF(6) * PF(6);
+            float gs = 0.25f * PF(B_SLIDE) * PF(B_SLIDE);
             c->slide_k = gs < 0.001f ? 1.0f : 1.0f - fm_expf(-(float)CB / (gs * SR));
         }
-        c->att_n = 0.05f * PF(7) * SR;
-        c->crush_q = PV(9) ? fm_exp2f(16.0f - 12.0f * PF(9)) * 0.5f : 0.0f;
-        c->sub = PF(10);
+        c->sub = PF(B_SUB);
         break;
     }
 #undef PV
@@ -435,8 +475,8 @@ static void hit_start(uint32_t i, float vel, float semis, const ctl_t *c)
     v->f_tgt = tgt;
     v->on = 1;
     v->t = 0;
-    v->sus_s = drum_sustain[i];
-    drum_sustain[i] = 0.0f;
+    v->gate_s = drum_gate[i] < 0.0f ? 1e9f : drum_gate[i] > 0.0f ? drum_gate[i] : step_s();
+    drum_gate[i] = 0.0f;
     v->vel = vel;
     v->c_imp = v->c_noise = v->c_ping = 1.0f;
     v->ping_ph = 0.0f;
@@ -446,10 +486,10 @@ static void hit_start(uint32_t i, float vel, float semis, const ctl_t *c)
     v->fade_step = 0.0f;
     v->cnt = 0;
     v->hold = 0.0f;
-    if (c->eng == ENG_CLAP) {          /* the hands: when each starts, a little loose with HUMAN */
+    if (c->eng == ENG_CLAP) {          /* the hands: when each starts, a little loose (as hands are) */
         for (k = 0; k < 6u; k++) {
             v->burst[k] = 0.0f;
-            v->jit[k] = (float)k * c->spread * (1.0f + c->human * 0.6f * noise(v));
+            v->jit[k] = (float)k * c->spread * (1.0f + 0.15f * noise(v));
         }
         v->tail = 0.0f;
     }
@@ -530,10 +570,12 @@ static void clap_block(voice_t *v, const ctl_t *c, float *buf)
             env += v->burst[h];
             v->burst[h] *= c->snap_k;
         }
-        if (t >= last && t < last + 1.0f)
-            v->tail = c->room;
-        env += v->tail;
-        v->tail *= c->tail_k;
+        if (t >= last) {               /* the room: its tail in CURVE's shape */
+            float x = (t - last) / (c->decay_s * SR);
+            if ((k & 15u) == 0u)       /* (the shape every 16 samples, straight between) */
+                v->tail = x < 1.6f ? c->room * fm_expf(-6.9f * fm_powf(x, c->curve_k)) : 0.0f;
+            env += v->tail;
+        }
         if (c->att_n > 1.0f && t < c->att_n)
             env *= t / c->att_n;
         (void)svf(n, &v->z1, &v->z2, c->bp1, c->bp2, c->bp3, &bp);
@@ -544,7 +586,7 @@ static void clap_block(voice_t *v, const ctl_t *c, float *buf)
             v->fade = 0.0f;
     }
     v->t += CB;
-    if (v->fade <= 0.0f || ((float)v->t > last + c->decay_s * 1.2f * SR && v->burst[hands - 1u] < 0.001f))
+    if (v->fade <= 0.0f || ((float)v->t > last + c->decay_s * 1.6f * SR && v->burst[hands - 1u] < 0.001f))
         v->on = 0;
 }
 
@@ -714,16 +756,28 @@ static inline float polyblep(float t, float dt)
     return 0.0f;
 }
 
+/* BASS's envelope at t seconds: ATTACK, DECAY to SUSTAIN while the note is held, then RELEASE from where it was */
+static float b_env(const voice_t *v, const ctl_t *c, float t)
+{
+    float g = v->gate_s, e;
+    float held = t < g ? t : g;
+    e = held < c->att_s ? held / c->att_s :
+        c->sus + (1.0f - c->sus) * fm_expf(-6.9f * (held - c->att_s) / c->decay_s);
+    if (t > g)
+        e *= fm_expf(-6.9f * (t - g) / c->rel_s);
+    return e;
+}
+
 static void bass_block(voice_t *v, const ctl_t *c, float *buf)
 {
-    float t1 = (float)(v->t + CB) / SR, e1, de, e = v->amp, n1 = (float)(v->t + CB), a1, a2, a3, bp, dt, cut;
-    float acc = c->accent * (v->vel > 0.85f ? 1.0f : v->vel * 0.5f), lvl = v->vel * (0.5f + 0.5f * v->vel) * (1.0f + 0.3f * acc);
+    float t1 = (float)(v->t + CB) / SR, e1, de, e = v->amp, a1, a2, a3, bp, dt, cut;
+    /* ACCENT: the loud steps (velocity over ~70 %) brighter and louder, the more the higher; the quiet ones none */
+    float acc = c->accent * fm_clampf((v->vel - 0.6f) * 3.0f, 0.0f, 1.0f);
+    float lvl = v->vel * (0.5f + 0.5f * v->vel) * (1.0f + 0.5f * acc);
     uint32_t k;
     v->f_cur += (v->f_tgt - v->f_cur) * c->slide_k;
-    e1 = t1 <= v->sus_s ? 1.0f : fm_expf(-6.9f * (t1 - v->sus_s) / c->decay_s);   /* (tied: held first) */
-    if (c->att_n > 1.0f && n1 < c->att_n)
-        e1 = n1 / c->att_n;
-    cut = c->cut * fm_exp2f((c->envmod + acc) * 5.0f * fm_expf(-6.9f * t1 / (c->decay_s * 0.6f)));
+    e1 = b_env(v, c, t1);
+    cut = c->cut * fm_exp2f(acc * 4.0f * fm_expf(-t1 / 0.2f));   /* (the accent's sweep: up to 4 octaves, 0.2 s) */
     svf_coef(cut, 2.0f - 1.9f * c->reso, &a1, &a2, &a3);
     de = (e1 - e) * (1.0f / CB);
     dt = v->f_cur / SR;
@@ -752,8 +806,6 @@ static void bass_block(voice_t *v, const ctl_t *c, float *buf)
         }
         y = svf(y, &v->z1, &v->z2, a1, a2, a3, &bp);
         y += c->sub * fm_sin_turns(v->ph[1]) * 0.8f;
-        if (c->crush_q > 0.0f)
-            y = (float)(int)(y * c->crush_q) / c->crush_q;
         buf[k] += y * e * lvl * 0.7f * v->fade;
         e += de;
         v->fade -= v->fade_step;
@@ -762,7 +814,7 @@ static void bass_block(voice_t *v, const ctl_t *c, float *buf)
     }
     v->t += CB;
     v->amp = e1;
-    if (v->fade <= 0.0f || (e1 < 0.001f && (float)v->t > c->att_n + 64.0f))
+    if (v->fade <= 0.0f || (e1 < 0.001f && t1 > c->att_s + 0.002f && (t1 > v->gate_s || c->sus < 0.001f)))
         v->on = 0;
 }
 
@@ -804,8 +856,10 @@ float drum_shape(uint32_t inst, const uint8_t *pv, float t, float *pitch, float 
         for (j = 0; j < h; j++)
             if (t >= sp * (float)j)
                 a += fm_expf(-(t - sp * (float)j) / (sn / 2.3f));
-        if (t >= sp * (float)(h - 1u))
-            a += 0.6f * u7(pv[3]) * fm_expf(-6.9f * (t - sp * (float)(h - 1u)) / d);
+        if (t >= sp * (float)(h - 1u)) {
+            float x = (t - sp * (float)(h - 1u)) / d;
+            a += x < 1.6f ? 0.6f * u7(pv[3]) * fm_expf(-6.9f * fm_powf(x, clap_curve(pv[6]))) : 0.0f;
+        }
         return fm_minf(a, 1.0f);
     }
     case ENG_SNARE: {
@@ -849,14 +903,16 @@ float drum_shape(uint32_t inst, const uint8_t *pv, float t, float *pitch, float 
         *pitch = 1.0f;
         return fm_expf(-6.9f * (t - len) / tl);
     }
-    case ENG_BASS: {
-        float at = 0.05f * u7(pv[7]);
-        d = rexp(0.05f, 2.0f, u7(pv[4]));
-        *span = d * 1.2f + at;
-        *pitch = (u7(pv[3]) + u7(pv[5]) * 0.5f) * fm_expf(-6.9f * t / (d * 0.6f));
-        if (t < at)
-            return t / at;
-        return fm_expf(-6.9f * t / d);
+    case ENG_BASS: {                   /* (a note held BASS_SHOWN_GATE seconds, then let go) */
+        voice_t v;
+        ctl_t c;
+        c.att_s = b_attack(pv[B_ATTACK]);
+        c.decay_s = b_decay(pv[B_DECAY]);
+        c.sus = u7(pv[B_SUSTAIN]);
+        c.rel_s = b_release(pv[B_RELEASE]);
+        v.gate_s = BASS_SHOWN_GATE;
+        *span = BASS_SHOWN_GATE + c.rel_s;
+        return b_env(&v, &c, t);
     }
     }
     *span = 1.0f;
@@ -896,9 +952,17 @@ void drum_render(int32_t *lr, uint32_t n, uint32_t master_q12)
             hit_t h = hitq[hit_r % NHIT];
             drum_lock_mask[h.inst] = 0;
             lfo_step_on[h.inst] = 0;
+            if (h.held)
+                drum_gate[h.inst] = -1.0f;
             drum_trigger(h.inst, h.vel, h.semis);
             hit_r++;
         }
+        for (i = 0; i < NINST; i++)    /* a key let go: its held note goes to its release */
+            if (rel_req[i] != rel_seen[i]) {
+                rel_seen[i] = rel_req[i];
+                if (ins[i].v.on && ins[i].v.gate_s > 1e8f)
+                    ins[i].v.gate_s = (float)ins[i].v.t / SR;
+            }
         seq_block(CB);                 /* the sequencer's hits in this block */
         if ((done & 63u) == 0u)
             lfo_block(64);             /* the LFOs move every 64 samples */

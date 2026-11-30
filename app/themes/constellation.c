@@ -101,7 +101,7 @@ static void cn_panel(int32_t x, int32_t y, int32_t w, int32_t h, const char *lab
 static void cn_engine(const anim_t *a)
 {
     int32_t cx = a->x + a->w / 2, cy = a->y + a->h / 2 + 4, k;
-    float e = a->v * env_of(a->t, decay_s(a->pv)), ph = (float)(a->now % 100000u) * 0.001f;
+    float e = a->v * env_of(a->t, decay_s(a->pv, a->eng)), ph = (float)(a->now % 100000u) * 0.001f;
     uint16_t gc = GROUP_RGB[a->inst];
     switch (a->eng) {
     case ENG_MEMBRANE:                  /* a planet, its rings leaving it, smaller as the pitch falls */
@@ -180,22 +180,11 @@ static void cn_engine(const anim_t *a)
         }
         break;
     }
-    default: {                          /* BASS: an orbit, the wave against itself (more turns as the filter opens) */
-        int32_t px = 0, py = 0, nh = 1 + (int32_t)(4.0f * e) + a->pv[2] / 64;
-        for (k = 0; k <= 120; k++) {
-            float t = (float)k * 0.0523599f, sx = 0.0f, sy = 0.0f;
-            int32_t j, x, y;
-            for (j = 1; j <= nh; j++) {
-                sx += fm_sinf((float)j * t) / (float)j;
-                sy += fm_sinf((float)j * (2.0f * t + ph * 0.8f)) / (float)j;
-            }
-            x = cx + (int32_t)(sx * 40.0f);
-            y = cy + (int32_t)(sy * 18.0f);
-            if (k)
-                cv_line(px, py, x, y, mix_rgb(gc, C_BG, 0.35f + 0.65f * e));
-            px = x;
-            py = y;
-        }
+    default: {                          /* BASS: its wave as the morph makes it, a star riding the cycle */
+        int32_t sx = a->x + 30 + (int32_t)((float)(a->w - 60) * (float)((a->now / 8u) % 1000u) / 1000.0f);
+        bass_scope(a->x + 30, a->y + 10, a->w - 60, 40, a->pv[B_WAVE], mix_rgb(gc, C_BG, 0.45f + 0.55f * e), C_LINE,
+                   a->now, 1);
+        disc(sx, a->y + 30, 1 + (int32_t)(3.0f * e), C_FG);
     }
     }
 }

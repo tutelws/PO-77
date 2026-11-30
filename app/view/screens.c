@@ -145,31 +145,221 @@ static void home_foot(void)
 }
 
 /* -------------------------------------------------------------- pages --- */
+/* ENV: the envelopes over a time axis fixed for the instrument (its longest, every ENV knob at the end of its travel),
+ * its time drawn square-rooted (short hits get room, long ones still reach the right edge): DECAY moves the end.
+ * LEVEL: the loudness, a filled shape; PITCH (the engines that bend it): a dashed line; BASS: where the note is let
+ * go. Gridlines at round times. */
+static float u7v(uint32_t v) { return (float)v * (1.0f / 127.0f); }
+
+static int32_t env_x(float t, float tmax) { return 10 + (int32_t)(220.0f * fm_sqrtf(fm_clampf(t / tmax, 0.0f, 1.0f))); }
+
 static void draw_curves(uint32_t inst, const uint8_t *pv, int32_t y0, int32_t h)
 {
-    float span = 1.0f, pitch;
-    int32_t x, pax = 0, pay = 0, ppx = 0, ppy = 0;
+    static const float GRID[] = {0.01f, 0.05f, 0.1f, 0.25f, 0.5f, 1.0f, 2.0f, 4.0f, 8.0f};
+    uint8_t pmax[NPARAM];
+    float span = 1.0f, tmax = 1.0f, pitch, sp;
+    int32_t x, k, px = -1, py = 0, yb = y0 + h, eng = drum_engine[inst];
+    int has_pitch = eng == ENG_MEMBRANE || eng == ENG_SNARE || eng == ENG_TRASH || eng == ENG_RISER;
+    char t[16];
+    memcpy(pmax, pv, NPARAM);
+    for (k = 4; k < 8; k++)
+        pmax[k] = 127;
+    if (eng == ENG_BASS)
+        pmax[B_SUSTAIN] = 0;
+    (void)drum_shape(inst, pmax, 0.0f, &pitch, &tmax);
     (void)drum_shape(inst, pv, 0.0f, &pitch, &span);
-    cv_rect(8, y0 + h, 224, 1, C_LINE);
-    for (x = 0; x <= 224; x += 2) {
-        float t = span * (float)x / 224.0f, sp;
-        float a = drum_shape(inst, pv, t, &pitch, &sp);
-        int32_t ay = y0 + h - (int32_t)(fm_clampf(a, 0.0f, 1.0f) * (float)(h - 2));
-        int32_t py = y0 + h - (int32_t)(fm_clampf(pitch, 0.0f, 1.0f) * (float)(h - 2));
-        if (x) {
-            cv_line(ppx, ppy, x + 8, py, KNOB_RGB[1]);
-            cv_line(pax, pay, x + 8, ay, C_FG);
-        }
-        pax = ppx = x + 8;
-        pay = ay;
-        ppy = py;
+    {
+        int32_t last = -100;
+        for (k = 0; k < (int32_t)(sizeof GRID / sizeof GRID[0]); k++)   /* the time grid (labels where they fit) */
+            if (GRID[k] < tmax * 0.98f) {
+                int32_t gx = env_x(GRID[k], tmax);
+                cv_rect(gx, y0, 1, h, C_LINE);
+                if (gx - last >= 40 && gx < 214) {
+                    time_text(GRID[k], t);
+                    cv_text(gx + 2, yb + 2, &FONT_T, t, C_DIM);
+                    last = gx;
+                }
+            }
     }
-    cv_text(8, y0 - 14, &FONT_XS, "LEVEL", C_FG);
-    cv_text(60, y0 - 14, &FONT_XS, drum_engine[inst] == ENG_RISER ? "RISE" : drum_engine[inst] == ENG_BASS ? "FILTER" : "PITCH",
-            KNOB_RGB[1]);
+    cv_rect(10, yb, 221, 1, C_DIM);
+    for (x = 0; x <= 220; x += 2) {    /* LEVEL: filled, then its edge */
+        float tt = tmax * ((float)x / 220.0f) * ((float)x / 220.0f);
+        float a = fm_clampf(drum_shape(inst, pv, tt, &pitch, &sp), 0.0f, 1.0f);
+        int32_t ay = yb - (int32_t)(a * (float)(h - 4));
+        cv_rect(10 + x, ay, 2, yb - ay, mix_rgb(C_FG, C_BG, 0.14f));
+        if (px >= 0)
+            cv_line(px, py, 10 + x, ay, C_FG);
+        px = 10 + x;
+        py = ay;
+    }
+    if (has_pitch) {                   /* PITCH: dashed */
+        int32_t ly = -1;
+        for (x = 0; x <= 220; x += 3) {
+            float tt = tmax * ((float)x / 220.0f) * ((float)x / 220.0f);
+            int32_t qy;
+            (void)drum_shape(inst, pv, tt, &pitch, &sp);
+            qy = yb - (int32_t)(fm_clampf(pitch, 0.0f, 1.0f) * (float)(h - 4));
+            if ((x / 3) % 3 != 2 && ly >= 0)
+                cv_line(10 + x - 3, ly, 10 + x, qy, KNOB_RGB[1]);
+            ly = qy;
+        }
+    }
+    if (eng == ENG_BASS) {             /* where the note is let go */
+        int32_t gx = env_x(BASS_SHOWN_GATE, tmax);
+        for (k = y0; k < yb; k += 4)
+            cv_rect(gx, k, 1, 2, KNOB_RGB[2]);
+        cv_text(gx + 3, y0, &FONT_T, "KEY UP", KNOB_RGB[2]);
+    }
+    cv_text(10, y0 - 14, &FONT_XS, "LEVEL", C_FG);
+    if (has_pitch)
+        cv_text(60, y0 - 14, &FONT_XS, eng == ENG_RISER ? "- - RISE" : "- - PITCH", KNOB_RGB[1]);
+    time_text(span, t);               /* how long it lasts */
+    cv_text(230 - text_w(&FONT_XS, t), y0 - 14, &FONT_XS, t, C_GRAY);
 }
 
-static int page_anim(void)             /* the ENGINE / FX pages: the engine's animation, not the envelope */
+/* FX: the chain drawn under its knobs, a picture a card's width: the filter's response (FILTER and RESO, under both),
+ * the drive's curve with a wave going through it, the chorus as two voices swaying left and right; TRASH's RING a
+ * wave times a wave; BASS: SLIDE a glide between two notes, DRIVE, SUB the octave under. The moving ones move. */
+static void fx_box(int32_t k, int32_t span, int32_t *x, int32_t *w)
+{
+    *x = 4 + k * 59 + 2;
+    *w = span * 59 - 8;
+}
+
+static void fx_filter(int32_t x, int32_t y, int32_t w, int32_t h, float fhz, float reso, uint16_t c)
+{
+    float kq = 2.0f - 1.9f * reso;
+    int32_t i, py = 0, mid = y + h / 3;
+    cv_rect(x, mid, w, 1, C_LINE);     /* (0 dB) */
+    for (i = 0; i <= w; i++) {
+        float f = 20.0f * fm_powf(1000.0f, (float)i / (float)w), m = 1.0f, r, dd, db;
+        int32_t yy;
+        if (fhz != 0.0f) {
+            r = f / fm_fabsf(fhz);
+            dd = (1.0f - r * r) * (1.0f - r * r) + (kq * r) * (kq * r);
+            m = 1.0f / fm_sqrtf(dd);
+            if (fhz > 0.0f)
+                m *= r * r;
+        }
+        db = 6.0206f * fm_log2f(fm_maxf(m, 1e-4f));
+        yy = mid - (int32_t)(fm_clampf(db, -30.0f, 18.0f) * (float)h / 48.0f);
+        cv_rect(x + i, yy, 1, y + h - yy, mix_rgb(c, C_BG, 0.16f));
+        if (i)
+            cv_line(x + i - 1, py, x + i, yy, c);
+        py = yy;
+    }
+    cv_text(x, y + h + 1, &FONT_T, fhz < 0.0f ? "LOW-PASS" : fhz > 0.0f ? "HIGH-PASS" : "OPEN", C_DIM);
+}
+
+static void fx_drive(int32_t x, int32_t y, int32_t w, int32_t h, float d, uint16_t c, uint32_t now)
+{
+    float g = 1.0f + 24.0f * d * d, b = 0.25f * d, off = fm_tanhf(b), ph = (float)(now % 100000u) * 0.004f;
+    int32_t i, px = 0, py = 0, cx = x + w / 2, cy = y + h / 2;
+    cv_line(x, y + h, x + w, y, C_LINE);   /* (clean: straight) */
+    for (i = 0; i <= w; i++) {
+        float in = 2.0f * (float)i / (float)w - 1.0f;
+        float out = in + d * (0.75f * (fm_tanhf(g * in + b) - off) - in);
+        int32_t yy = cy - (int32_t)(fm_clampf(out, -1.0f, 1.0f) * (float)(h / 2));
+        if (i)
+            cv_line(px, py, x + i, yy, c);
+        px = x + i;
+        py = yy;
+    }
+    {                                  /* a wave going through: the dot on the curve */
+        float in = fm_sinf(ph), out = in + d * (0.75f * (fm_tanhf(g * in + b) - off) - in);
+        disc(cx + (int32_t)(in * (float)(w / 2)), cy - (int32_t)(fm_clampf(out, -1.0f, 1.0f) * (float)(h / 2)), 2, C_FG);
+    }
+    cv_text(x, y + h + 1, &FONT_T, d < 0.02f ? "CLEAN" : d < 0.5f ? "WARM" : "HOT", C_DIM);
+}
+
+static void fx_chorus(int32_t x, int32_t y, int32_t w, int32_t h, float a, uint16_t c, uint32_t now)
+{
+    float ph = (float)(now % 100000u) * 0.0021f;
+    int32_t cx = x + w / 2, k;
+    cv_rect(cx, y, 1, h, C_LINE);
+    cv_text(x, y, &FONT_T, "L", C_DIM);
+    cv_text(x + w - 6, y, &FONT_T, "R", C_DIM);
+    for (k = 0; k < 2; k++) {          /* the two copies: left and right, swaying half a turn apart */
+        float sw = fm_sinf(ph + (float)k * 3.14159f);
+        int32_t dx = (int32_t)(a * (float)(w / 2 - 6) * (k ? 1.0f : -1.0f) * (0.6f + 0.4f * sw));
+        int32_t yy;
+        for (yy = y + 12; yy < y + h; yy += 3) {
+            int32_t wob = (int32_t)(a * 3.0f * fm_sinf(ph * 2.0f + (float)yy * 0.3f + (float)k));
+            cv_pset(cx + dx + wob, yy, k ? c : mix_rgb(c, C_BG, 0.6f));
+        }
+        disc(cx + dx, y + h / 2 + 6, 2 + (int32_t)(2.0f * a), c);
+    }
+    disc(cx, y + h / 2 + 6, 2, C_FG);  /* (the dry one, in the middle) */
+}
+
+static void fx_ring(int32_t x, int32_t y, int32_t w, int32_t h, float a, uint16_t c, uint32_t now)
+{
+    float ph = (float)(now % 100000u) * 0.003f;
+    int32_t i, py = 0, cy = y + h / 2;
+    for (i = 0; i <= w; i++) {
+        float t = (float)i / (float)w * 12.566f, s = fm_sinf(t * 1.5f + ph);
+        float v = s * (1.0f - a + a * fm_sinf(t * 5.3f));
+        int32_t yy = cy - (int32_t)(v * (float)(h / 2 - 2));
+        if (i)
+            cv_line(x + i - 1, py, x + i, yy, c);
+        py = yy;
+    }
+}
+
+static void fx_slide(int32_t x, int32_t y, int32_t w, int32_t h, float sl, uint16_t c)
+{
+    int32_t i, py = 0, lo = y + h - 6, hi = y + 6, mid = x + w / 3;
+    float tau = 0.02f + 0.6f * sl * sl;
+    for (i = 0; i <= w; i++) {         /* one note, then the next: the pitch goes there over SLIDE's time */
+        int32_t yy = i < mid ? lo : hi + (int32_t)((float)(lo - hi) * fm_expf(-(float)(i - mid) / ((float)w * tau)));
+        if (i)
+            cv_line(x + i - 1, py, x + i, yy, c);
+        py = yy;
+    }
+    cv_text(x, y + h + 1, &FONT_T, sl < 0.02f ? "JUMP" : "GLIDE", C_DIM);
+}
+
+static void fx_sub(int32_t x, int32_t y, int32_t w, int32_t h, float a, uint16_t c)
+{
+    int32_t i, p1 = 0, p2 = 0, cy = y + h / 2;
+    for (i = 0; i <= w; i++) {
+        float t = (float)i / (float)w * 12.566f;
+        int32_t y1 = cy - (int32_t)(fm_sinf(t) * (float)(h / 4)), y2 = cy - (int32_t)(a * fm_sinf(t * 0.5f) * (float)(h / 2 - 2));
+        if (i) {
+            cv_line(x + i - 1, p1, x + i, y1, C_DIM);
+            cv_line(x + i - 1, p2, x + i, y2, c);
+        }
+        p1 = y1;
+        p2 = y2;
+    }
+    cv_text(x, y + h + 1, &FONT_T, "-1 OCT", C_DIM);
+}
+
+static void draw_fx_chain(uint32_t inst, const uint8_t *pv)
+{
+    uint32_t now = plat_ms();
+    int32_t x, w, y = 66, h = 58;
+    if (drum_engine[inst] == ENG_BASS) {
+        fx_box(0, 1, &x, &w);
+        fx_slide(x, y, w, h, u7v(pv[B_SLIDE]), KNOB_RGB[0]);
+        fx_box(1, 1, &x, &w);
+        fx_drive(x, y, w, h, u7v(pv[B_DRIVE]), KNOB_RGB[1], now);
+        fx_box(2, 1, &x, &w);
+        fx_sub(x, y, w, h, u7v(pv[B_SUB]), KNOB_RGB[2]);
+    } else {
+        fx_box(0, 2, &x, &w);
+        fx_filter(x, y, w, h, filt_hz(pv[P_FILTER]), u7v(pv[P_RESO]), KNOB_RGB[0]);
+        fx_box(2, 1, &x, &w);
+        if (drum_engine[inst] == ENG_TRASH)
+            fx_ring(x, y, w, h, u7v(pv[P_DRIVE]), KNOB_RGB[2], now);
+        else
+            fx_drive(x, y, w, h, u7v(pv[P_DRIVE]), KNOB_RGB[2], now);
+    }
+    fx_box(3, 1, &x, &w);
+    fx_chorus(x, y, w, h, u7v(pv[P_CHORUS]), KNOB_RGB[3], now);
+}
+
+static int page_anim(void)             /* the ENGINE page: the engine's animation; FX: its chain, moving */
 {
     return ui.screen == SCR_PAGE && (ui.page == PG_ENGINE || ui.page == PG_FX) && !(ui.seq_mode && ui.sel_step >= 0) &&
            TH->engine;
@@ -266,11 +456,14 @@ static void draw_page(void)
             pinfo_text(&pi, pv[p], t);
             card((int32_t)k, pi.name, t, pv[p], locks && seq_lock_get(shown(), (uint32_t)ui.sel_step, inst, p) >= 0);
         }
-        if (page_anim()) {
+        if (ui.page == PG_FX) {
+            TH_DO(panel, 2, 62, 236, 80, "");
+            draw_fx_chain(inst, pv);
+        } else if (page_anim()) {
             draw_engine(inst, pv);
         } else {
             TH_DO(panel, 2, 62, 236, 80, "");
-            draw_curves(inst, pv, 82, 58);
+            draw_curves(inst, pv, 78, 50);
         }
     }
     cv_blit(0, 34);
@@ -445,19 +638,28 @@ static void draw_pfx(void)
             cv_text(x + 4, y + 6, &FONT_XS, PFX_NAME[s], on ? C_FG : C_GRAY);
         }
     } else {                           /* PERFORMANCE FX SEQ: the recorded effects on the steps */
-        static const char *const ROW[NROW] = {"COLOR", "FILTER", "ROLL", "CHAOS"};
-        for (r = 0; r < NROW; r++) {
-            int32_t y = 10 + (int32_t)r * 26;
-            cv_text(4, y + 2, &FONT_T, ROW[r], C_GRAY);
+        for (r = 0; r < NROW; r++) {   /* a row each: the chosen one lit (its steps on the white keys), one off dark */
+            int32_t y = 8 + (int32_t)r * 30;
+            int sel = r == ui.pfx_row, off = p->fx_off >> r & 1u;
+            if (sel) {
+                cv_rect(0, y - 3, 240, 22, mix_rgb(KNOB_RGB[r], C_BG, 0.12f));
+                cv_rect(0, y - 3, 3, 22, KNOB_RGB[r]);
+            }
+            cv_text(6, y + 1, &FONT_T, PFX_ROW[r], off ? C_LINE : sel ? C_FG : C_GRAY);
+            if (off)
+                cv_text(6, y + 13, &FONT_T, "OFF", KNOB_RGB[3]);
             for (s = 0; s < NSTEP; s++) {
                 uint32_t f = p->fx[s][r].fx;
                 int32_t x = 46 + (int32_t)s * 12;
                 if (f & 0x7Fu) {
-                    uint16_t c = (f & FX_MUTE) ? C_DIM : KNOB_RGB[r];
-                    cv_rect(x, y, 10, 14, c);
+                    uint16_t c = off ? C_LINE : (f & FX_MUTE) ? C_DIM : KNOB_RGB[r];
+                    if ((f & FX_MUTE) && !off)
+                        frame(x, y, 10, 14, c);   /* (muted: an empty box) */
+                    else
+                        cv_rect(x, y, 10, 14, c);
                     t[0] = (char)('0' + (f & 0x7Fu));
                     t[1] = 0;
-                    cv_text(x + 2, y + 1, &FONT_T, t, C_BG);
+                    cv_text(x + 2, y + 1, &FONT_T, t, (f & FX_MUTE) && !off ? C_DIM : C_BG);
                 } else {
                     cv_rect(x + 4, y + 6, 2, 2, s % 4u ? C_LINE : C_GRAY);
                 }
@@ -467,8 +669,11 @@ static void draw_pfx(void)
         }
     }
     cv_blit(0, 34);
-    foot(186, held ? "K1-K4: THE EFFECT'S KNOBS" : "EDIT HELD + WHITE KEY: PLAY AN FX",
-         held ? (ui.rec ? "REC: WRITTEN ON THE STEPS" : "REC ON TO RECORD") : "WHITE: MUTE A STEP'S FX");
+    if (held || (ui.btn >> B_EDIT & 1u))
+        foot(186, held ? "K1-K4: THE EFFECT'S KNOBS" : "EDIT HELD + WHITE KEY: PLAY AN FX",
+             held ? (ui.rec ? "REC: WRITTEN ON THE STEPS" : "REC ON TO RECORD") : "WHITE: MUTE A STEP'S FX");
+    else
+        foot(186, "SELECT: ROW   WHITE: MUTE ON A STEP", "ALGO: ROW OFF / ON   EDIT HELD: PLAY");
 }
 
 /* -------------------------------------------------------------- LFO --- */
@@ -773,7 +978,8 @@ void app_frame(void)
         if (ui.redraw || ui.redraw_page || moved)
             bottom_dots();
     } else {
-        int tick = page_anim() && now - ui.anim_at >= 40u && (now - ui.hit_ms[lead_inst()] < 4000u || TH->idle_ms);
+        int tick = page_anim() && now - ui.anim_at >= 40u &&
+                   (ui.page == PG_FX || now - ui.hit_ms[lead_inst()] < 4000u || TH->idle_ms);
         if (ui.redraw) {
             char t[24];
             t[0] = 0;

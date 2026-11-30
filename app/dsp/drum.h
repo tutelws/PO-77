@@ -12,13 +12,20 @@
 
 enum { PG_ENGINE, PG_ENV, PG_FX };
 /* the parameters, page by page: [page * 4 + knob]. The names are MEMBRANE's; every engine has its own (drum_pinfo),
- * but FILTER, RESO, DRIVE and CHORUS keep their places on FX (TRASH: RING for DRIVE; BASS: DRIVE CRUSH SUB CHORUS).
+ * but FILTER, RESO, DRIVE and CHORUS keep their places on FX (TRASH: RING for DRIVE; BASS: SLIDE DRIVE SUB CHORUS,
+ * its ENV page a real ADSR: B_*).
  * CHORUS (the instrument in stereo: two moving copies, left and right) took VEL's place: a step's velocity is its
  * own (STEP EDIT, VELOCITY), else the instrument's drum_def_vel; how loud it sits is GLO's MIX (drum_level) */
 enum {
     P_TUNE, P_CLICK, P_BODY, P_MODEL,      /* ENGINE */
     P_DECAY, P_PAMT, P_PTIME, P_CURVE,     /* ENV */
     P_FILTER, P_RESO, P_DRIVE, P_CHORUS    /* FX */
+};
+/* BASS's own: a melodic instrument, its note held as long as its key (or its step and the ties after it) */
+enum {
+    B_WAVE, B_CUTOFF, B_RESO, B_ACCENT,     /* ENGINE: the wave morphs SINE > SAW > SQUARE > NOISE */
+    B_ATTACK, B_DECAY, B_SUSTAIN, B_RELEASE, /* ENV */
+    B_SLIDE, B_DRIVE, B_SUB, B_CHORUS        /* FX */
 };
 enum { MODEL_KICK, MODEL_TOM, MODEL_808 };
 enum { ENG_MEMBRANE, ENG_CLAP, ENG_SNARE, ENG_METAL, ENG_TRASH, ENG_RISER, ENG_BASS, ENG_NONE };
@@ -38,7 +45,14 @@ void drum_defaults(void);
 void drum_default_inst(uint32_t inst);
 /* main loop: queue a hit (vel 0..1, semis: transposition from the instrument's tune) */
 void drum_hit(uint32_t inst, float vel, float semis);
-extern float drum_sustain[NINST];      /* seconds the next hit holds before its decay (BASS; a tied note) */
+/* ... a key's: its note held (BASS) until drum_release */
+void drum_hit_held(uint32_t inst, float vel, float semis);
+void drum_release(uint32_t inst);
+/* the next sequencer hit's gate, seconds (BASS: its step and the ties after it), then 0: one step */
+extern float drum_gate[NINST];
+/* the BASS wave's name at v: the two it is between ("SAW>SQR"), or one */
+void drum_wave_name(uint32_t v, char *out);
+#define BASS_SHOWN_GATE 0.6f            /* the ENV page draws BASS's note held this long, then let go */
 /* audio interrupt: n stereo frames, 24-bit, MASTER's gain in Q12 */
 void drum_render(int32_t *lr, uint32_t n, uint32_t master_q12);
 void drum_silence(void);

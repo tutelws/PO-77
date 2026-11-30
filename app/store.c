@@ -5,7 +5,8 @@
  * Included by ui.c. */
 
 #define OP_MAGIC 0x3936504Fu           /* "OP69" (the name it had: kept, so its saves still load) */
-#define OP_VER 3u                     /* 2: CHORUS in VEL's place, MIX (level, pan, WIDTH); 3: IN VEL; 1, 2 load */
+#define OP_VER 4u                     /* 2: CHORUS in VEL's place, MIX (level, pan, WIDTH); 3: IN VEL; 4: BASS's ADSR,
+                                        * the FX rows off; 1..3 load */
 #define SECT 4096u
 #define WORK_A 0x97000u                /* 6 sectors each */
 #define WORK_B 0x9D000u
@@ -60,6 +61,24 @@ static void from_v1(uint8_t (*param)[NPARAM], uint8_t *level, uint8_t *pan)
         pan[i] = 64;
         param[i][P_CHORUS] = 0;
     }
+}
+
+/* versions 1..3's BASS: WAVE CUTOFF RESO ENVMOD | DECAY ACCENT SLIDE ATTACK | DRIVE CRUSH SUB CHORUS. Its parameter
+ * p where it is now (B_*), or 0xFF: gone (ENV MOD, CRUSH) */
+static const uint8_t BASS_V3[NPARAM] = {B_WAVE, B_CUTOFF, B_RESO, 0xFFu, B_DECAY, B_ACCENT, B_SLIDE, B_ATTACK,
+                                        B_DRIVE, 0xFFu, B_SUB, B_CHORUS};
+
+static void bass_v4(uint8_t *param)    /* a kit's BASS row, made over: an old one sounds near as it did */
+{
+    uint8_t o[NPARAM];
+    uint32_t p;
+    memcpy(o, param, NPARAM);
+    for (p = 0; p < NPARAM; p++)
+        if (BASS_V3[p] != 0xFFu)
+            param[BASS_V3[p]] = o[p];
+    param[B_ATTACK] = (uint8_t)(o[7] / 5u);   /* (ATTACK was up to 50 ms, now up to 1.5 s) */
+    param[B_SUSTAIN] = 0;                      /* (no sustain then: the note decayed, held or not) */
+    param[B_RELEASE] = o[4];                   /* (the release as long as the decay: it went on decaying) */
 }
 
 static uint8_t blob[BLOB_MAX] __attribute__((section(".pool")));
@@ -163,6 +182,7 @@ static uint32_t ser_project(void)      /* the project into blob (after the head'
         put(at, &b, 1);
         n = put(n, &q->nlock, 1);
         n = put(n, q->lock, (uint32_t)q->nlock * sizeof(lock_t));
+        n = put(n, &q->fx_off, 1);
     }
     return n;
 }
@@ -183,6 +203,8 @@ static int de_project(const uint8_t *d, uint32_t len, uint32_t ver)   /* a blob'
     GET(drum_param, sizeof drum_param);
     GET(drum_send, sizeof drum_send);
     GET(drum_duck, sizeof drum_duck);
+    if (ver < 4u)
+        bass_v4((uint8_t *)drum_param[I_BASS]);
     if (ver >= 2u) {
         GET(drum_level, sizeof drum_level);
         GET(drum_pan, sizeof drum_pan);
@@ -225,8 +247,31 @@ static int de_project(const uint8_t *d, uint32_t len, uint32_t ver)   /* a blob'
         if (q->nlock > NLOCK)
             return -1;
         GET(q->lock, (uint32_t)q->nlock * sizeof(lock_t));
+        if (ver >= 4u) {
+            GET(&q->fx_off, 1);
+        } else {                       /* BASS's locks where its parameters are now; ENV MOD's, CRUSH's dropped */
+            uint32_t j, w = 0;
+            for (j = 0; j < q->nlock; j++) {
+                lock_t l = q->lock[j];
+                if (l.inst == I_BASS && l.param < NPARAM) {
+                    if (BASS_V3[l.param] == 0xFFu)
+                        continue;
+                    l.param = BASS_V3[l.param];
+                }
+                q->lock[w++] = l;
+            }
+            q->nlock = (uint8_t)w;
+        }
     }
 #undef GET
+    if (ver < 4u)                      /* ... and its LFOs */
+        for (i = 0; i < NLFO; i++)
+            if (song.lfo[i].on && song.lfo[i].inst == I_BASS && song.lfo[i].param < NPARAM) {
+                if (BASS_V3[song.lfo[i].param] == 0xFFu)
+                    song.lfo[i].on = 0;
+                else
+                    song.lfo[i].param = BASS_V3[song.lfo[i].param];
+            }
     if (song.chain_len < 1u || song.chain_len > NPAT || song.bpm < 30u || song.bpm > 250u)
         return -1;
     play.pat = song.chain[0];
@@ -308,6 +353,12 @@ static void st_load_kits(void)
             from_v1(kits[i].param, kits[i].level, kits[i].pan);
             memcpy(kits[i].in_vel, drum_def_vel, sizeof kits[i].in_vel);
         }
+    }
+    if ((at == KITS_A ? a.ver : b.ver) < 4u) {   /* versions 1..3: BASS made over */
+        uint32_t i;
+        for (i = 0; i < NKIT; i++)
+            if (kits[i].used)
+                bass_v4(kits[i].param[I_BASS]);
     }
 }
 

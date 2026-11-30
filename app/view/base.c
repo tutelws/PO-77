@@ -92,8 +92,7 @@ static void pinfo_text(const pinfo_t *pi, uint32_t v, char *b)
     case K_BITS: int_text((int32_t)pi->val, b); text_cat(b, " BIT"); break;
     case K_X: text_cat(b, "/"); int_text((int32_t)pi->val, t); text_cat(b, t); break;
     case K_ONOFF: text_cat(b, pi->val > 0.0f ? "ON" : "OFF"); break;
-    case K_WAVE: text_cat(b, v < 16u ? "SUB" : v < 48u ? "SB-SAW" : v < 70u ? "SAW" : v < 100u ? "SQUARE" :
-                             v < 120u ? "SQR-NZ" : "NOISE"); break;   /* (each fits a knob's column in FONT_B) */
+    case K_WAVE: drum_wave_name(v, b); break;   /* (the morph: "SAW>SQR" between two) */
     default: pct_text(v, b);
     }
 }

@@ -20,7 +20,7 @@ Pitch: the Tune knob sets the base; ARP and a step's pitch transpose from it.
 
 ## 2.2 CLAP — 4
 - ENGINE: Tone · Hands (1–6) · Spread · Room
-- ENV: Decay · Snap · Humanize · Attack
+- ENV: Decay · Snap · Curve (the room's tail: a long soft fade ↔ held, then cut) · Attack. (Humanize was dropped in 0.17: the hands keep a fixed small looseness.)
 - FX: the basic page
 
 ## 2.3 SNARE — 5
@@ -46,10 +46,12 @@ Pitch: the Tune knob sets the base; ARP and a step's pitch transpose from it.
 - May ring longer than its step; a new hit restarts it.
 
 ## 2.7 BASS — 11
-- Morphing: Wave — far left SUB, middle saw/square, far right NOISE (an idea from the OP-1 Field).
-- ENGINE: Wave · Cutoff · Reso · Env Mod
-- ENV: Decay · Accent · Slide · Attack
-- FX: Drive · Crush · Sub · Chorus
+- A melodic instrument: its note is held as long as its key (live, ARP), or its step and the ties after it (the sequencer), then released.
+- Wave morphs continuously SINE > SAW > SQUARE > NOISE: between two the card shows both ("SW>SQ"), the ENGINE page draws the wave it makes.
+- ENGINE: Wave · Cutoff · Reso · Accent. ACCENT acts only on loud steps (velocity over ~60 %, fully at ~93 %): up to 4 octaves of filter sweep falling in 0.2 s and +50 % level; at 0, or on quiet steps, none.
+- ENV: Attack (to 1.5 s) · Decay (to 3 s) · Sustain · Release (to 3 s) — an ADSR; the ENV page draws a note held 0.6 s, "KEY UP" where it is let go.
+- FX: Slide · Drive · Sub · Chorus.
+- 0.17 (save version 4): ENV MOD and CRUSH dropped (the LO-FI send crushes); older projects and kits load with BASS's knobs, locks and LFOs moved to their new places, sustain 0 and the release as long as the decay (they sound near as they did).
 
 ## 2.8 GLO
 Pages in turn with GLO taps (GLO from elsewhere opens on MIX):

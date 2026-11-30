@@ -146,7 +146,7 @@ static void ll_meter(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t v, uin
 static void ll_engine(const anim_t *a)
 {
     int32_t cx = a->x + a->w / 2, cy = a->y + a->h / 2 + 4, k;
-    float e = a->v * env_of(a->t, decay_s(a->pv)), ph = (float)(a->now % 100000u) * 0.001f;
+    float e = a->v * env_of(a->t, decay_s(a->pv, a->eng)), ph = (float)(a->now % 100000u) * 0.001f;
     uint16_t gc = GROUP_RGB[a->inst];
     switch (a->eng) {
     case ENG_MEMBRANE: {                /* a lamp on its cord, swinging from the hit; its light on the floor */
@@ -215,17 +215,12 @@ static void ll_engine(const anim_t *a)
         }
         break;
     }
-    default: {                          /* BASS: the floor, its boards moving with the note */
-        int32_t x, row;
-        for (row = 0; row < 4; row++) {
-            int32_t py = 0, by = a->y + 26 + row * 14;
-            for (x = a->x + 4; x < a->x + a->w - 4; x += 4) {
-                int32_t fy = by + (int32_t)((2.0f + 8.0f * e) * fm_sinf((float)x * (0.05f + 0.01f * (float)row) + ph * 3.0f));
-                if (x > a->x + 4)
-                    cv_line(x - 4, py, x, fy, scale_rgb(gc, 0.2f + 0.8f * e - 0.15f * (float)row));
-                py = fy;
-            }
-        }
+    default: {                          /* BASS: its wave, warm, and a glow under it as it sounds */
+        int32_t x;
+        for (x = a->x + 30; x < a->x + a->w - 30; x += 6)
+            cv_rect(x, a->y + 54, 3, 1, scale_rgb(LL_WARM, 0.1f + 0.4f * e));
+        bass_scope(a->x + 30, a->y + 10, a->w - 60, 40, a->pv[B_WAVE], scale_rgb(gc, 0.35f + 0.65f * e), C_LINE,
+                   a->now, 1);
     }
     }
 }

@@ -1,0 +1,80 @@
+# the pages' pictures: ENV's envelopes on a fixed time axis, FX's chain; BASS's ADSR and its wave's morph
+wait 700
+tapkey b0
+wait 30
+tap ENV
+wait 30
+shot env_kick.png
+tap FX
+wait 30
+shot fx_kick.png
+tapkey b3
+wait 30
+tap ENV
+wait 30
+shot env_clap.png
+tap FX
+wait 30
+shot fx_clap.png
+tapkey b4
+wait 30
+tap ENV
+wait 30
+shot env_snare.png
+tap FX
+wait 30
+shot fx_snare.png
+tapkey b5
+wait 30
+tap ENV
+wait 30
+shot env_hat.png
+tap FX
+wait 30
+shot fx_hat.png
+tapkey b8
+wait 30
+tap ENV
+wait 30
+shot env_lofi.png
+tap FX
+wait 30
+shot fx_lofi.png
+tapkey b9
+wait 30
+tap ENV
+wait 30
+shot env_riser.png
+tap FX
+wait 30
+shot fx_riser.png
+tapkey b10
+wait 30
+tap ENV
+wait 30
+shot env_bass.png
+tap FX
+wait 30
+shot fx_bass.png
+tapkey b0
+tap ENV
+wait 30
+turn K1 40 5
+wait 30
+shot env_kick_long.png
+tapkey b10
+tap SEL
+wait 30
+expect bparam0 40
+turn K1 20 5
+wait 30
+shot bass_morph.png
+turn K1 -60 5
+wait 30
+expect bparam0 0
+tap ENV
+wait 30
+turn K3 80 5
+wait 30
+expect bparam6 80
+shot env_bass_sus.png

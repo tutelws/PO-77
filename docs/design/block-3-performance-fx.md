@@ -12,7 +12,7 @@ Status: agreed 2026-11-26.
 ## 3.2 Recording, mute, overwrite
 - EDIT + REC: effects are recorded onto the steps. Recording over a step replaces its effect entirely and clears its MUTE.
 - Without REC — a pure jam, nothing is saved or changed.
-- Tap EDIT — the "PERFORMANCE FX SEQ" screen: the dots with effects; a tap mutes/unmutes.
+- Tap EDIT — the "PERFORMANCE FX SEQ" screen: a row of steps per effect row (COLOR, FILTER, ROLL, CHAOS). SELECT chooses the row; a white key mutes / unmutes that row's effect on the step (the other rows' stay; muted: an empty box); ALGORITHM turns the whole row off in this pattern (nothing of it plays; "OFF" under its name), or on again. The white keys' lights show the chosen row.
 - No separate erase of effects: mute + overwrite.
 
 ## 3.3 Effects (white keys)

@@ -52,6 +52,23 @@ tap EDIT
 wait 30
 expect screen 4
 shot p_seq.png
+# SELECT: the row; a white key mutes its effect on a step (that row's only); ALGORITHM: the row off / on
+turn SELECT 2
+wait 20
+expect pfxrow 2
+tapkey w8
+tapkey w9
+wait 30
+turn ALGO 1
+wait 30
+expect fxoff 4
+shot p_seq_row.png
+turn ALGO 1
+wait 30
+expect fxoff 0
+turn SELECT -2
+wait 20
+expect pfxrow 0
 tap EDIT
 wait 30
 expect screen 0

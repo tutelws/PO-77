@@ -36,6 +36,7 @@ static struct {
     uint8_t pfx_from;                  /* the screen PERF FX SEQ was opened from */
     uint8_t lane;                      /* HOME / SEQ: the send whose lane is shown, until when */
     uint32_t lane_until;
+    uint8_t pfx_row;                   /* PERF FX SEQ: the row SELECT chose (its steps muted on the white keys) */
     uint8_t cur;                       /* ARP in SEQ: the step a note goes to (SELECT moves it, ALGORITHM erases) */
     int8_t ent_step;                   /* ... the step the last note went to (SELECT with its key held: ties) */
     uint32_t erase_at;
@@ -370,9 +371,10 @@ static void arp_erase(int32_t d)       /* ALGORITHM in ARP + SEQ: the eraser, th
     ui.redraw_page = 1;
 }
 
-static void play_inst(uint32_t inst)   /* a black key (or ARP's key): heard now, recorded when REC records */
+static void play_inst(uint32_t inst)   /* a black key (or ARP's key): heard now (BASS: held while the key is),
+                                        * recorded when REC records */
 {
-    drum_hit(inst, vel_of(inst), (float)ui.semis[inst]);
+    drum_hit_held(inst, vel_of(inst), (float)ui.semis[inst]);
     if (ui.rec && play.playing && !ui.seq_mode)
         live_record(inst);
 }
@@ -450,22 +452,27 @@ static void pfx_knob(uint32_t k, int32_t d)
     ui.redraw_page = 1;
 }
 
-static void pfx_step_mute(uint32_t s)  /* PERFORMANCE FX SEQ: a step tapped mutes its effects, or unmutes them */
+static const char *const PFX_ROW[NROW] = {"COLOR", "FILTER", "ROLL", "CHAOS"};
+
+static void pfx_step_mute(uint32_t s)  /* PERFORMANCE FX SEQ: a step tapped mutes the chosen row's effect on it, or
+                                        * unmutes it (the other rows' stay as they are) */
 {
-    fxstep_t *f = shown()->fx[s];
-    uint32_t r, any = 0, live = 0;
-    for (r = 0; r < NROW; r++)
-        if (f[r].fx & 0x7Fu) {
-            any = 1;
-            live |= !(f[r].fx & FX_MUTE);
-        }
-    if (!any)
+    fxstep_t *f = &shown()->fx[s][ui.pfx_row];
+    if (!(f->fx & 0x7Fu))
         return;
     undo_push(seq_shown());
-    for (r = 0; r < NROW; r++)
-        if (f[r].fx & 0x7Fu)
-            f[r].fx = (uint8_t)(live ? f[r].fx | FX_MUTE : f[r].fx & ~FX_MUTE);
-    say_int(live ? "FX MUTED" : "FX ON", (int32_t)s + 1, 0);
+    f->fx ^= FX_MUTE;
+    say_int((f->fx & FX_MUTE) ? "FX MUTED" : "FX ON", (int32_t)s + 1, 0);
+    ui.redraw_page = 1;
+}
+
+static void pfx_row_toggle(void)       /* PERFORMANCE FX SEQ, ALGORITHM: the chosen row off in this pattern, or on */
+{
+    pattern_t *p = shown();
+    undo_push(seq_shown());
+    p->fx_off ^= (uint8_t)(1u << ui.pfx_row);
+    app_say(PFX_ROW[ui.pfx_row], (p->fx_off >> ui.pfx_row & 1u) ? "OFF" : "ON");
+    ui.redraw_page = 1;
 }
 
 /* -------------------------------------------------------------------- LFO --- */
@@ -794,16 +801,15 @@ static void lights(void)
                 dk |= 1u << WHITE[i];
         }
         bk |= 1u << BLACK[ui.inst];
-    } else if (ui.screen == SCR_PFX) { /* the effects' steps: dim, muted ones mid */
+    } else if (ui.screen == SCR_PFX) { /* the chosen row's effects' steps: dim, muted ones mid */
         for (i = 0; i < NSTEP; i++) {
-            uint32_t r, on = 0, muted = 0;
-            for (r = 0; r < NROW; r++)
-                if (p->fx[i][r].fx & 0x7Fu) {
-                    if (p->fx[i][r].fx & FX_MUTE)
-                        muted = 1;
-                    else
-                        on = 1;
-                }
+            uint32_t f = p->fx[i][ui.pfx_row].fx, on = 0, muted = 0;
+            if (f & 0x7Fu) {
+                if (f & FX_MUTE)
+                    muted = 1;
+                else
+                    on = 1;
+            }
             if (on)
                 dk |= 1u << WHITE[i];
             else if (muted)
@@ -1432,6 +1438,14 @@ static void input(void)
             if (WHITE[i] == k)
                 white_key(i);
     }
+    for (k = 0; k < NKEYS; k++)        /* a played key let go: its note (BASS) to its release */
+        if ((ui.keys & ~keys) >> k & 1u) {
+            if (ui.arp && (int)k == ui.arp_key)
+                drum_release(ui.inst);
+            for (i = 0; i < NINST; i++)
+                if (BLACK[i] == k && !ui.arp)
+                    drum_release(i);
+        }
     for (k = 0; k < NSTEP; k++)        /* an effect's key let go; in SEQ, a step */
         if ((ui.keys & ~keys) >> WHITE[k] & 1u) {
             pfx_release(k);
@@ -1513,7 +1527,10 @@ static void input(void)
         for (i = 0; i < NINST; i++)
             if (keys >> BLACK[i] & 1u)
                 held |= 1u << i;
-        if (ui.arp && ui.seq_mode) {  /* ARP in SEQ: the cursor */
+        if (ui.screen == SCR_PFX && !(btn >> B_EDIT & 1u) && !(btn >> B_SEQ & 1u)) {   /* PERF FX SEQ: the row */
+            ui.pfx_row = (uint8_t)clamp((int32_t)ui.pfx_row + d, 0, NROW - 1);
+            ui.redraw_page = 1;
+        } else if (ui.arp && ui.seq_mode) {  /* ARP in SEQ: the cursor */
             if (!arp_tie(d)) {
                 ui.cur = (uint8_t)(((int32_t)ui.cur + d % (int32_t)NSTEP + (int32_t)NSTEP) % (int32_t)NSTEP);
                 ui.ent_step = -1;
@@ -1566,8 +1583,11 @@ static void input(void)
             say_int("BPM", song.bpm, 0);
         }
     }
-    if ((d = plat_enc(EN_ALGO)) != 0) {       /* ALGORITHM: the swing; in ARP + SEQ, the eraser */
-        if (ui.arp && ui.seq_mode) {
+    if ((d = plat_enc(EN_ALGO)) != 0) {       /* ALGORITHM: the swing; in ARP + SEQ, the eraser; PERF FX SEQ: the
+                                               * row on / off */
+        if (ui.screen == SCR_PFX && !(btn >> B_EDIT & 1u)) {
+            pfx_row_toggle();
+        } else if (ui.arp && ui.seq_mode) {
             arp_erase(d);
         } else {
             song.swing = (uint8_t)clamp(song.swing + d, 50, 75);
@@ -1670,6 +1690,11 @@ int app_expect(const char *what, int *got)
         *got = send_at(p, (uint32_t)arg2(what + 4, 0) % NSTEP, (uint32_t)arg2(what + 4, 1) % NINST,
                        (uint32_t)arg2(what + 4, 2) % NSEND);
     else if (!strcmp(what, "cur")) *got = ui.cur;
+    else if (!strcmp(what, "pfxrow")) *got = ui.pfx_row;
+    else if (!strcmp(what, "fxoff")) *got = p->fx_off;
+    else if (!strncmp(what, "fxmute", 6))     /* fxmuteS.R: the row's effect on step S muted */
+        *got = (p->fx[arg2(what + 6, 0) % NSTEP][arg2(what + 6, 1) % NROW].fx & FX_MUTE) ? 1 : 0;
+    else if (!strncmp(what, "bparam", 6)) *got = drum_param[I_BASS][atoi(what + 6) % NPARAM];
     else if (!strncmp(what, "pitch", 5)) *got = p->n[arg2(what + 5, 0) % NSTEP][arg2(what + 5, 1) % NINST].pitch;
     else if (!strcmp(what, "rec")) *got = ui.rec;
     else if (!strcmp(what, "seqmode")) *got = ui.seq_mode;

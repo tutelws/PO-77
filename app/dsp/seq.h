@@ -34,7 +34,9 @@ typedef struct {
 typedef struct {
     step_t n[NSTEP][NINST];
     fxstep_t fx[NSTEP][NROW];
-    uint8_t nlock, rsv[3];
+    uint8_t nlock;
+    uint8_t fx_off;                    /* the Performance FX rows turned off in this pattern (bit: row) */
+    uint8_t rsv[2];
     lock_t lock[NLOCK];
 } pattern_t;
 

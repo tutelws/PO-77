@@ -213,14 +213,13 @@ static void fire(uint32_t pat, uint32_t step, uint32_t inst, float len)
     uint32_t i, mask = 0;
     if (!(n->flags & N_ON) || (n->flags & (N_MUTE | N_TIE)) || (song.mute >> inst & 1u))
         return;                        /* (a tie: the note before is still held) */
-    {                                  /* the ties after it: held through them, then its decay */
+    {                                  /* the gate: its step and the ties after it (then BASS's release) */
         uint32_t j = step + 1u, nt = 0;
         while (j < NSTEP && (song.pat[pat].n[j][inst].flags & N_TIE)) {
             nt++;
             j++;
         }
-        if (nt)
-            drum_sustain[inst] = (float)(nt + 1u) * len * (1.0f / 44100.0f);
+        drum_gate[inst] = (float)(nt + 1u) * len * (1.0f / 44100.0f);
     }
     if (skip_pat[inst] == (int)pat && skip_step[inst] == (int)step) {   /* just played live: not twice */
         skip_pat[inst] = -1;
@@ -277,7 +276,7 @@ static void load_step_fx(void)         /* the playing step's recorded Performanc
     uint32_t r, j;
     for (r = 0; r < NROW; r++) {
         const fxstep_t *f = &p->fx[play.step][r];
-        if ((f->fx & 0x7Fu) && !(f->fx & FX_MUTE)) {
+        if ((f->fx & 0x7Fu) && !(f->fx & FX_MUTE) && !(p->fx_off >> r & 1u)) {   /* (a row off: none of it) */
             for (j = 0; j < 4u; j++)
                 pfx_step[r].v[j] = f->v[j];
             pfx_step[r].fx = f->fx & 0x7Fu;

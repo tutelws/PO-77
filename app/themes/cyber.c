@@ -356,7 +356,7 @@ static void cy_home(const look_t *l, uint32_t now)
 static void cy_engine(const anim_t *a)
 {
     int32_t cx = a->x + a->w / 2, cy = a->y + a->h / 2 + 4, k, y0 = a->y, ph_ = a->h;
-    float e = a->v * env_of(a->t, decay_s(a->pv)), f = a->t * 20.0f;   /* (f: the mock's frames, 50 ms each) */
+    float e = a->v * env_of(a->t, decay_s(a->pv, a->eng)), f = a->t * 20.0f;   /* (f: the mock's frames, 50 ms each) */
     uint32_t seed;
     char t[12];
     switch (a->eng) {
@@ -455,37 +455,9 @@ static void cy_engine(const anim_t *a)
         cv_rect(a->x + a->w - 10, y0 + ph_ - 6 - lv, 5, lv, CY_YELLOW);
         break;
     }
-    default: {                          /* BASS: the waves listed, the chosen lit; the scope an X-Y figure; RESO a bar */
-        static const char *const WV[5] = {"NOISE", "SQR", "SAW", "SB-S", "SUB"};
-        uint32_t w = a->pv[0], ch = w < 16u ? 4u : w < 48u ? 3u : w < 70u ? 2u : w < 120u ? 1u : 0u;
-        int32_t i, j, px = 0, py = 0, nh = 1 + (int32_t)(5.0f * e), h;
-        for (i = 0; i < 5; i++) {
-            int32_t y = y0 + 14 + i * 13;
-            if ((uint32_t)i == ch) {
-                cv_rect(a->x + 4, y - 1, 38, 13, CY_CYAN);
-                cv_text(a->x + 7, y - 1, &FONT_T, WV[i], C_BG);
-            } else {
-                cv_text(a->x + 7, y - 1, &FONT_T, WV[i], CY_CYAN_D);
-            }
-        }
-        cv_rect(a->x + 48, y0 + 14, 1, ph_ - 18, CY_CYAN_D);
-        for (i = 0; i < 3; i++)
-            cv_rect(a->x + 70 + i * 56, y0 + 6, 1, ph_ - 18, CY_RED_DD);
-        for (i = 0; i <= 100; i++) {
-            float ph = (float)i * 0.0628319f, sx = 0.0f, sy = 0.0f;
-            int32_t x, y;
-            for (j = 1; j <= nh; j++) {
-                sx += fm_sinf((float)j * ph) / (float)j;
-                sy += fm_sinf((float)j * (2.0f * ph + f * 0.25f)) / (float)j;
-            }
-            x = cx + 6 + (int32_t)(sx * 0.6f * 52.0f);
-            y = cy - 4 + (int32_t)(sy * 0.6f * 24.0f);
-            if (i)
-                cv_line(px, py, x, y, CY_CYAN);
-            px = x;
-            py = y;
-        }
-        h = (int32_t)((uint32_t)(ph_ - 14) * a->pv[2] / 127u);
+    default: {                          /* BASS: the wave the morph makes, its four on a line; RESO a bar */
+        int32_t h = (int32_t)((uint32_t)(ph_ - 14) * a->pv[B_RESO] / 127u);
+        bass_scope(a->x + 10, y0 + 14, a->w - 46, 38, a->pv[B_WAVE], e > 0.3f ? CY_YELLOW : CY_CYAN, CY_CYAN_D, a->now, 1);
         cv_rect(a->x + a->w - 22, y0 + ph_ - 4 - h, 18, h, CY_RED);
         cv_text(a->x + a->w - 4 - text_w(&FONT_T, "RES"), y0 + 2, &FONT_T, "RES", CY_RED);
     }
