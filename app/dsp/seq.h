@@ -12,7 +12,8 @@
 #define NLOCK 96                       /* parameter locks per pattern */
 #define MICRO_MAX 99                   /* a step's OFFSET: -99 .. +99 % of a step (to the next one's edge) */
 
-enum { N_ON = 1u, N_MUTE = 2u, N_TIE = 4u };   /* step_t.flags (N_MUTE: no longer set; N_TIE: the note before goes on) */
+enum { N_ON = 1u, N_MUTE = 2u, N_TIE = 4u, N_VG = 8u };   /* step_t.flags (N_MUTE: no longer set; N_TIE: the note
+                                        * before goes on; N_VG: the VELOCITY screen's timing is in its OFFSET) */
 typedef struct {
     uint8_t flags;
     uint8_t vel;                       /* 0: the instrument's VEL knob; 1..127 its own */
@@ -31,6 +32,15 @@ typedef struct {
     uint8_t step, inst, param, val;
 } lock_t;
 
+typedef struct {                       /* the VELOCITY screen's settings of an instrument in a pattern (kept, shown again) */
+    uint8_t on;                        /* applied at least once */
+    uint8_t shape, lv[3];              /* the shape, its low / mid / high velocities */
+    int8_t shift;                      /* RUSHING (< 0) OR DRAGGING (> 0), % of a step */
+    uint8_t human;                     /* HUMANIZE: up to this % of a step either way */
+    uint8_t rsv;
+    uint16_t seed;                     /* HUMANIZE's draw */
+} vgset_t;
+
 typedef struct {
     step_t n[NSTEP][NINST];
     fxstep_t fx[NSTEP][NROW];
@@ -38,6 +48,7 @@ typedef struct {
     uint8_t fx_off;                    /* the Performance FX rows turned off in this pattern (bit: row) */
     uint16_t mute;                     /* the instruments muted in this pattern (SEQ + black keys) */
     lock_t lock[NLOCK];
+    vgset_t vg[NINST];
 } pattern_t;
 
 /* an LFO on an instrument's parameter: on the whole instrument (step 0xFF), or on one step of one pattern (while

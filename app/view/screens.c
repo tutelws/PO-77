@@ -955,15 +955,22 @@ static void draw_vel(void)
         card(k, LV[3 - k], t, vg.lv[3 - k], 0);
     }
     cv_text(8, 60, &FONT_S, VSHAPE_NAME[vg.shape], KNOB_RGB[0]);
-    for (s = 0; s < (int32_t)NSTEP; s++) {     /* the shape as dots (OP-1 Field style); the hits lit */
+    for (s = 0; s < (int32_t)NSTEP; s++) {     /* the shape as dots (OP-1 Field style): a hit that has the shape's
+                                                 * velocity filled, one whose velocity was changed since a ring; under
+                                                 * each hit, where it now plays (its OFFSET, a step 14 px) */
+        const step_t *n = &song.pat[vg.pat].n[s][vg.inst];
         int32_t cx = 16 + s * 14, lv = VSHAPE[vg.shape][s] - '0';
-        int hit = vg.was[s].flags & N_ON;
+        int hit = n->flags & N_ON, follows = hit && n->vel == vg.lv[lv];
         uint16_t c = hit ? KNOB_RGB[3 - lv] : C_LINE;
-        disc(cx, 96, 2 + lv * 2, c);
-        if (!hit)
-            disc(cx, 96, lv * 2, C_BG);
+        disc(cx, 92, 2 + lv * 2, c);
+        if (!follows)
+            disc(cx, 92, lv * 2, C_BG);
+        if (hit) {
+            cv_rect(cx, 104, 1, 3, C_LINE);
+            cv_rect(cx + n->micro * 7 / 50 - 1, 103, 3, 5, n->micro ? C_FG : C_GRAY);
+        }
         if (play.playing && play.pat == vg.pat && (uint32_t)s == play.step)
-            cv_rect(cx - 5, 107, 10, 2, C_HIT);
+            cv_rect(cx - 5, 110, 10, 2, C_HIT);
     }
     t[0] = 0;                          /* RUSHING OR DRAGGING?! */
     if (!vg.shift) {
@@ -993,6 +1000,8 @@ static void draw_vel(void)
         text_cat(t, "OFF");
     }
     cv_text(8, 132, &FONT_XS, t, vg.human ? KNOB_RGB[2] : C_GRAY);
+    cv_rect(150, 138, 80, 1, C_LINE);  /* (0 .. 48 %, from the left) */
+    cv_rect(150, 137, vg.human * 80 / 48, 3, KNOB_RGB[2]);
     cv_blit(0, 34);
     foot(186, "SELECT: RUSH / DRAG   ALGO: HUMANIZE", "OCT+: APPLY   OCT-: CANCEL   K1: SHAPE");
 }

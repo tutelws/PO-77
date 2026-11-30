@@ -5,8 +5,8 @@
  * Included by ui.c. */
 
 #define OP_MAGIC 0x3936504Fu           /* "OP69" (the name it had: kept, so its saves still load) */
-#define OP_VER 7u                     /* 2: CHORUS in VEL's place, MIX (level, pan, WIDTH); 3: IN VEL; 4: BASS's ADSR,
-                                        * the FX rows off; 5: OFFSET in % (was 24ths); 6: the DRIVE send and its GLO page; 7: mutes per pattern;
+#define OP_VER 8u                     /* 2: CHORUS in VEL's place, MIX (level, pan, WIDTH); 3: IN VEL; 4: BASS's ADSR,
+                                        * the FX rows off; 5: OFFSET in % (was 24ths); 6: the DRIVE send and its GLO page; 7: mutes per pattern; 8: the VELOCITY screen's settings per instrument and pattern (N_VG);
                                         * 1..5 load */
 #define SECT 4096u
 #define WORK_A 0x97000u                /* 6 sectors each */
@@ -194,6 +194,19 @@ static uint32_t ser_project(void)      /* the project into blob (after the head'
         n = put(n, q->lock, (uint32_t)q->nlock * sizeof(lock_t));
         n = put(n, &q->fx_off, 1);
         n = put(n, &q->mute, 2);
+        cnt = 0;                       /* the VELOCITY screen's settings, those applied */
+        at = n;
+        n = put(n, &b, 1);
+        for (i = 0; i < NINST; i++)
+            if (q->vg[i].on) {
+                const vgset_t *g = &q->vg[i];
+                uint8_t e[9] = {(uint8_t)i, g->shape, g->lv[0], g->lv[1], g->lv[2], (uint8_t)g->shift, g->human,
+                                (uint8_t)g->seed, (uint8_t)(g->seed >> 8)};
+                n = put(n, e, 9);
+                cnt++;
+            }
+        b = (uint8_t)cnt;
+        put(at, &b, 1);
     }
     return n;
 }
@@ -252,7 +265,7 @@ static int de_project(const uint8_t *d, uint32_t len, uint32_t ver)   /* a blob'
             GET(e, 7);
             if (e[0] < NSTEP && e[1] < NINST) {
                 step_t *s = &q->n[e[0]][e[1]];
-                s->flags = (uint8_t)(e[2] & (N_ON | N_TIE));   /* (a step mute of earlier versions dropped) */
+                s->flags = (uint8_t)(e[2] & (ver >= 8u ? N_ON | N_TIE | N_VG : N_ON | N_TIE));   /* (a step mute of earlier versions dropped) */
                 s->vel = e[3];
                 s->pitch = (int8_t)e[4];
                 s->micro = ver >= 5u ? (int8_t)e[5] : (int8_t)((int32_t)(int8_t)e[5] * 100 / 24);   /* (24ths before) */
@@ -291,6 +304,24 @@ static int de_project(const uint8_t *d, uint32_t len, uint32_t ver)   /* a blob'
         }
         if (ver >= 7u)
             GET(&q->mute, 2);
+        if (ver >= 8u) {
+            GET(&c, 1);
+            for (cnt = 0; cnt < c; cnt++) {
+                uint8_t g[9];
+                GET(g, 9);
+                if (g[0] < NINST) {
+                    vgset_t *v = &q->vg[g[0]];
+                    v->on = 1;
+                    v->shape = g[1];
+                    v->lv[0] = g[2];
+                    v->lv[1] = g[3];
+                    v->lv[2] = g[4];
+                    v->shift = (int8_t)g[5];
+                    v->human = g[6];
+                    v->seed = (uint16_t)(g[7] | g[8] << 8);
+                }
+            }
+        }
     }
 #undef GET
     if (ver < 4u)                      /* ... and its LFOs */

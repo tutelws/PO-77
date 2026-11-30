@@ -1852,6 +1852,7 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "bpm")) *got = song.bpm;
     else if (!strcmp(what, "swing")) *got = song.swing;
     else if (!strcmp(what, "human")) *got = vg.human;
+    else if (!strcmp(what, "vshift")) *got = vg.shift;
     else if (!strcmp(what, "mute")) *got = shown()->mute;
     else if (!strcmp(what, "undo")) *got = (int)undo_n;
     else if (!strcmp(what, "nlock")) *got = p->nlock;

@@ -67,9 +67,10 @@ static void cy_header(const char *right, uint16_t rc)
             cv_text(x + 8, 10, &FONT_T, "MUTED", CY_YELLOW);
         end = w + 14 + 8;
         rc = rc == C_GRAY ? CY_RED : rc;
-        if (home)                      /* HOME: no title here: BREACHING BLACKWALL is on the line under (cy_status) */
-            ;
-        else if (236 - text_w(&FONT_B, right) > end)
+        if (home) {                    /* HOME: BREACHING BLACKWALL, top right */
+            if (236 - text_w(&FONT_T, "BREACHING BLACKWALL") > end)
+                cv_text(236 - text_w(&FONT_T, "BREACHING BLACKWALL"), 4, &FONT_T, "BREACHING BLACKWALL", CY_RED);
+        } else if (236 - text_w(&FONT_B, right) > end)
             cv_text(236 - text_w(&FONT_B, right), 6, &FONT_B, right, rc);
         else if (236 - text_w(&FONT_XS, right) > end)
             cv_text(236 - text_w(&FONT_XS, right), 9, &FONT_XS, right, rc);
@@ -99,9 +100,6 @@ static void cy_status(int32_t y)
         cv_rect(198, y + 3, 36, 14, CY_YELLOW);
         cv_text(203, y + 3, &FONT_XS, "REC", C_BG);
     }
-    if (ui.screen == SCR_HOME && !(ui.btn >> B_EDIT & 1u) && !fx_any())   /* HOME, whatever the instrument */
-        cv_text((ui.rec ? 194 : 236) - text_w(&FONT_T, "BREACHING BLACKWALL"), y + 5, &FONT_T, "BREACHING BLACKWALL",
-                CY_RED);
 }
 
 static void cy_dots(int32_t y)

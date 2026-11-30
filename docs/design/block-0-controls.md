@@ -122,10 +122,10 @@ The black keys choose and play an instrument from any menu but ARP.
 - No free slot — nothing happens.
 
 ## 0.13 VELOCITY (SAVE)
-- Works on the current instrument in the pattern being edited; goes through all its hits.
-- K1 — the shape (a pattern of levels): ACCENT 4, OFFBEAT, BACKBEAT, EIGHTHS, GHOSTS, HALF TIME, 3-3-2, GALLOP, CRESCENDO, FADE, SWELL, HUMANIZE, FLAT. Shown as dots, as in the OP-1 Field's sequencer: size = level, coloured where there is a hit.
+- Works on the current instrument in the pattern being edited; goes through all its hits. Its settings (shape, levels, RUSHING OR DRAGGING, HUMANIZE) are kept with that instrument in that pattern (0.37, saved) and the screen opens on them, as applied: so the timing can always be brought back to on time. The hits it timed carry a mark; their OFFSET is taken apart into their own and the screen's, the screen's put back as it is turned (an OFFSET changed in STEP EDIT stays the hit's own). A hit added later is not timed until the screen is applied again.
+- K1 — the shape (a pattern of levels): ACCENT 4, OFFBEAT, BACKBEAT, EIGHTHS, GHOSTS, HALF TIME, 3-3-2, GALLOP, CRESCENDO, FADE, SWELL, HUMANIZE, FLAT. Shown as dots, as in the OP-1 Field's sequencer: size = level, coloured where there is a hit; filled where the hit has the shape's velocity, a ring where its velocity was changed since (it no longer follows the screen: turning K1–K4 brings every hit back to the shape). Under each hit a tick shows where it now plays (its OFFSET).
 - K2 / K3 / K4 — the velocity of the HIGH / MID / LOW levels (127 / 85 / 45 by default, remembered between visits).
-- SELECT — "RUSHING OR DRAGGING?!": all the instrument's hits moved off the beat, −48 … +48 % of a step, 4 % a detent (on top of their own OFFSET).
+- SELECT — "RUSHING OR DRAGGING?!": the instrument played ahead of the beat or laid back, −48 … +48 %, 4 % a detent (on top of their own OFFSET). A feel, not a shift of everything: drummers push or lay back the strong beats (the backbeat) while the small notes stay near the grid, so a hit on a beat takes it whole, an eighth between beats 60 %, a sixteenth 25 %.
 - ALGORITHM — HUMANIZE (0.36), under RUSHING OR DRAGGING: each hit moved by a random amount, up to ±0 … 48 % of a step (2 % a detent), around where RUSHING / DRAGGING put it (on top of its own OFFSET). Each hit's draw is kept while the screen is open (turning scales it); applying writes it into the hits' OFFSET, so it can be edited after.
 - Changes are heard at once. OCT+ applies, OCT− cancels, with no dialog, back to the previous screen. Leaving with another button or choosing another instrument asks "APPLY VELOCITY?".
 - What was applied is undone with one UNDO.

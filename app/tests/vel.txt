@@ -108,3 +108,37 @@ turn K1 -7 10
 key w4 up
 wait 30
 expect micro4.0 -3
+# the settings are kept with the kick in this pattern and shown again; brought back to on time (the hits' own OFFSET
+# stays: step 4's -7 from STEP EDIT)
+tap HOME
+wait 30
+tap SAVE
+wait 30
+expect vshift 4
+turn SELECT -1 10
+wait 30
+expect vshift 0
+expect micro0.0 0
+expect micro4.0 -7
+tap OCT+
+wait 30
+# DRAGGING is a feel: a beat takes it whole, an eighth 60 %, a sixteenth 25 %
+tap REC
+tapkey w1
+tap REC
+tap SAVE
+wait 30
+turn SELECT 5 10
+wait 30
+expect micro0.0 20
+expect micro2.0 12
+expect micro1.0 5
+shot vel_state.png
+tap OCT+
+wait 3500
+reboot
+wait 700
+tap SAVE
+wait 30
+expect vshift 20
+expect micro2.0 12
