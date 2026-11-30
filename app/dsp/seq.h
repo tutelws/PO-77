@@ -12,8 +12,7 @@
 #define NLOCK 96                       /* parameter locks per pattern */
 #define MICRO_MAX 99                   /* a step's OFFSET: -99 .. +99 % of a step (to the next one's edge) */
 
-enum { N_ON = 1u, N_MUTE = 2u, N_TIE = 4u, N_VG = 8u };   /* step_t.flags (N_MUTE: no longer set; N_TIE: the note
-                                        * before goes on; N_VG: the VELOCITY screen's timing is in its OFFSET) */
+enum { N_ON = 1u, N_MUTE = 2u, N_TIE = 4u };   /* step_t.flags (N_MUTE: no longer set; N_TIE: the note before goes on) */
 typedef struct {
     uint8_t flags;
     uint8_t vel;                       /* 0: the instrument's VEL knob; 1..127 its own */

@@ -1,4 +1,4 @@
-# VELOCITY (SAVE): a shape of three levels, RUSHING OR DRAGGING?!, apply / cancel
+# HUMANIZE (SAVE): a shape of three levels, RUSHING OR DRAGGING?!, apply / cancel
 wait 700
 tap REC
 tapkey b0
@@ -67,7 +67,7 @@ expect vel0.0 65
 turn SELECT 2 10
 wait 30
 expect micro0.0 8
-# HUMANIZE (ALGORITHM): each hit drawn around where DRAGGING put it, at most +/-10 %; off again: back on it
+# RANDOM (ALGORITHM): each hit drawn around where DRAGGING put it, at most +/-10 %; off again: back on it
 turn ALGO 5 10
 wait 30
 expect human 10
@@ -108,8 +108,8 @@ turn K1 -7 10
 key w4 up
 wait 30
 expect micro4.0 -3
-# the settings are kept with the kick in this pattern and shown again; brought back to on time (the hits' own OFFSET
-# stays: step 4's -7 from STEP EDIT)
+# the settings are kept with the kick in this pattern and shown again; turned, it takes every hit over from no OFFSET
+# of its own (step 4's -7 from STEP EDIT is gone: back on time)
 tap HOME
 wait 30
 tap SAVE
@@ -119,7 +119,7 @@ turn SELECT -1 10
 wait 30
 expect vshift 0
 expect micro0.0 0
-expect micro4.0 -7
+expect micro4.0 0
 tap OCT+
 wait 30
 # DRAGGING is a feel: a beat takes it whole, an eighth 60 %, a sixteenth 25 %

@@ -956,11 +956,11 @@ static void draw_vel(void)
     }
     cv_text(8, 60, &FONT_S, VSHAPE_NAME[vg.shape], KNOB_RGB[0]);
     for (s = 0; s < (int32_t)NSTEP; s++) {     /* the shape as dots (OP-1 Field style): a hit that has the shape's
-                                                 * velocity filled, one whose velocity was changed since a ring; under
+                                                 * velocity and timing filled, one changed elsewhere since a ring; under
                                                  * each hit, where it now plays (its OFFSET, a step 14 px) */
         const step_t *n = &song.pat[vg.pat].n[s][vg.inst];
         int32_t cx = 16 + s * 14, lv = VSHAPE[vg.shape][s] - '0';
-        int hit = n->flags & N_ON, follows = hit && n->vel == vg.lv[lv];
+        int hit = n->flags & N_ON, follows = vg_follows((uint32_t)s);
         uint16_t c = hit ? KNOB_RGB[3 - lv] : C_LINE;
         disc(cx, 92, 2 + lv * 2, c);
         if (!follows)
@@ -986,11 +986,11 @@ static void draw_vel(void)
     cv_text(8, 120, &FONT_XS, t, vg.shift ? C_FG : C_GRAY);
     cv_rect(150, 126, 80, 1, C_LINE);
     cv_rect(190, 122, 1, 9, C_DIM);
-    if (vg.human)                      /* HUMANIZE: the spread around it */
+    if (vg.human)                      /* RANDOM: the spread around it */
         cv_rect(190 + (vg.shift - vg.human) * 3 / 4, 125, vg.human * 3 / 2 + 1, 3, mix_rgb(KNOB_RGB[2], C_BG, 0.6f));
     cv_rect(190 + vg.shift * 3 / 4 - 1, 121, 3, 11, vg.shift < 0 ? KNOB_RGB[1] : vg.shift > 0 ? KNOB_RGB[3] : C_GRAY);
-    t[0] = 0;                          /* HUMANIZE, under it */
-    text_cat(t, "HUMANIZE ");
+    t[0] = 0;                          /* RANDOM, under it */
+    text_cat(t, "RANDOM ");
     if (vg.human) {
         text_cat(t, "+/-");
         int_text(vg.human, u);
@@ -1003,7 +1003,7 @@ static void draw_vel(void)
     cv_rect(150, 138, 80, 1, C_LINE);  /* (0 .. 48 %, from the left) */
     cv_rect(150, 137, vg.human * 80 / 48, 3, KNOB_RGB[2]);
     cv_blit(0, 34);
-    foot(186, "SELECT: RUSH / DRAG   ALGO: HUMANIZE", "OCT+: APPLY   OCT-: CANCEL   K1: SHAPE");
+    foot(186, "SELECT: RUSH / DRAG   ALGO: RANDOM", "OCT+: APPLY   OCT-: CANCEL   K1: SHAPE");
 }
 
 /* ----------------------------------------------------------- dialogs --- */
@@ -1203,7 +1203,7 @@ void app_frame(void)
             bottom_dots();
     } else if (scr == SCR_VEL) {
         if (ui.redraw)
-            header("VELOCITY", KNOB_RGB[3]);
+            header("HUMANIZE", KNOB_RGB[3]);
         if (ui.redraw || ui.redraw_page || moved)
             draw_vel();
         if (ui.redraw || ui.redraw_page || moved)

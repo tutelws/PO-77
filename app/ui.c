@@ -1526,7 +1526,7 @@ static void input(void)
         ui.glo_at = plat_ms();
     if (press >> B_SAVE & 1u)
         ui.save_at = plat_ms();
-    if (press >> B_SAVE & 1u) {        /* SAVE: the VELOCITY screen (the project saves itself; kits: PRESET) */
+    if (press >> B_SAVE & 1u) {        /* SAVE: the HUMANIZE screen (the project saves itself; kits: PRESET) */
         if (ui.screen != SCR_VEL)
             vg_enter();
         return;
@@ -1715,7 +1715,7 @@ static void input(void)
             pfx_row_toggle();
         } else if (arp_entry()) {     /* ARP + REC, stopped: the eraser */
             arp_erase(d);
-        } else if (ui.screen == SCR_VEL) {    /* VELOCITY: HUMANIZE */
+        } else if (ui.screen == SCR_VEL) {    /* HUMANIZE: RANDOM */
             vg_algo(d);
         } else if (ui.screen == SCR_GLO && ui.glo_page == G_MIX) {   /* MIX: the swing (never recorded) */
             song.swing = (uint8_t)clamp(song.swing + d, 50, 75);

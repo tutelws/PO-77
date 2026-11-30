@@ -6,7 +6,7 @@
 
 #define OP_MAGIC 0x3936504Fu           /* "OP69" (the name it had: kept, so its saves still load) */
 #define OP_VER 8u                     /* 2: CHORUS in VEL's place, MIX (level, pan, WIDTH); 3: IN VEL; 4: BASS's ADSR,
-                                        * the FX rows off; 5: OFFSET in % (was 24ths); 6: the DRIVE send and its GLO page; 7: mutes per pattern; 8: the VELOCITY screen's settings per instrument and pattern (N_VG);
+                                        * the FX rows off; 5: OFFSET in % (was 24ths); 6: the DRIVE send and its GLO page; 7: mutes per pattern; 8: the VELOCITY screen's settings per instrument and pattern;
                                         * 1..5 load */
 #define SECT 4096u
 #define WORK_A 0x97000u                /* 6 sectors each */
@@ -265,7 +265,7 @@ static int de_project(const uint8_t *d, uint32_t len, uint32_t ver)   /* a blob'
             GET(e, 7);
             if (e[0] < NSTEP && e[1] < NINST) {
                 step_t *s = &q->n[e[0]][e[1]];
-                s->flags = (uint8_t)(e[2] & (ver >= 8u ? N_ON | N_TIE | N_VG : N_ON | N_TIE));   /* (a step mute of earlier versions dropped) */
+                s->flags = (uint8_t)(e[2] & (N_ON | N_TIE));   /* (a step mute of earlier versions dropped) */
                 s->vel = e[3];
                 s->pitch = (int8_t)e[4];
                 s->micro = ver >= 5u ? (int8_t)e[5] : (int8_t)((int32_t)(int8_t)e[5] * 100 / 24);   /* (24ths before) */

@@ -14,7 +14,7 @@ reboot
 wait 700
 expect bpm 130
 expect steps0 2
-# SAVE: the VELOCITY screen (the project saves itself)
+# SAVE: the HUMANIZE screen (the project saves itself)
 tap SAVE
 wait 30
 expect screen 7
