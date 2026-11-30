@@ -368,6 +368,8 @@ static void draw_engine(uint32_t inst, const uint8_t *pv)
     TH_DO(panel, a.x, a.y, a.w, a.h, ENG_NAME[a.eng < ENG_NONE ? a.eng : 0]);
     if (a.eng < ENG_NONE)
         TH->engine(&a);
+    if (a.eng < ENG_NONE && a.eng != ENG_BASS)   /* (BASS: its picture is its sound, FX in it already) */
+        anim_fx_post(a.x, a.y + 12, a.w, a.h - 12, pv, a.eng, now);
 }
 
 static void draw_step_edit(void)

@@ -219,7 +219,7 @@ static void ll_engine(const anim_t *a)
         int32_t x;
         for (x = a->x + 30; x < a->x + a->w - 30; x += 6)
             cv_rect(x, a->y + 54, 3, 1, scale_rgb(LL_WARM, 0.1f + 0.4f * e));
-        bass_scope(a->x + 30, a->y + 10, a->w - 60, 40, a->pv[B_WAVE], scale_rgb(gc, 0.35f + 0.65f * e), C_LINE,
+        bass_scope(a->x + 30, a->y + 10, a->w - 60, 40, a->pv, scale_rgb(gc, 0.35f + 0.65f * e), C_LINE,
                    a->now, 1);
     }
     }

@@ -78,3 +78,39 @@ turn K3 80 5
 wait 30
 expect bparam6 80
 shot env_bass_sus.png
+# the ENGINE page's animation bent by the FX knobs
+tapkey b0
+tap FX
+wait 30
+turn K1 -40 5
+turn K2 60 5
+turn K3 70 5
+turn K4 90 5
+tap SEL
+wait 30
+tapkey b0
+wait 120
+shot eng_kick_fx.png
+tapkey b5
+tap FX
+wait 30
+turn K1 50 5
+turn K4 90 5
+tap SEL
+wait 30
+tapkey b5
+wait 60
+shot eng_hat_fx.png
+tapkey b10
+tap SEL
+wait 30
+turn K2 -30 5
+turn K3 50 5
+tap FX
+wait 30
+turn K2 80 5
+turn K3 60 5
+turn K4 90 5
+tap SEL
+wait 30
+shot eng_bass_fx.png

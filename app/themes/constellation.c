@@ -182,7 +182,7 @@ static void cn_engine(const anim_t *a)
     }
     default: {                          /* BASS: its wave as the morph makes it, a star riding the cycle */
         int32_t sx = a->x + 30 + (int32_t)((float)(a->w - 60) * (float)((a->now / 8u) % 1000u) / 1000.0f);
-        bass_scope(a->x + 30, a->y + 10, a->w - 60, 40, a->pv[B_WAVE], mix_rgb(gc, C_BG, 0.45f + 0.55f * e), C_LINE,
+        bass_scope(a->x + 30, a->y + 10, a->w - 60, 40, a->pv, mix_rgb(gc, C_BG, 0.45f + 0.55f * e), C_LINE,
                    a->now, 1);
         disc(sx, a->y + 30, 1 + (int32_t)(3.0f * e), C_FG);
     }

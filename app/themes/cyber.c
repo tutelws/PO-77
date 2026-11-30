@@ -457,7 +457,7 @@ static void cy_engine(const anim_t *a)
     }
     default: {                          /* BASS: the wave the morph makes, its four on a line; RESO a bar */
         int32_t h = (int32_t)((uint32_t)(ph_ - 14) * a->pv[B_RESO] / 127u);
-        bass_scope(a->x + 10, y0 + 14, a->w - 46, 38, a->pv[B_WAVE], e > 0.3f ? CY_YELLOW : CY_CYAN, CY_CYAN_D, a->now, 1);
+        bass_scope(a->x + 10, y0 + 14, a->w - 46, 38, a->pv, e > 0.3f ? CY_YELLOW : CY_CYAN, CY_CYAN_D, a->now, 1);
         cv_rect(a->x + a->w - 22, y0 + ph_ - 4 - h, 18, h, CY_RED);
         cv_text(a->x + a->w - 4 - text_w(&FONT_T, "RES"), y0 + 2, &FONT_T, "RES", CY_RED);
     }
