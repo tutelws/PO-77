@@ -52,8 +52,7 @@ static struct {
     uint32_t glo_at, save_at;          /* GLO, SAVE went down */
     int8_t kit_pos;                    /* PRESET: 0 the kit as it is, 1.. the library's */
     uint8_t kit_from;
-    int8_t mute_cand;                  /* a black key held alone: muted at MUTE_HOLD ms unless anything else is done */
-    uint32_t mute_at;                  /* PRESET: the screen under the kits' list */
+    uint32_t btn_at[32];               /* when each button was pressed (the hold hints) */                  /* PRESET: the screen under the kits' list */
     int8_t kit_src;                    /* the library kit the current one came from (-1 none) */
     uint32_t kit_crc;                  /* the current kit as last saved or loaded */
     uint8_t br_proj;                   /* the browser: the project chosen */
@@ -104,7 +103,6 @@ void app_init(void)
     ui.arp_key = -1;
     ui.sel_step = -1;
     ui.hold_step = -1;
-    ui.mute_cand = -1;
     ui.ent_step = -1;
 }
 
@@ -1263,8 +1261,12 @@ static void seq_unpick(void)           /* SEQ tapped in SEQ mode: no step chosen
 
 static void black_key(uint32_t i)
 {
-    if (ui.btn >> B_SEQ & 1u)          /* (SEQ held + black: SEQ was not tapped) */
+    if (ui.btn >> B_SEQ & 1u) {        /* SEQ + black (each held, any number): mute / unmute the instrument */
+        song.mute ^= (uint16_t)(1u << i);
         ui.seq_used = 1;
+        app_say(INST_NAME[i], (song.mute >> i & 1u) ? "MUTED" : "ON");
+        return;
+    }
     if (ui.btn >> B_OCTDN & 1u) {      /* black + OCT-: clear it from the pattern (it still sounds) */
         drum_hit(i, vel_of(i), (float)ui.semis[i]);
         clear_inst(i);
@@ -1288,32 +1290,11 @@ static void black_key(uint32_t i)
         ui.redraw = 1;
     }
     play_inst(i);
-    if (!ui.btn && plat_keys() == 1u << BLACK[i] && !(ui.rec && play.playing)) {
-        ui.mute_cand = (int8_t)i;      /* alone (no button, no other key; not recording live): held, it mutes */
-        ui.mute_at = plat_ms();
-    }
 }
 
-#define MUTE_HOLD 500u
-static void mute_hold(void)            /* a black key held alone long enough: its instrument muted / unmuted */
+static int lfo_ok(void)                /* LFO held + a knob: an LFO on it (only on a page of the instrument's parameters) */
 {
-    int i = ui.mute_cand;
-    if (i < 0 || plat_ms() - ui.mute_at < MUTE_HOLD)
-        return;
-    ui.mute_cand = -1;
-    song.mute ^= (uint16_t)(1u << i);
-    if (song.mute >> i & 1u)
-        drum_release((uint32_t)i);
-    app_say(INST_NAME[i], (song.mute >> i & 1u) ? "MUTED" : "ON");
-    ui.redraw = 1;
-}
-
-static int32_t enc_rd(int e)           /* an encoder read; turned, a black key held is no longer a mute */
-{
-    int32_t d = plat_enc(e);
-    if (d)
-        ui.mute_cand = -1;
-    return d;
+    return ui.screen == SCR_PAGE && ui.page != PG_STEP;
 }
 
 static void listen_step(uint32_t pat, uint32_t s)   /* a white key without REC: the step heard, nothing changed */
@@ -1396,14 +1377,13 @@ static void input(void)
         ui.btn = btn;
         ui.keys = keys;
         ui.octdn_used = ui.octup_used = 1;
-        ui.mute_cand = -1;
         plat_lights(1u << B_OCTDN | 1u << B_OCTUP, 0, 0, 0, 0);
         plat_lights_mid(0, 0);
         return;
     }
-    if (press || down || (ui.mute_cand >= 0 && !(keys >> BLACK[ui.mute_cand] & 1u)))
-        ui.mute_cand = -1;             /* anything else done, or the key let go: no mute */
-    mute_hold();
+    for (k = 0; k < 32u; k++)
+        if (press >> k & 1u)
+            ui.btn_at[k] = plat_ms();
     if ((ui.kit_pos || ui.screen == SCR_KITS) && (press || down))   /* browsing kits ends with anything else */
         kit_commit();
     ui.btn = btn;                      /* (the handlers see the buttons held now) */
@@ -1614,7 +1594,7 @@ static void input(void)
             ui.page = PG_ENGINE;
         ui.redraw = 1;
     }
-    if ((d = enc_rd(EN_SELECT)) != 0) {
+    if ((d = plat_enc(EN_SELECT)) != 0) {
         int32_t f = fast(EN_SELECT, d);     /* SELECT: the tempo; on GLO with black keys held, their sends */
         uint32_t held = 0;
         for (i = 0; i < NINST; i++)
@@ -1677,7 +1657,7 @@ static void input(void)
             say_locked("BPM");
         }
     }
-    if ((d = enc_rd(EN_ALGO)) != 0) {       /* ALGORITHM: the swing; in ARP + SEQ, the eraser; PERF FX SEQ: the
+    if ((d = plat_enc(EN_ALGO)) != 0) {       /* ALGORITHM: the swing; in ARP + SEQ, the eraser; PERF FX SEQ: the
                                                * row on / off */
         if (ui.screen == SCR_PFX && !(btn >> B_EDIT & 1u)) {
             pfx_row_toggle();
@@ -1690,23 +1670,22 @@ static void input(void)
             say_locked("SWING");
         }
     }
-    if ((d = enc_rd(EN_PRESET)) != 0)       /* PRESET: the kits */
+    if ((d = plat_enc(EN_PRESET)) != 0)       /* PRESET: the kits */
         preset_turn(d);
     for (k = 0; k < 4u; k++) {
         int32_t f;
-        d = enc_rd(EN_K1 + (int)k);
+        d = plat_enc(EN_K1 + (int)k);
         if (!d)
             continue;
         f = fast(EN_K1 + (int)k, d);   /* (a range goes by f, a list by d) */
         if (btn >> B_HOME & 1u)
             ui.home_used = 1;
-        if (btn >> B_LFO & 1u) {       /* LFO held: an LFO on the parameter */
-            uint32_t pg = ui.page == PG_STEP ? PG_ENGINE : ui.page;
+        if (btn >> B_LFO & 1u) {       /* LFO held: an LFO on the parameter (elsewhere the knob as usual) */
             ui.lfo_used = 1;
-            if (ui.screen != SCR_PAGE)
-                show_page(pg);
-            lfo_turn(pg * 4u + k, f);
-            continue;
+            if (lfo_ok()) {
+                lfo_turn(ui.page * 4u + k, f);
+                continue;
+            }
         }
         if (ui.screen == SCR_LFO) {
             lfo_knob(k, d, f);

@@ -1,0 +1,30 @@
+# a button held that does more while held: its hint after a moment, gone once used
+wait 700
+press HOME
+wait 400
+shot hint_home.png
+release HOME
+wait 30
+press EDIT
+wait 400
+shot hint_edit.png
+release EDIT
+wait 30
+tap EDIT
+wait 30
+tap HOME
+wait 30
+press GLO
+wait 400
+shot hint_glo.png
+wait 400
+shot hint_glo_long.png
+release GLO
+wait 30
+expect screen 6
+tap HOME
+wait 30
+press SEQ
+wait 100
+shot hint_none.png
+release SEQ

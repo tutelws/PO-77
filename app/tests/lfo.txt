@@ -28,8 +28,17 @@ shot lfo_empty.png
 tap HOME
 wait 30
 press LFO
-wait 60
+wait 400
 expect screen 0
+shot lfo_nohint.png
+release LFO
+wait 30
+expect screen 5
+tap LFO
+wait 30
+expect screen 1
+press LFO
+wait 400
 shot lfo_hint.png
 release LFO
 wait 30

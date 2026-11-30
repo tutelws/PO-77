@@ -18,19 +18,80 @@ static const char *const GLO_KNOB[NGLO][4] = {{"TIME", "FEEDBK", "TONE", "WOW"},
                                               {"AMOUNT", "TONE", "", "LEVEL"}};
 
 /* ------------------------------------------------------------- pieces --- */
-static int lfo_hint(void)              /* LFO held, no knob turned yet: the hint over the screen */
+/* A button held that does more while held (SEQ, HOME, EDIT, LFO, GLO): after a moment, and until it is used, a hint
+ * over the screen one is on, under the header: what it does held, and what letting it go does */
+#define HINT_AFTER 300u
+typedef struct { const char *name, *l1, *l2; uint16_t c; uint32_t id; } hint_t;
+
+static int hold_hint(hint_t *h)
 {
-    return (ui.btn >> B_LFO & 1u) && !ui.lfo_used && !dlg.id;
+    uint32_t now = plat_ms(), b = ui.btn;
+    if (dlg.id || (b & (b - 1u)))      /* (one button alone) */
+        return 0;
+    h->l2 = 0;
+    if ((b >> B_SEQ & 1u) && !ui.seq_used && !ui.pend_n) {
+        h->name = "SEQ";
+        h->l1 = "WHITE: PATTERN ORDER   BLACK: MUTE";
+        h->l2 = "SELECT: PATTERN  OCT+/-: COPY/CLEAR";
+        h->c = KNOB_RGB[0];
+        h->id = 1;
+    } else if ((b >> B_HOME & 1u) && !ui.home_used) {
+        h->name = "HOME";
+        h->l1 = ui.arp ? "SELECT: THEME   OCT-/OCT+: UNDO/REDO" : "SELECT: THE LOOK (THEME)";
+        h->l2 = "LET GO: THE MAIN SCREEN";
+        h->c = KNOB_RGB[3];
+        h->id = 2;
+    } else if ((b >> B_EDIT & 1u) && !ui.edit_used) {
+        h->name = "EDIT";
+        h->l1 = "WHITE KEYS: PERFORMANCE FX";
+        h->l2 = ui.sel_step >= 0 ? "LET GO: STEP EDIT" : ui.screen == SCR_PFX ? "LET GO: BACK" : "LET GO: THE FX STEPS";
+        h->c = KNOB_RGB[1];
+        h->id = 3;
+    } else if ((b >> B_LFO & 1u) && !ui.lfo_used && lfo_ok()) {
+        h->name = "LFO";
+        h->l1 = "TURN A KNOB TO ADD AN LFO TO IT";
+        h->l2 = "LET GO: THE LFO PAGE";
+        h->c = KNOB_RGB[1];
+        h->id = 4;
+    } else if ((b >> B_GLO & 1u) && ui.screen != SCR_BROWSE) {
+        int long_ = now - ui.glo_at >= 600u;
+        h->name = "GLO";
+        h->l1 = long_ ? "LET GO: THE PROJECTS" : "LET GO: THE GLOBAL PAGES";
+        h->l2 = long_ ? 0 : "KEEP HOLDING: THE PROJECTS";
+        h->c = KNOB_RGB[2];
+        h->id = long_ ? 6 : 5;
+    } else {
+        return 0;
+    }
+    {
+        uint32_t k = 0;
+        while (!(b >> k & 1u))
+            k++;
+        return now - ui.btn_at[k] >= HINT_AFTER;
+    }
 }
 
-static void draw_lfo_hint(void)        /* over whatever screen it is, under the header */
+static uint32_t hint_id(void)
 {
-    cv_begin(240, 34, C_BG);
-    cv_rect(0, 0, 240, 34, mix_rgb(KNOB_RGB[1], C_BG, 0.16f));
-    cv_rect(0, 0, 4, 34, KNOB_RGB[1]);
-    cv_text(12, 2, &FONT_B, "LFO", KNOB_RGB[1]);
-    cv_text(12, 18, &FONT_XS, "TURN A KNOB TO ADD AN LFO TO IT", C_FG);
-    cv_rect(0, 33, 240, 1, KNOB_RGB[1]);
+    hint_t h;
+    return hold_hint(&h) ? h.id : 0;
+}
+
+static void draw_hint(void)            /* over whatever screen it is, under the header */
+{
+    hint_t h;
+    int32_t hh;
+    if (!hold_hint(&h))
+        return;
+    hh = h.l2 ? 46 : 34;
+    cv_begin(240, (uint32_t)hh, C_BG);
+    cv_rect(0, 0, 240, hh, mix_rgb(h.c, C_BG, 0.16f));
+    cv_rect(0, 0, 4, hh, h.c);
+    cv_text(12, 2, &FONT_B, h.name, h.c);
+    cv_text(12, 18, &FONT_XS, h.l1, C_FG);
+    if (h.l2)
+        cv_text(12, 30, &FONT_XS, h.l2, mix_rgb(C_FG, C_DIM, 0.45f));
+    cv_rect(0, hh - 1, 240, 1, h.c);
     cv_blit(0, 30);
 }
 
@@ -74,7 +135,7 @@ static void draw_lane(void)
 
 static uint32_t fx_sig(void)           /* the effects sounding (each row's), and EDIT held: a change redraws the header */
 {
-    uint32_t r, s = ((ui.btn >> B_EDIT & 1u) ? 1u : 0u) | (lfo_hint() ? 2u : 0u);
+    uint32_t r, s = ((ui.btn >> B_EDIT & 1u) ? 1u : 0u) | hint_id() << 1;
     for (r = 0; r < NPROW; r++)
         s = s << 5 | pfx_active(r)->fx;
     return s;
@@ -797,7 +858,7 @@ static void draw_lfo(void)
         cv_text(10, 40, &FONT_B, "NO LFO HERE YET", C_GRAY);
         cv_text(10, 70, &FONT_XS, "HOLD LFO AND TURN A KNOB", C_DIM);
         cv_text(10, 86, &FONT_XS, "ON ENGINE / ENV / FX: ITS PARAMETER", C_DIM);
-        cv_text(10, 102, &FONT_XS, "GETS AN LFO. IN SEQ: ON THE STEP", C_DIM);
+        cv_text(10, 102, &FONT_XS, "GETS AN LFO. A STEP HELD: ON IT", C_DIM);
     } else {
         const lfo_t *l = &song.lfo[idx[sel]];
         uint8_t pv[NPARAM];
@@ -1143,7 +1204,7 @@ void app_frame(void)
             header(head_right ? head_right : "", head_c);
         }
     }
-    if (lfo_hint() && scr != 0x80u)    /* (drawn last: on top) */
-        draw_lfo_hint();
+    if (scr != 0x80u)                  /* a held button's hint (drawn last: on top) */
+        draw_hint();
     ui.redraw = ui.redraw_page = 0;
 }

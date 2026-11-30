@@ -32,7 +32,7 @@ Status: agreed 2026-11-26 (rev. 8), updated 2026-11-28.
 | 10 | D | Riser | RISER |
 | 11 | E | Bass | BASS |
 
-The black keys choose and play an instrument from any menu but ARP. **Held alone for 0.5 s, a black key mutes / unmutes its instrument** (0.28; any screen): only with no button and no other key held, not with REC + PLAY (a live take), not while a step is chosen (then black keys choose instruments on it), not in ARP (the keys are notes); turning any knob, pressing any button or another key while it is held cancels the mute. A held BASS note is released when muted.
+The black keys choose and play an instrument from any menu but ARP.
 
 ## 0.4 Encoders
 - **MASTER** — volume, always (dialogs included).
@@ -50,6 +50,7 @@ The black keys choose and play an instrument from any menu but ARP. **Held alone
   - ARP + REC, stopped — step entry (after the OP-1's endless sequencer), on HOME and SEQ alike: a cursor on the instrument's steps (on HOME on its step dots, on SEQ on its row); SELECT moves it. Each note played goes to the cursor's step and the cursor moves on; the note already there, played again, comes off (the cursor stays). A long note: keep its key held and turn SELECT — the steps the cursor passes become ties (the note held through them, no new hit; BASS holds at its SUSTAIN, then releases). An instrument plays one note at a time. ALGORITHM is the eraser: from the cursor, turned, it takes the instrument's notes off as the cursor passes and drags the cursor with it (a note's ties go with it; a stroke is one UNDO). UNDO: HOME + OCT−. ARP + REC + PLAY: the notes recorded live.
 - **SEQ**: tap — the SEQ screen: every instrument's steps as a grid. HOME and SEQ differ only in what they show (one instrument's steps and the theme's picture, or the whole grid): every key and combination works the same on both (0.24). The SEQ button is lit only on its screen.
   - Hold SEQ + white keys (in any mode) — the pattern order, while SEQ is held: one tap each, repeats allowed, up to 16; the patterns pressed light at once.
+  - Hold SEQ + black keys — mute / unmute each instrument pressed (any number at once, from any screen; 0.29, again: muting has to be instant).
   - Hold SEQ + SELECT — the pattern to edit ("EDIT n" on the screen); the order is kept. A new order brings the keys back to the playing pattern.
   - Hold SEQ + OCT+ — copy the pattern; hold SEQ + OCT− — clear the pattern.
 - **A step held** (HOME or SEQ): a step is chosen only while its white key is down (none at rest): it and every instrument on it are chosen (black keys take some off, or put them back), every knob turned writes that step — the pages' parameters and the four sends become its locks — and EDIT pressed meanwhile opens its STEP EDIT. The bottom line shows the instruments' codes, those on the step grey, the chosen in their colours.
@@ -63,11 +64,19 @@ The black keys choose and play an instrument from any menu but ARP. **Held alone
   - The tempo and the swing are set only without REC. Toggling REC never changes the screen.
 - **EDIT**: held — Performance FX on the white keys (block 3), on whatever screen one is on: the screen stays (HOME keeps its animation, SEQ its grid), the header names the effects sounding. Tapped (pressed and let go with no effect played meanwhile) — from any screen "PERFORMANCE FX SEQ" (the effects' steps: SELECT opens a block, a white key deletes its effect from a step, ALGORITHM mutes the block), tapped again back where one was; with a step held in SEQ mode, "STEP EDIT" (OFFSET, roll 0–16, pitch, velocity; OFFSET on K1 or SELECT: −99 … +99 % of a step, ±100 % being the next / the previous step). Held and an effect played: let go, nothing opens.
 - **FX / SEL (the ENGINE page) / ENV / LFO** — pages of the right knobs.
-- **LFO**: hold LFO + turn a parameter — an LFO is created. While LFO is held and no knob turned yet, a hint lies over the screen one is on: "TURN A KNOB TO ADD AN LFO TO IT". Its page: SELECT goes through the LFOs; Rate (part of the travel synced, part free, as on the OP-1 Field), Shape, Depth, Target. OCT− deletes. From SEQ — an LFO on the step.
+- **LFO**: hold LFO + turn a parameter — an LFO is created, only on the instrument's pages (ENGINE, ENV, FX; a step held: on that step). Elsewhere (the LFO page itself, HOME, SEQ, GLO…) holding LFO does nothing: the knobs do what they always do there, and no hint is shown. Its page: SELECT goes through the LFOs; Rate (part of the travel synced, part free, as on the OP-1 Field), Shape, Depth, Target. OCT− deletes. From SEQ — an LFO on the step.
 - **GLO**: tap — the global pages in turn, MIX first (from another screen GLO always opens on MIX), then DELAY, REVERB, LO-FI, COMP / DRIVE, SIDECHAIN. Hold — the project browser (one list: SELECT — a project, OCT+ — load / new, OCT− — delete; a project left is saved into its slot).
 - **SAVE** (0.27): the VELOCITY screen (0.13) for the current instrument. The project saves itself (the work state, and its slot when another project is opened in the browser); kits are saved from PRESET.
 - **PLAY** — start/stop. Each start begins the pattern chain from the first.
 - **Octave buttons**: alone, outside ARP and dialogs — UNDO (down) / REDO (up); on release, if nothing else was pressed meanwhile. In a chord with a key/button held: OCT− deletes, OCT+ copies.
+
+## 0.5a Hold hints (0.29)
+- A button that does more while held (SEQ, HOME, EDIT, LFO, GLO), held alone for 0.3 s and not yet used, puts a hint over the screen one is on, under the header (as LFO's): what it does held, and what letting it go does. It goes as soon as the button is used or let go; a tap never shows it.
+  - SEQ: WHITE: PATTERN ORDER, BLACK: MUTE / SELECT: PATTERN, OCT+/-: COPY/CLEAR.
+  - HOME: SELECT: THE LOOK (THEME) (in ARP also OCT-/OCT+: UNDO/REDO) / LET GO: THE MAIN SCREEN.
+  - EDIT: WHITE KEYS: PERFORMANCE FX / LET GO: THE FX STEPS (STEP EDIT with a step chosen, BACK from the FX steps).
+  - LFO (only on ENGINE / ENV / FX): TURN A KNOB TO ADD AN LFO TO IT / LET GO: THE LFO PAGE.
+  - GLO: LET GO: THE GLOBAL PAGES / KEEP HOLDING: THE PROJECTS, and from 0.6 s LET GO: THE PROJECTS.
 
 ## 0.6 UNDO/REDO
 - Step entry (REC + white keys): undone one step at a time.
