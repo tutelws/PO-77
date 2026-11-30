@@ -16,9 +16,20 @@ static const char VSHAPE[NSHAPE_V][NSTEP + 1] = {
 static struct {
     uint8_t on, dirty, pat, inst, from;    /* open; changed; on what; the screen it was opened from */
     uint8_t shape, lv[3];                  /* the shape, the low / mid / high velocities */
-    int8_t shift;                          /* twenty-fourths of a step: < 0 rushing, > 0 dragging */
+    int8_t shift;                          /* % of a step: < 0 rushing, > 0 dragging */
+    uint8_t human;                         /* HUMANIZE (ALGORITHM): each hit off by up to this % of a step, either way */
+    uint32_t seed;                         /* (each hit's draw, kept while the screen is open: turning scales it) */
     step_t was[NSTEP];                     /* the instrument's steps as they were */
-} vg = {0, 0, 0, 0, 0, 0, {45, 85, 127}, 0, {{0}}};
+} vg = {0, 0, 0, 0, 0, 0, {45, 85, 127}, 0, 0, 0, {{0}}};
+
+static int32_t vg_rand(uint32_t s)     /* step s's draw, -100 .. 100 */
+{
+    uint32_t h = (s + 1u) * 2654435761u ^ vg.seed;
+    h ^= h >> 15;
+    h *= 2246822519u;
+    h ^= h >> 13;
+    return (int32_t)(h % 201u) - 100;
+}
 
 static void vg_put(void)               /* the steps as the knobs say */
 {
@@ -30,7 +41,8 @@ static void vg_put(void)               /* the steps as the knobs say */
         if (!(n->flags & N_ON))
             continue;
         n->vel = vg.lv[VSHAPE[vg.shape][s] - '0'];
-        n->micro = (int8_t)clamp(n->micro + vg.shift, -MICRO_MAX, MICRO_MAX);
+        n->micro = (int8_t)clamp(n->micro + vg.shift + vg_rand(s) * vg.human / 100, -MICRO_MAX, MICRO_MAX);   /* (around
+                                        * where RUSHING / DRAGGING put it) */
     }
 }
 
@@ -47,6 +59,8 @@ static void vg_enter(void)
     vg.on = 1;
     vg.dirty = 0;
     vg.shift = 0;
+    vg.human = 0;
+    vg.seed = plat_ms() * 747796405u + 2891336453u;
     vg.pat = (uint8_t)seq_shown();
     vg.inst = ui.inst;
     if (ui.screen != SCR_VEL)          /* (another instrument chosen there keeps where it came from) */
@@ -93,6 +107,12 @@ static void vg_knob(uint32_t k, int32_t d)     /* K1 the shape, K2..K4 high / mi
 static void vg_select(int32_t d)       /* SELECT: RUSHING OR DRAGGING?! */
 {
     vg.shift = (int8_t)clamp(vg.shift + 4 * d, -48, 48);   /* (4 % a detent) */
+    vg_changed();
+}
+
+static void vg_algo(int32_t d)         /* ALGORITHM: HUMANIZE, 2 % a detent */
+{
+    vg.human = (uint8_t)clamp(vg.human + 2 * d, 0, 48);
     vg_changed();
 }
 

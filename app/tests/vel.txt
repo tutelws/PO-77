@@ -67,6 +67,15 @@ expect vel0.0 65
 turn SELECT 2 10
 wait 30
 expect micro0.0 8
+# HUMANIZE (ALGORITHM): each hit drawn around where DRAGGING put it, at most +/-10 %; off again: back on it
+turn ALGO 5 10
+wait 30
+expect human 10
+shot vel_human.png
+turn ALGO -5 10
+wait 30
+expect human 0
+expect micro0.0 8
 tap OCT-
 wait 30
 expect dialog 0

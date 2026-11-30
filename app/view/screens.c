@@ -979,9 +979,22 @@ static void draw_vel(void)
     cv_text(8, 120, &FONT_XS, t, vg.shift ? C_FG : C_GRAY);
     cv_rect(150, 126, 80, 1, C_LINE);
     cv_rect(190, 122, 1, 9, C_DIM);
+    if (vg.human)                      /* HUMANIZE: the spread around it */
+        cv_rect(190 + (vg.shift - vg.human) * 3 / 4, 125, vg.human * 3 / 2 + 1, 3, mix_rgb(KNOB_RGB[2], C_BG, 0.6f));
     cv_rect(190 + vg.shift * 3 / 4 - 1, 121, 3, 11, vg.shift < 0 ? KNOB_RGB[1] : vg.shift > 0 ? KNOB_RGB[3] : C_GRAY);
+    t[0] = 0;                          /* HUMANIZE, under it */
+    text_cat(t, "HUMANIZE ");
+    if (vg.human) {
+        text_cat(t, "+/-");
+        int_text(vg.human, u);
+        text_cat(t, u);
+        text_cat(t, "%");
+    } else {
+        text_cat(t, "OFF");
+    }
+    cv_text(8, 132, &FONT_XS, t, vg.human ? KNOB_RGB[2] : C_GRAY);
     cv_blit(0, 34);
-    foot(186, "SELECT: RUSHING OR DRAGGING?!", "OCT+: APPLY   OCT-: CANCEL   K1: SHAPE");
+    foot(186, "SELECT: RUSH / DRAG   ALGO: HUMANIZE", "OCT+: APPLY   OCT-: CANCEL   K1: SHAPE");
 }
 
 /* ----------------------------------------------------------- dialogs --- */

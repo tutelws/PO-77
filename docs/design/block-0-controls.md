@@ -126,5 +126,6 @@ The black keys choose and play an instrument from any menu but ARP.
 - K1 — the shape (a pattern of levels): ACCENT 4, OFFBEAT, BACKBEAT, EIGHTHS, GHOSTS, HALF TIME, 3-3-2, GALLOP, CRESCENDO, FADE, SWELL, HUMANIZE, FLAT. Shown as dots, as in the OP-1 Field's sequencer: size = level, coloured where there is a hit.
 - K2 / K3 / K4 — the velocity of the HIGH / MID / LOW levels (127 / 85 / 45 by default, remembered between visits).
 - SELECT — "RUSHING OR DRAGGING?!": all the instrument's hits moved off the beat, −48 … +48 % of a step, 4 % a detent (on top of their own OFFSET).
+- ALGORITHM — HUMANIZE (0.36), under RUSHING OR DRAGGING: each hit moved by a random amount, up to ±0 … 48 % of a step (2 % a detent), around where RUSHING / DRAGGING put it (on top of its own OFFSET). Each hit's draw is kept while the screen is open (turning scales it); applying writes it into the hits' OFFSET, so it can be edited after.
 - Changes are heard at once. OCT+ applies, OCT− cancels, with no dialog, back to the previous screen. Leaving with another button or choosing another instrument asks "APPLY VELOCITY?".
 - What was applied is undone with one UNDO.

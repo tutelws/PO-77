@@ -1715,6 +1715,8 @@ static void input(void)
             pfx_row_toggle();
         } else if (arp_entry()) {     /* ARP + REC, stopped: the eraser */
             arp_erase(d);
+        } else if (ui.screen == SCR_VEL) {    /* VELOCITY: HUMANIZE */
+            vg_algo(d);
         } else if (ui.screen == SCR_GLO && ui.glo_page == G_MIX) {   /* MIX: the swing (never recorded) */
             song.swing = (uint8_t)clamp(song.swing + d, 50, 75);
             say_int("SWING", song.swing, "%");
@@ -1849,6 +1851,7 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "chainlen")) *got = song.chain_len;
     else if (!strcmp(what, "bpm")) *got = song.bpm;
     else if (!strcmp(what, "swing")) *got = song.swing;
+    else if (!strcmp(what, "human")) *got = vg.human;
     else if (!strcmp(what, "mute")) *got = shown()->mute;
     else if (!strcmp(what, "undo")) *got = (int)undo_n;
     else if (!strcmp(what, "nlock")) *got = p->nlock;
