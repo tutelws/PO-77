@@ -1,5 +1,5 @@
 # step 2 (PERFACE's firmware), the flash of step 1: KICK is PF KICK now, at its defaults (CLASSIC's knobs kept
-# aside); SNARE, the same engine in both, as it was. KICK turned; the work saves itself
+# aside); CLAP, the same engine in both, as it was. KICK turned; the work saves itself
 flash_load app/build/packs/A.bin
 reboot
 wait 700
@@ -10,9 +10,9 @@ expect param0 40
 expect param1 70
 expect param3 35
 expect kits 1
-tapkey b4
+tapkey b3
 wait 30
-expect param0 63
+expect param0 73
 tapkey b0
 tap SEL
 wait 30

@@ -1,5 +1,5 @@
 # step 4 (PERFACE's again), the flash of step 3: KICK as step 2 left it (its knobs kept aside under CLASSIC's).
-# Then kit 1 (saved under CLASSIC): its KICK is this pack's defaults, its SNARE its own
+# Then kit 1 (saved under CLASSIC): its KICK is this pack's defaults, its CLAP its own
 flash_load app/build/packs/C.bin
 reboot
 wait 700
@@ -14,6 +14,6 @@ wait 30
 expect kitpos 1
 expect param0 40
 expect param3 35
-tapkey b4
+tapkey b3
 wait 30
-expect param0 63
+expect param0 73

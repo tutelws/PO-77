@@ -1,4 +1,4 @@
-# sound packs, step 1 (CLASSIC's firmware): KICK's TUNE and CLICK turned, a SNARE knob too, kept as kit 1 and
+# sound packs, step 1 (CLASSIC's firmware): KICK's TUNE and CLICK turned, a CLAP knob too, kept as kit 1 and
 # loaded again; the work saves itself. Then 2_perface.txt under PERFACE's (tools/test_packs.sh)
 wait 700
 tapkey b0
@@ -9,11 +9,11 @@ turn K2 5 10
 wait 30
 expect param0 50
 expect param1 55
-tapkey b4
+tapkey b3
 wait 30
 turn K1 3 10
 wait 30
-expect param0 63
+expect param0 73
 tap HOME
 wait 30
 # a new kit: this one saved first (kit 1), then the defaults
@@ -26,12 +26,12 @@ expect dialog 12
 tap OCT+
 wait 30
 expect kits 1
-expect param0 60
+expect param0 70
 # kit 1 again
 turn PRESET 1
 wait 30
 expect kitpos 1
-expect param0 63
+expect param0 73
 tapkey b0
 wait 30
 expect param0 50

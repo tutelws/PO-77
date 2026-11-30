@@ -1,0 +1,313 @@
+# PERFACE: every engine's nine, heard (KICK b0, TOM b2, SNARE b4, C.HAT b5, O.HAT b6): ALGO to the first, then
+# a detent at a time; and each one's ENGINE page
+wait 700
+tapkey b0
+tap SEL
+wait 30
+turn K4 -9
+wait 30
+wav pf_kick_0.wav
+tapkey b0
+wait 800
+wavstop
+turn K4 1
+wait 30
+wav pf_kick_1.wav
+tapkey b0
+wait 800
+wavstop
+turn K4 1
+wait 30
+wav pf_kick_2.wav
+tapkey b0
+wait 800
+wavstop
+turn K4 1
+wait 30
+wav pf_kick_3.wav
+tapkey b0
+wait 800
+wavstop
+turn K4 1
+wait 30
+wav pf_kick_4.wav
+tapkey b0
+wait 800
+wavstop
+shot pf_kick_engine.png
+turn K4 1
+wait 30
+wav pf_kick_5.wav
+tapkey b0
+wait 800
+wavstop
+turn K4 1
+wait 30
+wav pf_kick_6.wav
+tapkey b0
+wait 800
+wavstop
+turn K4 1
+wait 30
+wav pf_kick_7.wav
+tapkey b0
+wait 800
+wavstop
+turn K4 1
+wait 30
+wav pf_kick_8.wav
+tapkey b0
+wait 800
+wavstop
+turn K4 1
+wait 30
+tap HOME
+wait 30
+tapkey b2
+tap SEL
+wait 30
+turn K4 -9
+wait 30
+wav pf_tom_0.wav
+tapkey b2
+wait 1200
+wavstop
+turn K4 1
+wait 30
+wav pf_tom_1.wav
+tapkey b2
+wait 1200
+wavstop
+turn K4 1
+wait 30
+wav pf_tom_2.wav
+tapkey b2
+wait 1200
+wavstop
+turn K4 1
+wait 30
+wav pf_tom_3.wav
+tapkey b2
+wait 1200
+wavstop
+turn K4 1
+wait 30
+wav pf_tom_4.wav
+tapkey b2
+wait 1200
+wavstop
+shot pf_tom_engine.png
+turn K4 1
+wait 30
+wav pf_tom_5.wav
+tapkey b2
+wait 1200
+wavstop
+turn K4 1
+wait 30
+wav pf_tom_6.wav
+tapkey b2
+wait 1200
+wavstop
+turn K4 1
+wait 30
+wav pf_tom_7.wav
+tapkey b2
+wait 1200
+wavstop
+turn K4 1
+wait 30
+wav pf_tom_8.wav
+tapkey b2
+wait 1200
+wavstop
+turn K4 1
+wait 30
+tap HOME
+wait 30
+tapkey b4
+tap SEL
+wait 30
+turn K4 -9
+wait 30
+wav pf_snare_0.wav
+tapkey b4
+wait 800
+wavstop
+turn K4 1
+wait 30
+wav pf_snare_1.wav
+tapkey b4
+wait 800
+wavstop
+turn K4 1
+wait 30
+wav pf_snare_2.wav
+tapkey b4
+wait 800
+wavstop
+turn K4 1
+wait 30
+wav pf_snare_3.wav
+tapkey b4
+wait 800
+wavstop
+turn K4 1
+wait 30
+wav pf_snare_4.wav
+tapkey b4
+wait 800
+wavstop
+shot pf_snare_engine.png
+turn K4 1
+wait 30
+wav pf_snare_5.wav
+tapkey b4
+wait 800
+wavstop
+turn K4 1
+wait 30
+wav pf_snare_6.wav
+tapkey b4
+wait 800
+wavstop
+turn K4 1
+wait 30
+wav pf_snare_7.wav
+tapkey b4
+wait 800
+wavstop
+turn K4 1
+wait 30
+wav pf_snare_8.wav
+tapkey b4
+wait 800
+wavstop
+turn K4 1
+wait 30
+tap HOME
+wait 30
+tapkey b5
+tap SEL
+wait 30
+turn K4 -9
+wait 30
+wav pf_chh_0.wav
+tapkey b5
+wait 800
+wavstop
+turn K4 1
+wait 30
+wav pf_chh_1.wav
+tapkey b5
+wait 800
+wavstop
+turn K4 1
+wait 30
+wav pf_chh_2.wav
+tapkey b5
+wait 800
+wavstop
+turn K4 1
+wait 30
+wav pf_chh_3.wav
+tapkey b5
+wait 800
+wavstop
+turn K4 1
+wait 30
+wav pf_chh_4.wav
+tapkey b5
+wait 800
+wavstop
+shot pf_chh_engine.png
+turn K4 1
+wait 30
+wav pf_chh_5.wav
+tapkey b5
+wait 800
+wavstop
+turn K4 1
+wait 30
+wav pf_chh_6.wav
+tapkey b5
+wait 800
+wavstop
+turn K4 1
+wait 30
+wav pf_chh_7.wav
+tapkey b5
+wait 800
+wavstop
+turn K4 1
+wait 30
+wav pf_chh_8.wav
+tapkey b5
+wait 800
+wavstop
+turn K4 1
+wait 30
+tap HOME
+wait 30
+tapkey b6
+tap SEL
+wait 30
+turn K4 -9
+wait 30
+wav pf_ohh_0.wav
+tapkey b6
+wait 1200
+wavstop
+turn K4 1
+wait 30
+wav pf_ohh_1.wav
+tapkey b6
+wait 1200
+wavstop
+turn K4 1
+wait 30
+wav pf_ohh_2.wav
+tapkey b6
+wait 1200
+wavstop
+turn K4 1
+wait 30
+wav pf_ohh_3.wav
+tapkey b6
+wait 1200
+wavstop
+turn K4 1
+wait 30
+wav pf_ohh_4.wav
+tapkey b6
+wait 1200
+wavstop
+shot pf_ohh_engine.png
+turn K4 1
+wait 30
+wav pf_ohh_5.wav
+tapkey b6
+wait 1200
+wavstop
+turn K4 1
+wait 30
+wav pf_ohh_6.wav
+tapkey b6
+wait 1200
+wavstop
+turn K4 1
+wait 30
+wav pf_ohh_7.wav
+tapkey b6
+wait 1200
+wavstop
+turn K4 1
+wait 30
+wav pf_ohh_8.wav
+tapkey b6
+wait 1200
+wavstop
+turn K4 1
+wait 30
+tap HOME
+wait 30

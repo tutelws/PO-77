@@ -15,7 +15,10 @@
 #include "../sound/engines/metal.c"
 #include "../sound/engines/riser.c"
 #include "../sound/engines/bass.c"
-#include "../sound/engines/pf_kick.c"
+#include "../sound/engines/pf_common.c"
+#include "../sound/engines/pf_drum.c"
+#include "../sound/engines/pf_snare.c"
+#include "../sound/engines/pf_hat.c"
 
 /* the pack in this build (build.sh PO77_SOUND writes app/build/po77_sound.h; without it, CLASSIC) */
 #include "../sound/packs/packs.h"
@@ -398,6 +401,8 @@ void drum_render(int32_t *lr, uint32_t n, uint32_t master_q12)
             }
             s->ic1 = fm_flush(s->ic1);
             s->ic2 = fm_flush(s->ic2);
+            if (!(s->ic1 == s->ic1 && s->ic2 == s->ic2 && s->ic1 < 1e6f && s->ic1 > -1e6f))
+                s->ic1 = s->ic2 = 0.0f;   /* (an engine gone wrong: its filter not held there for good) */
             fx_inst(i, buf, dry, side, CB);   /* to the mix (in stereo), the sends and the sidechain */
         }
         fx_master(dry, side, CB);      /* the global effects, the performance effects */

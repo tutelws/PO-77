@@ -30,7 +30,10 @@
  * loaded under another, which slots changed engine: store.c). Never renumber; add at the end. */
 enum {
     EID_MEMBRANE, EID_CLAP, EID_SNARE, EID_METAL, EID_TRASH, EID_RISER, EID_BASS,
-    EID_PF_KICK,                       /* PERFACE: voice 1's kind of sound (KICK) */
+    EID_PF_KICK,                       /* PERFACE's KICK (its reference's voice 1) */
+    EID_PF_DRUM,                       /* PERFACE's TOM (voice 2) */
+    EID_PF_SNARE,                      /* PERFACE's SNARE (voice 3) */
+    EID_PF_HAT,                        /* PERFACE's C.HAT and O.HAT (voice 4) */
     EID_COUNT
 };
 
