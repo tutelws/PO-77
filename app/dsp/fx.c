@@ -24,7 +24,7 @@ void fx_defaults(void)
         {60, 60, 50, 10},              /* REVERB: size, decay, damp, pre-delay */
         {60, 50, 40, 20},              /* LO-FI: bits, rate, wow, hiss */
         {40, 50, 30, 100},             /* COMP / DRIVE: amount, release, drive, output */
-        {0, 50, 64, 0},                /* SIDECHAIN: amount, release, shape */
+        {0, 50, 64, 0},                /* SIDECHAIN: amount, release, shape, TRIGGER (an instrument: 0 the kick) */
         {0, 0, 0, 64},                 /* MIX: (level, pan, chorus are the instrument's), WIDTH */
         {70, 70, 0, 70},               /* DRIVE: amount, tone, -, level (its send's return) */
     };
@@ -103,9 +103,15 @@ void fx_silence(void)
     sc_env = 0.0f;
 }
 
+static uint32_t sc_trigger(void)       /* SIDECHAIN's TRIGGER (K4): the instrument whose hits duck the others */
+{
+    uint32_t t = glo_param[G_SC][3];
+    return t < NINST ? t : I_KICK;
+}
+
 void fx_hit(uint32_t inst, float vel)
 {
-    if (inst == I_KICK)
+    if (inst == sc_trigger())
         sc_env = 0.5f + 0.5f * vel;
 }
 
@@ -121,7 +127,7 @@ void fx_bus_clear(void)
 static float duck_gain(uint32_t inst)
 {
     float amt = u7(glo_param[G_SC][0]) * u7(drum_duck[inst]), sh;
-    if (amt <= 0.0f || inst == I_KICK)
+    if (amt <= 0.0f || inst == sc_trigger())
         return 1.0f;
     sh = 0.5f + 2.5f * u7(glo_param[G_SC][2]);     /* SHAPE: how soon it comes back */
     return 1.0f - amt * fm_powf(sc_env, sh);

@@ -1756,6 +1756,9 @@ static void input(void)
                         volatile uint8_t *v = k == 0u ? &drum_level[j] : &drum_pan[j];
                         *v = (uint8_t)clamp(*v + f, 0, 127);
                     }
+            } else if (ui.glo_page == G_SC && k == 3u) {   /* SIDECHAIN's TRIGGER: an instrument a detent */
+                glo_param[G_SC][3] = (uint8_t)clamp((glo_param[G_SC][3] < NINST ? glo_param[G_SC][3] : 0) + d, 0,
+                                                    NINST - 1);
             } else {
                 glo_param[ui.glo_page][k] = (uint8_t)clamp(glo_param[ui.glo_page][k] + f, 0, 127);
             }
@@ -1820,6 +1823,8 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "cur")) *got = ui.cur;
     else if (!strcmp(what, "pfxrow")) *got = ui.pfx_row;
     else if (!strcmp(what, "fxoff")) *got = p->fx_off;
+    else if (!strncmp(what, "glo", 3) && what[3] >= '0' && what[3] <= '9')   /* gloG.K: a GLO page's knob */
+        *got = glo_param[arg2(what + 3, 0) % NGLO][arg2(what + 3, 1) % 4];
     else if (!strncmp(what, "fxmute", 6))     /* fxmuteS.R: the row's effect on step S muted */
         *got = (p->fx[arg2(what + 6, 0) % NSTEP][arg2(what + 6, 1) % NROW].fx & FX_MUTE) ? 1 : 0;
     else if (!strncmp(what, "bparam", 6)) *got = drum_param[I_BASS][atoi(what + 6) % NPARAM];

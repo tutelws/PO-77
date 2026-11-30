@@ -1,0 +1,21 @@
+# SIDECHAIN: K4 the TRIGGER, an instrument a detent (the kick by default)
+wait 700
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+wait 30
+expect glopage 4
+expect glo4.3 0
+turn K4 3 30
+wait 30
+expect glo4.3 3
+turn K4 20 10
+wait 30
+expect glo4.3 10
+tapkey b10
+wait 30
+shot sc_trigger.png

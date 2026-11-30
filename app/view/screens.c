@@ -14,7 +14,7 @@ static const char *const PFX_KNOB[16][4] = {
 static const char *const GLO_NAME[NGLO] = {"DELAY", "REVERB", "LO-FI", "COMP / DRIVE", "SIDECHAIN", "MIX", "DRIVE"};
 static const char *const GLO_KNOB[NGLO][4] = {{"TIME", "FEEDBK", "TONE", "WOW"}, {"SIZE", "DECAY", "DAMP", "PRE"},
                                               {"BITS", "RATE", "WOW", "HISS"}, {"AMOUNT", "RELEASE", "DRIVE", "OUTPUT"},
-                                              {"AMOUNT", "RELEASE", "SHAPE", ""}, {"LEVEL", "PAN", "", "WIDTH"},
+                                              {"AMOUNT", "RELEASE", "SHAPE", "TRIGGER"}, {"LEVEL", "PAN", "", "WIDTH"},
                                               {"AMOUNT", "TONE", "", "LEVEL"}};
 
 /* ------------------------------------------------------------- pieces --- */
@@ -706,6 +706,13 @@ static void draw_glo(void)
         uint32_t v = glo_param[g][k];
         if (!GLO_KNOB[g][k][0])
             continue;
+        if (g == G_SC && k == 3u) {    /* TRIGGER: an instrument */
+            uint32_t ti = v < NINST ? v : 0u;
+            t[0] = 0;
+            text_cat(t, INST_NAME[ti]);
+            card((int32_t)k, GLO_KNOB[g][k], t, ti * 127u / (NINST - 1u), 0);
+            continue;
+        }
         if (g == G_DELAY && k == 0u) {
             static const char *const T[6] = {"1/16", "1/8", "3/16", "1/4", "3/8", "1/2"};
             t[0] = 0;
@@ -720,16 +727,21 @@ static void draw_glo(void)
         char n[8];
         t[0] = 0;                      /* the chosen instrument's, in numbers */
         text_cat(t, INST_NAME[ui.inst]);
-        text_cat(t, g == G_SC ? " DUCKS " : " SENDS ");
-        pct_text(g == G_SC ? drum_duck[ui.inst] : drum_send[ui.inst][glo_send(g)], n);
-        text_cat(t, n);
+        if (g == G_SC && ui.inst == (glo_param[G_SC][3] < NINST ? glo_param[G_SC][3] : 0u)) {
+            text_cat(t, ": THE TRIGGER");
+        } else {
+            text_cat(t, g == G_SC ? " DUCKS " : " SENDS ");
+            pct_text(g == G_SC ? drum_duck[ui.inst] : drum_send[ui.inst][glo_send(g)], n);
+            text_cat(t, n);
+        }
         cv_text(8, 62, &FONT_XS, t, GROUP_RGB[ui.inst]);
         for (i = 0; i < NINST; i++)
-            v[i] = (uint8_t)(g == G_SC ? drum_duck[i] : drum_send[i][glo_send(g)]);
+            v[i] = (uint8_t)(g == G_SC ? (i == (glo_param[G_SC][3] < NINST ? glo_param[G_SC][3] : 0u) ? 0u :
+                                          drum_duck[i]) : drum_send[i][glo_send(g)]);   /* (the trigger: never ducked) */
         inst_meters(82, v, 0);
     }
     cv_blit(0, 34);
-    foot(186, "GLO: NEXT PAGE   K1-K4: EDIT", g == G_COMP ? "ON THE WHOLE MIX" : "SELECT: THE SEND   BLACK: INSTRUMENT");
+    foot(186, "GLO: NEXT PAGE   K1-K4: EDIT", g == G_COMP ? "ON THE WHOLE MIX" : g == G_SC ? "SELECT: HOW MUCH IT DUCKS" : "SELECT: THE SEND   BLACK: INSTRUMENT");
 }
 
 /* --------------------------------------------------- Performance FX --- */
