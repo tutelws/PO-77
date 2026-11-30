@@ -53,6 +53,7 @@ static struct {
     uint8_t lfo_used, lfo_sel;          /* LFO held: turned a knob; the LFO page's chosen one */
     uint32_t glo_at, save_at;          /* GLO, SAVE went down */
     int8_t kit_pos;                    /* PRESET: 0 the kit as it is, 1.. the library's */
+    int8_t pfx_del;                    /* PERF FX SEQ: the step whose effect goes as its key is let go */
     uint8_t kit_from, lfo_from;        /* (the screens under the kits' list and the LFO page) */
     uint32_t btn_at[32];               /* when each button was pressed (the hold hints) */                  /* PRESET: the screen under the kits' list */
     int8_t kit_src;                    /* the library kit the current one came from (-1 none) */
@@ -105,6 +106,7 @@ void app_init(void)
     ui.arp_key = -1;
     ui.sel_step = -1;
     ui.hold_step = -1;
+    ui.pfx_del = -1;
     ui.ent_step = -1;
 }
 
@@ -1345,12 +1347,16 @@ static void white_key(uint32_t s)
         pfx_press(s);
         return;
     }
-    if (ui.screen == SCR_VEL && !(ui.btn >> B_SEQ & 1u)) {   /* VELOCITY: the step heard as it now is */
-        listen_step(vg.pat, s);
-        return;
-    }
-    if (ui.screen == SCR_PFX && !(ui.btn >> B_OCTDN & 1u) && !(ui.btn >> B_SEQ & 1u)) {
-        pfx_step_del(s);
+    if ((ui.screen == SCR_VEL || ui.screen == SCR_PFX) && !(ui.btn >> B_OCTDN & 1u) && !(ui.btn >> B_SEQ & 1u)) {
+        ui.hold_step = (int8_t)s;      /* HUMANIZE: the step heard as it now is; PERF FX SEQ: its effect deleted as the
+                                        * key is let go. Either way held + EDIT: its STEP EDIT (REC changes nothing) */
+        ui.step_used = 0;
+        ui.sel_step = (int8_t)s;
+        step_pick_all(s);
+        if (ui.screen == SCR_VEL)
+            listen_step(vg.pat, s);
+        else
+            ui.pfx_del = (int8_t)s;
         return;
     }
     if (ui.btn >> B_SEQ & 1u) {        /* SEQ held: the chain */
@@ -1389,6 +1395,9 @@ static void home_step_up(uint32_t s)   /* a step let go (HOME and SEQ alike): no
     if (ui.hold_step != (int8_t)s)
         return;
     ui.hold_step = -1;
+    if (ui.pfx_del == (int8_t)s && !ui.step_used && ui.screen == SCR_PFX)
+        pfx_step_del(s);               /* (PERF FX SEQ: tapped, no EDIT meanwhile) */
+    ui.pfx_del = -1;
     if (!on_step_edit()) {
         ui.sel_step = -1;
         ui.sel_mask = 0;
@@ -1783,7 +1792,8 @@ static void input(void)
         if (ui.screen != SCR_PAGE)     /* a knob with no job on this screen: nothing (it never takes one away) */
             continue;
         if (ui.page == PG_STEP)
-            knob_step(k, k == 3u || k == 0u ? f : d);   /* (velocity, OFFSET a range; roll, pitch a detent each) */
+            knob_step(k, k == 3u ? f : k == 0u ? clamp(f, -2, 2) : d);   /* (velocity a range; OFFSET 1 % a
+                                        * detent, 2 when fast: it is fine work; roll, pitch a detent each) */
         else
             knob_param(ui.page * 4u + k, f);
     }

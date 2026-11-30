@@ -1,0 +1,71 @@
+# a step held, then EDIT: its STEP EDIT from any screen (HOME, a page, GLO, LFO, HUMANIZE, PERF FX SEQ)
+wait 700
+tapkey b5
+tap REC
+tapkey w0
+tapkey w4
+tap REC
+tap HOME
+wait 30
+key w4 down
+wait 30
+tap EDIT
+wait 30
+key w4 up
+wait 30
+expect screen 1
+expect page 3
+tap HOME
+wait 30
+tap ENV
+wait 30
+key w4 down
+wait 30
+tap EDIT
+wait 30
+key w4 up
+wait 30
+expect screen 1
+expect page 3
+tap GLO
+wait 30
+key w4 down
+wait 30
+tap EDIT
+wait 30
+key w4 up
+wait 30
+expect screen 1
+tap LFO
+wait 30
+key w4 down
+tap EDIT
+key w4 up
+wait 30
+expect screen 1
+tap HOME
+wait 30
+tap SAVE
+wait 30
+expect screen 7
+key w4 down
+wait 30
+tap EDIT
+wait 30
+key w4 up
+wait 30
+expect screen 1
+expect page 3
+tap HOME
+wait 30
+tap EDIT
+wait 30
+expect screen 4
+key w4 down
+wait 30
+tap EDIT
+wait 30
+key w4 up
+wait 30
+expect screen 1
+expect page 3
