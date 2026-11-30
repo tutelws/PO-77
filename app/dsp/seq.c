@@ -304,6 +304,18 @@ static void fire_window(float from, float n, float len)
         np = next_pat();
     }
     nlen = step_len(ns);
+    if (from == 0.0f) {                /* a send's lock on a step with no hit of its instrument (recorded live, REC +
+                                        * PLAY): from here, on what still sounds, until its next hit */
+        const pattern_t *q = &song.pat[p];
+        for (i = 0; i < q->nlock; i++) {
+            const lock_t *l = &q->lock[i];
+            if (l->step == play.step && l->param >= P_SEND0 && l->param < NLOCKP && l->inst < NINST &&
+                !(q->n[l->step][l->inst].flags & N_ON)) {
+                drum_lock_val[l->inst][l->param] = l->val;
+                drum_lock_mask[l->inst] |= (uint16_t)(1u << l->param);
+            }
+        }
+    }
     rolling = r->fx == PF_ROLL || r->fx == PF_ROLL3;
     if (rolling != roll_was) {
         roll_was = (uint8_t)rolling;

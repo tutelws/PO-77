@@ -115,7 +115,7 @@ static void lane_strip(int32_t y0, int32_t h)
                 cv_rect((int32_t)s * cw + 2, i == ui.inst ? 206 : 238 - 2 * (int32_t)i, cw - 4, i == ui.inst ? 8 : 1,
                         mix_rgb(i == ui.inst ? GROUP_RGB[i] : C_DIM, C_BG, i == ui.inst ? 0.35f : 0.5f));
     for (s = 0; s < NSTEP; s++) {      /* the line: a level a step, risers between, dashed */
-        int32_t v = send_at(p, s, ui.inst, j), x = (int32_t)s * cw, y = bot - v * (bot - top) / 127;
+        int32_t v = send_heard(p, s, ui.inst, j), x = (int32_t)s * cw, y = bot - v * (bot - top) / 127;
         uint16_t c = (int)s == ui.hold_step ? C_FG : lc;
         if (prev >= 0 && prev != y)
             for (k = prev < y ? prev : y; k < (prev < y ? y : prev); k += 5)

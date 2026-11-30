@@ -35,6 +35,8 @@ static struct {
     uint8_t step_used;
     uint8_t pfx_from;                  /* the screen PERF FX SEQ was opened from */
     uint8_t lane;                      /* HOME / SEQ: the send whose lane is shown, until when */
+    uint8_t rec_send, rec_val, rec_pat, rec_step;   /* REC + PLAY: a send being recorded (its value, where last written) */
+    uint32_t rec_until;
     uint32_t lane_until;
     uint8_t pfx_row;                   /* PERF FX SEQ: the row SELECT chose (its steps muted on the white keys) */
     uint8_t cur;                       /* ARP in SEQ: the step a note goes to (SELECT moves it, ALGORITHM erases) */
@@ -661,6 +663,34 @@ static int send_at(const pattern_t *p, uint32_t s, uint32_t inst, uint32_t j)   
     return v >= 0 ? v : drum_send[inst][j];
 }
 
+static int send_heard(const pattern_t *p, uint32_t s, uint32_t inst, uint32_t j)   /* a send as it sounds on step s: the
+                                        * step's lock, else its hit's (none: the instrument's), else the last before */
+{
+    uint32_t k, t;
+    for (k = 0; k < NSTEP; k++) {
+        int v;
+        t = (s + NSTEP - k) % NSTEP;
+        if ((v = seq_lock_get(p, t, inst, P_SEND0 + j)) >= 0)
+            return v;
+        if (p->n[t][inst].flags & N_ON)
+            return drum_send[inst][j];
+    }
+    return drum_send[inst][j];
+}
+
+#define REC_TOUCH 300u                 /* REC + PLAY: a send turned this recently is still being recorded */
+static void rec_send_write(void)       /* the recorded send's value onto the step playing (and heard now) */
+{
+    pattern_t *p = &song.pat[play.pat];
+    uint32_t prm = P_SEND0 + ui.rec_send;
+    if (seq_lock_set(p, play.step, ui.inst, prm, ui.rec_val))
+        app_say("LOCKS", "FULL");
+    drum_lock_val[ui.inst][prm] = ui.rec_val;
+    drum_lock_mask[ui.inst] |= (uint16_t)(1u << prm);
+    ui.rec_pat = play.pat;
+    ui.rec_step = play.step;
+}
+
 static void send_turn(uint32_t j, int32_t d)
 {
     pattern_t *p = shown();
@@ -697,6 +727,20 @@ static void send_turn(uint32_t j, int32_t d)
             return;
         }
         say_int(SEND_NAME[j], v * 100 / 127, "% STEP");
+        ui.redraw_page = 1;
+        return;
+    }
+    if (ui.rec && play.playing && !ui.arp) {   /* REC + PLAY: recorded where it is turned (automation), step by step */
+        uint32_t now = plat_ms();
+        if (now >= ui.rec_until || ui.rec_send != j) {   /* a new stroke: one UNDO */
+            undo_push(play.pat);
+            ui.rec_send = (uint8_t)j;
+            ui.rec_val = (uint8_t)send_heard(&song.pat[play.pat], play.step, inst, j);
+        }
+        ui.rec_val = (uint8_t)clamp(ui.rec_val + d, 0, 127);
+        ui.rec_until = now + REC_TOUCH;
+        rec_send_write();
+        say_int(SEND_NAME[j], ui.rec_val * 100 / 127, "% REC");
         ui.redraw_page = 1;
         return;
     }
@@ -1381,6 +1425,8 @@ static void input(void)
     for (k = 0; k < 32u; k++)
         if (press >> k & 1u)
             ui.btn_at[k] = plat_ms();
+    if (ui.rec && play.playing && plat_ms() < ui.rec_until && (play.step != ui.rec_step || play.pat != ui.rec_pat))
+        rec_send_write();              /* (a send still being turned: carried onto the steps the play passes) */
     if ((ui.kit_pos || ui.screen == SCR_KITS) && (press || down))   /* browsing kits ends with anything else */
         kit_commit();
     ui.btn = btn;                      /* (the handlers see the buttons held now) */

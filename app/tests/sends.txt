@@ -54,3 +54,30 @@ wait 30
 expect screen 2
 expect send0.4.0 5
 tap SEQ
+# REC + PLAY: a send turned is recorded onto the steps playing (automation), heard on what sounds; one UNDO a stroke
+tap HOME
+wait 30
+press SEQ
+tap OCT-
+release SEQ
+wait 20
+expect nlock 0
+tapkey b0
+tap REC
+tapkey w0
+tap PLAY
+wait 40
+turn K1 10 10
+wait 150
+turn K1 10 10
+wait 150
+turn K1 10 10
+wait 150
+tap PLAY
+tap REC
+wait 20
+shot send_rec.png
+expect nlock 7
+tap OCT-
+wait 20
+expect nlock 0
