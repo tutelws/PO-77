@@ -1,6 +1,6 @@
 # FM1 PO-77
 
-Custom drum-machine firmware for the M-VAVE FM-1: 11 synthesized instruments, a 16-step sequencer with pattern chains, and a Performance Mode where the effects you play are recorded onto the steps (after the PO-12; rolls after the CyDrums Dash; the sound aims at the Erica Synths Pērkons HD-01 and the Syntakt).
+Custom drum-machine firmware for the M-VAVE FM-1 inspired by PO-12 and Elektron: 11 synthesized instruments, a 16-step pattern sequencer with 16 pattern chains, and a Performance Mode where the effects you play are recorded onto the steps.
 
 Licence: GPL-3.0-only. Built on [fm1-base](https://github.com/charlesvestal/fm1-base) and [felucca-bsp](https://github.com/hugelton/felucca-bsp) (MPL-2.0).
 
