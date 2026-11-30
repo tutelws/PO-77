@@ -653,18 +653,31 @@ static void send_turn(uint32_t j, int32_t d)
     ui.redraw_page = 1;
     ui.lane = (uint8_t)j;
     ui.lane_until = plat_ms() + 1500u;
-    if (h >= 0 && !ui.arp && (plat_keys() >> WHITE[h] & 1u)) {   /* a step held: its own */
-        int v;
+    if (ui.seq_mode && ui.sel_step >= 0 && !ui.arp)   /* SEQ: the chosen step's, held or not */
+        h = ui.sel_step;
+    else if (!(h >= 0 && !ui.arp && (plat_keys() >> WHITE[h] & 1u)))
+        h = -1;                        /* (HOME: a step held) */
+    if (h >= 0) {                      /* the step's own, for each instrument chosen on it */
+        uint32_t i, mask = ui.seq_mode && ui.sel_mask ? ui.sel_mask : 1u << inst, any = 0;
+        int v = 0;
         ui.step_used = 1;
-        if (!(p->n[h][inst].flags & N_ON)) {
+        for (i = 0; i < NINST; i++) {
+            int w;
+            if (!(mask >> i & 1u) || !(p->n[h][i].flags & N_ON))
+                continue;
+            w = clamp(send_at(p, (uint32_t)h, i, j) + d, 0, 127);
+            if (w == drum_send[i][j])
+                seq_lock_del(p, (uint32_t)h, i, P_SEND0 + j);
+            else if (seq_lock_set(p, (uint32_t)h, i, P_SEND0 + j, (uint32_t)w))
+                app_say("LOCKS", "FULL");
+            if (i == inst || !any)
+                v = w;
+            any = 1;
+        }
+        if (!any) {
             app_say(SEND_NAME[j], "NO HIT ON THIS STEP");
             return;
         }
-        v = clamp(send_at(p, (uint32_t)h, inst, j) + d, 0, 127);
-        if (v == drum_send[inst][j])
-            seq_lock_del(p, (uint32_t)h, inst, P_SEND0 + j);
-        else if (seq_lock_set(p, (uint32_t)h, inst, P_SEND0 + j, (uint32_t)v))
-            app_say("LOCKS", "FULL");
         say_int(SEND_NAME[j], v * 100 / 127, "% STEP");
         ui.redraw_page = 1;
         return;
@@ -1155,37 +1168,55 @@ static void browse_oct(int up)
 }
 
 /* ------------------------------------------------------------------ input --- */
-static void seq_step_down(uint32_t s)  /* SEQ: a step pressed: chosen while held (the knobs lock it) */
+static void step_pick_all(uint32_t s)  /* SEQ: the step's instruments, all chosen (black keys take some off) */
+{
+    const pattern_t *p = shown();
+    uint32_t i, m = 0;
+    for (i = 0; i < NINST; i++)
+        if (p->n[s][i].flags & N_ON)
+            m |= 1u << i;
+    ui.sel_mask = (uint16_t)(m ? m : 1u << ui.inst);
+}
+
+static void seq_step_down(uint32_t s)  /* SEQ: a step pressed, a tap or held: it is the chosen one (the knobs lock it
+                                        * until SEQ is tapped again); its instruments all chosen */
 {
     ui.hold_step = (int8_t)s;
     ui.hold_at = plat_ms();
     ui.step_used = 0;
-    ui.prev_sel = ui.sel_step;
     ui.sel_step = (int8_t)s;
-    ui.sel_mask = (uint16_t)(1u << ui.inst);
+    step_pick_all(s);
     ui.prop_on = 0;
     ui.redraw = 1;
 }
 
-static void seq_step_up(uint32_t s)    /* SEQ: a step let go: a tap with REC puts the instrument there or takes it off */
+static void seq_step_up(uint32_t s)    /* SEQ: a step let go: a tap with REC puts the instrument there or takes it off
+                                        * (it stays the chosen step either way) */
 {
     pattern_t *p = shown();
     int on;
     if (ui.hold_step != (int8_t)s)
         return;
     ui.hold_step = -1;
-    if (ui.step_used || plat_ms() - ui.hold_at >= 400u)
-        return;                        /* held to edit: it stays chosen */
-    ui.sel_step = ui.prev_sel;         /* a tap leaves the step chosen before */
-    if (ui.rec) {                      /* REC: the sequence changes; without it, nothing does */
-        on = !(p->n[s][ui.inst].flags & N_ON);
-        undo_push(seq_shown());
-        step_set(p, s, ui.inst, on);
-        if (on)
-            drum_hit(ui.inst, vel_of(ui.inst), (float)ui.semis[ui.inst]);
-    }
-    if (ui.sel_step >= 0 && !(p->n[ui.sel_step][ui.inst].flags & N_ON))
-        ui.sel_step = -1;
+    if (ui.step_used || plat_ms() - ui.hold_at >= 400u || !ui.rec)
+        return;                        /* (held and a knob turned: only chosen) */
+    on = !(p->n[s][ui.inst].flags & N_ON);
+    undo_push(seq_shown());
+    step_set(p, s, ui.inst, on);
+    if (on)
+        drum_hit(ui.inst, vel_of(ui.inst), (float)ui.semis[ui.inst]);
+    step_pick_all(s);
+    ui.redraw = 1;
+}
+
+static void seq_unpick(void)           /* SEQ tapped in SEQ mode: no step chosen, no instruments: knobs on the whole */
+{
+    ui.sel_step = ui.hold_step = -1;
+    ui.sel_mask = 0;
+    if (ui.page == PG_STEP)
+        ui.page = PG_ENGINE;
+    if (ui.screen == SCR_PAGE && ui.page == PG_ENGINE)
+        ui.screen = SCR_SEQ;
     ui.redraw = 1;
 }
 
@@ -1455,7 +1486,7 @@ static void input(void)
         pfx_all_off();
         if (!ui.edit_used) {           /* tapped, no effect played: with a step held, STEP EDIT; else, from anywhere,
                                         * the effects' steps (PERF FX SEQ), and from there back where one was */
-            if (ui.seq_mode && ui.hold_step >= 0)
+            if (ui.seq_mode && ui.sel_step >= 0)
                 show_page(PG_STEP);
             else if (ui.screen == SCR_PFX) {
                 ui.screen = ui.pfx_from;
@@ -1492,28 +1523,27 @@ static void input(void)
     if (rel >> B_SEQ & 1u) {           /* SEQ let go: the chain pressed, or SEQ tapped: step editing on / off */
         if (ui.pend_n)
             seq_set_chain(ui.pend, ui.pend_n);
-        else if (!ui.seq_used) {
-            ui.seq_mode = (uint8_t)!ui.seq_mode;
-            ui.sel_step = -1;
+        else if (!ui.seq_used) {       /* (in SEQ mode: the step chosen let go; HOME leaves SEQ mode) */
             if (ui.seq_mode) {
+                seq_unpick();
+                ui.screen = SCR_SEQ;
+            } else {
+                ui.seq_mode = 1;
+                ui.sel_step = -1;
+                ui.sel_mask = 0;
                 ui.arp = 0;
                 ui.screen = SCR_SEQ;
-            } else if (ui.screen == SCR_SEQ || ui.page == PG_STEP) {
-                ui.screen = SCR_HOME;
-                if (ui.page == PG_STEP)
-                    ui.page = PG_ENGINE;
             }
         }
         ui.pend_n = 0;
         ui.redraw = 1;
     }
     if ((rel >> B_HOME & 1u) && !ui.home_used) {   /* HOME tapped: the main screen */
-        if (ui.screen == SCR_BROWSE)
-            ui.screen = SCR_HOME;
-        ui.screen = ui.seq_mode ? SCR_SEQ : SCR_HOME;
-        if (!ui.seq_mode)
-            ui.arp = 0;
-        ui.sel_step = -1;
+        ui.screen = SCR_HOME;          /* (and out of SEQ mode) */
+        ui.seq_mode = 0;
+        ui.arp = 0;
+        ui.sel_step = ui.hold_step = -1;
+        ui.sel_mask = 0;
         if (ui.page == PG_STEP)
             ui.page = PG_ENGINE;
         ui.redraw = 1;

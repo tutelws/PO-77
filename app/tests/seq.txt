@@ -92,7 +92,7 @@ expect selstep 4
 tap SEL
 turn K1 10 10
 wait 30
-expect nlock 1
+expect nlock 2
 expect lockv4.0.0 50
 expect param0 40
 shot lock.png
@@ -109,7 +109,8 @@ expect micro4.0 -2
 expect flags4.0 1
 expect selstep 4
 shot step_edit.png
-# without REC a tap changes nothing; with REC it puts the instrument there or takes it off (REC keeps SEQ mode)
+# without REC a tap changes nothing but chooses the step (all its instruments); with REC it puts the instrument
+# there or takes it off (REC keeps SEQ mode)
 tapkey w4
 wait 20
 expect flags4.0 1
@@ -117,6 +118,7 @@ expect selstep 4
 tapkey w5
 wait 20
 expect flags5.0 0
+expect selstep 5
 tap REC
 wait 20
 expect rec 1
@@ -172,9 +174,16 @@ tap OCT-
 key w5 up
 wait 20
 expect steps0 4
+# SEQ tapped again: the step and its instruments let go, SEQ mode stays; HOME leaves it
 tap SEQ
 wait 20
+expect seqmode 1
+expect selstep -1
+expect selmask 0
+tap HOME
+wait 20
 expect seqmode 0
+expect screen 0
 # tempo and swing
 turn SELECT 4 10
 wait 20
