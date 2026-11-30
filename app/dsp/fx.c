@@ -66,7 +66,9 @@ static uint32_t dly_w, rep_w, pre_w, wow_w, comb_i[4], ap_i[2];
 static float comb_lp[4];
 
 static float bus[NSEND][16];           /* the sends of this block */
-static float sc_env;                   /* the kick's sidechain, 1 at a hit, falling */
+static float sc_ph = 1.0f, sc_peak;    /* SIDECHAIN: how far through its RELEASE since the trigger's hit (1: done), how
+                                        * deep that hit made it */
+static float sc_g[NINST];              /* each instrument's ducking gain as it was last block (ramped from) */
 static float dly_lp1, dly_lp, dly_wow_ph, wow_ph, warble_ph, lofi_hold, lofi_cnt, comp_env, comp_gain = 1.0f;
 static float pf_s1, pf_s2, pf_lorate_hold, pf_lorate_cnt;
 static uint32_t rnd = 0x2468ACEu;
@@ -101,7 +103,9 @@ void fx_silence(void)
     for (i = 0; i < 2u; i++)
         for (j = 0; j < AP_N[i]; j++)
             ap[i][j] = 0.0f;
-    sc_env = 0.0f;
+    sc_ph = 1.0f;
+    for (i = 0; i < NINST; i++)
+        sc_g[i] = 1.0f;
 }
 
 static uint32_t sc_trigger(void)       /* SIDECHAIN's TRIGGER (K4): the instrument whose hits duck the others */
@@ -113,7 +117,10 @@ static uint32_t sc_trigger(void)       /* SIDECHAIN's TRIGGER (K4): the instrume
 void fx_hit(uint32_t inst, float vel)
 {
     if (inst == sc_trigger())
-        sc_env = 0.5f + 0.5f * vel;
+    {
+        sc_ph = 0.0f;
+        sc_peak = 0.5f + 0.5f * vel;
+    }
 }
 
 void fx_bus_clear(void)
@@ -130,8 +137,10 @@ static float duck_gain(uint32_t inst)
     float amt = u7(glo_param[G_SC][0]) * u7(drum_duck[inst]), sh;
     if (amt <= 0.0f || inst == sc_trigger())
         return 1.0f;
-    sh = 0.5f + 2.5f * u7(glo_param[G_SC][2]);     /* SHAPE: how soon it comes back */
-    return 1.0f - amt * fm_powf(sc_env, sh);
+    if (sc_ph >= 1.0f)
+        return 1.0f;
+    sh = 0.4f + 2.6f * u7(glo_param[G_SC][2]);     /* SHAPE: how soon it comes back (over the RELEASE) */
+    return 1.0f - amt * sc_peak * fm_powf(1.0f - sc_ph, sh);
 }
 
 /* CHORUS: each instrument's short line, read twice by a slow wobble a half-turn apart, left and right */
@@ -156,13 +165,17 @@ static inline float ch_read(const int16_t *b, float pos)   /* (CH_N a power of t
 
 void fx_inst(uint32_t inst, const float *x, float *mid, float *side, uint32_t n)
 {
-    float g = duck_gain(inst), s[NSEND], lv = u7(drum_level[inst]) * 1.27f, p, gl, gr, c;
+    float g1 = duck_gain(inst), g0 = sc_g[inst], dg, s[NSEND], lv = u7(drum_level[inst]) * 1.27f, p, gl, gr, c;
     int16_t *b = chl[inst];
     uint32_t k, j, w = ch_w[inst], live = 0;
     lv *= lv;                          /* (a level's knob: by ear, not by number) */
     p = (float)drum_pan[inst] * (1.0f / 127.0f) * 1.5707963f;   /* constant power, 1 / 1 in the middle */
-    gl = fm_cosf(p) * 1.4142136f * lv * g;
-    gr = fm_sinf(p) * 1.4142136f * lv * g;
+    if (g1 < g0 - 0.12f)               /* (ducked over ~2 ms, never a step: no click on what is held) */
+        g1 = g0 - 0.12f;
+    sc_g[inst] = g1;
+    dg = (g1 - g0) / (float)n;
+    gl = fm_cosf(p) * 1.4142136f * lv;
+    gr = fm_sinf(p) * 1.4142136f * lv;
     c = u7(drum_eff(inst, P_CHORUS));
     ch_amt[inst] += (c - ch_amt[inst]) * 0.2f;
     c = ch_amt[inst];
@@ -174,7 +187,7 @@ void fx_inst(uint32_t inst, const float *x, float *mid, float *side, uint32_t n)
     m1 = fm_sin_turns(ch_ph[inst]);
     dm = (m1 - m0) / (float)n;
     for (k = 0; k < n; k++) {
-        float y = x[k] * g, l = y, r = y;
+        float y = x[k] * (g0 + dg * (float)k), l = y, r = y;
         if (y != 0.0f)
             live = 1;
         if (c > 0.002f) {              /* two copies 5..9 ms late, swaying apart: wide, not doubled */
@@ -239,7 +252,6 @@ void fx_master(float *mix, float *side, uint32_t n)
     float l_wow = 300.0f * u7(glo_param[G_LOFI][2]), l_hiss = 0.03f * u7(glo_param[G_LOFI][3]);
     float c_amt = u7(glo_param[G_COMP][0]), c_rel = fm_expf(-1.0f / (rexp(0.03f, 0.6f, u7(glo_param[G_COMP][1])) * SR));
     float c_drive = u7(glo_param[G_COMP][2]), c_out = 1.4f * u7(glo_param[G_COMP][3]);
-    float sc_k = fm_expf(-1.0f / (rexp(0.05f, 0.8f, u7(glo_param[G_SC][1])) * SR / 4.0f));
     float throw_amt = 0.0f, fb_extra = 0.0f;
     float dr_g = 1.0f + 20.0f * u7(glo_param[G_DRIVE][0]) * u7(glo_param[G_DRIVE][0]), dr_off = fm_tanhf(0.3f);
     float dr_tone = 0.08f + 0.9f * u7(glo_param[G_DRIVE][1]), dr_lvl = 1.2f * u7(glo_param[G_DRIVE][3]);
@@ -456,9 +468,9 @@ void fx_master(float *mix, float *side, uint32_t n)
         side[k] *= s_gain * (c_amt > 0.0f ? comp_gain * (1.0f + c_amt) : 1.0f) * c_out;   /* the side: as wide as
                                                                                        * asked, as loud as the mid */
         s_gain += (s_want - s_gain) * 0.002f;
-        sc_env *= sc_k;
     }
-    sc_env = fm_flush(sc_env);
+    if (sc_ph < 1.0f)                   /* RELEASE: 60 ms .. 1.5 s back to full */
+        sc_ph = fm_minf(1.0f, sc_ph + (float)n / (rexp(0.06f, 1.5f, u7(glo_param[G_SC][1])) * SR));
     pf_s1 = fm_flush(pf_s1);
     pf_s2 = fm_flush(pf_s2);
     dly_lp = fm_flush(dly_lp);

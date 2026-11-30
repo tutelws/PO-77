@@ -61,7 +61,7 @@ Pages in turn with GLO taps (GLO from elsewhere opens on MIX):
 3. LO-FI (TE style): Bits · Rate · Wow/Flutter · Hiss — send
 4. COMP / DRIVE (master, after DRIVE): Amount · Release · Drive · Output
 5. DRIVE (0.23): Amount · Tone · (none) · Level — a send: each instrument's DRIVE send (K4 on HOME / SEQ, lockable per step) through a biased tanh, a low-pass after it, returned at Level. Shown after LO-FI.
-6. SIDECHAIN: Amount (how deep, for all) · Release · Shape · **Trigger** (K4, 0.32: the instrument whose hits duck the others, one a detent; the Kick by default; never ducked itself). SELECT — how much the chosen instrument (or the black keys held) "pumps": AMOUNT × its own DUCK.
+6. SIDECHAIN: Amount (how deep, for all) · Release (0.41: 60 ms … 1.5 s back to full, the duck reaching full depth in ~2 ms with no click; before 0.41 it came back in some 40 ms, too short to hear) · Shape · **Trigger** (K4, 0.32: the instrument whose hits duck the others, one a detent; the Kick by default; never ducked itself). SELECT — how much the chosen instrument (or the black keys held) "pumps": AMOUNT × its own DUCK.
 Sends: on an effect's page, SELECT (the chosen instrument's, or the black keys held); on HOME / SEQ, K1–K3 as a lane over the steps, lockable per step (block 0).
 
 ## Stereo (version 2)
