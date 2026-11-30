@@ -223,13 +223,24 @@ static void fire(uint32_t pat, uint32_t step, uint32_t inst, float len)
     uint32_t i, mask = 0;
     if (!(n->flags & N_ON) || (n->flags & (N_MUTE | N_TIE)) || (song.pat[pat].mute >> inst & 1u))
         return;                        /* (a tie: the note before is still held) */
-    {                                  /* the gate: its step and the ties after it (then BASS's release) */
-        uint32_t j = step + 1u, nt = 0;
-        while (j < NSTEP && (song.pat[pat].n[j][inst].flags & N_TIE)) {
+    {                                  /* the gate: its step and the ties after it, on into the next pattern of the
+                                        * chain (then BASS's release) */
+        uint32_t j = step + 1u, q = pat, nt = 0;
+        float g = len;
+        for (;;) {
+            if (j >= NSTEP) {
+                if (q != play.pat || nt >= NSTEP)
+                    break;
+                q = next_pat();
+                j = 0;
+            }
+            if (!(song.pat[q].n[j][inst].flags & N_TIE))
+                break;
+            g += step_len(j);
             nt++;
             j++;
         }
-        drum_gate[inst] = (float)(nt + 1u) * len * (1.0f / 44100.0f);
+        drum_gate[inst] = g * (1.0f / 44100.0f);
     }
     if (skip_pat[inst] == (int)pat && skip_step[inst] == (int)step) {   /* just played live: not twice */
         skip_pat[inst] = -1;

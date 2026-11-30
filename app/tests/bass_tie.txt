@@ -1,0 +1,52 @@
+# ARP + REC + PLAY: a BASS note held is recorded as a hit and its ties, on across the chain's next pattern; played
+# back, it is held (its gate) over all of them
+wait 700
+tapkey b10
+press SEQ
+tapkey w0
+tapkey w1
+release SEQ
+wait 20
+expect chainlen 2
+tap ENV
+wait 20
+turn K3 100 5
+wait 20
+tap HOME
+wait 20
+tap ARP
+tap REC
+tap PLAY
+wait 1610
+key w4 down
+wait 690
+key w4 up
+wait 30
+tap PLAY
+tap REC
+tap ARP
+wait 20
+press SEQ
+turn SELECT -5 10
+release SEQ
+wait 20
+expect editpat 0
+expect flags13.10 0
+expect flags14.10 1
+expect flags15.10 5
+press SEQ
+turn SELECT 1 10
+release SEQ
+wait 20
+expect editpat 1
+expect flags0.10 5
+expect flags1.10 5
+expect flags2.10 5
+expect flags3.10 5
+expect flags4.10 0
+# played back: the note sounds through to pattern 2's fourth step (recorded: its sound)
+wav bass_tie.wav
+tap PLAY
+wait 2600
+tap PLAY
+wavstop

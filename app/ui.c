@@ -53,6 +53,9 @@ static struct {
     uint8_t lfo_used, lfo_sel;          /* LFO held: turned a knob; the LFO page's chosen one */
     uint32_t glo_at, save_at;          /* GLO, SAVE went down */
     int8_t kit_pos;                    /* PRESET: 0 the kit as it is, 1.. the library's */
+    int8_t tie_inst, tie_key;          /* REC + PLAY: a BASS note held, being recorded (its key), and where its hit
+                                        * and its last tie are */
+    uint8_t tie_hp, tie_hs, tie_pat, tie_step;
     int8_t pfx_del;                    /* PERF FX SEQ: the step whose effect goes as its key is let go */
     uint8_t kit_from, lfo_from;        /* (the screens under the kits' list and the LFO page) */
     uint32_t btn_at[32];               /* when each button was pressed (the hold hints) */                  /* PRESET: the screen under the kits' list */
@@ -107,6 +110,7 @@ void app_init(void)
     ui.sel_step = -1;
     ui.hold_step = -1;
     ui.pfx_del = -1;
+    ui.tie_inst = -1;
     ui.ent_step = -1;
 }
 
@@ -309,6 +313,53 @@ static void live_record(uint32_t inst)
     n->roll = 0;
     if (ahead)
         seq_skip_once(inst, pat, step);
+    if (drum_engine[inst] == ENG_BASS) {   /* a note: held, its ties follow it (live_ties); an older note's ties
+                                        * left after it go */
+        uint32_t j;
+        for (j = step + 1u; j < NSTEP && (song.pat[pat].n[j][inst].flags & N_TIE); j++)
+            song.pat[pat].n[j][inst].flags = 0;
+        ui.tie_inst = (int8_t)inst;
+        ui.tie_key = (int8_t)(ui.arp ? ui.arp_key : (int)BLACK[inst]);
+        ui.tie_hp = ui.tie_pat = (uint8_t)pat;
+        ui.tie_hs = ui.tie_step = (uint8_t)step;
+    }
+}
+
+/* REC + PLAY, a BASS note still held: each step the play comes to (rounded, so before it sounds) becomes a tie, on
+ * into the next pattern of the chain; let go, it ends. Never over its own hit (one pass of a pattern at most) */
+static void live_ties(uint32_t keys)
+{
+    uint32_t pat, step, guard = 0;
+    int ahead;
+    if (ui.tie_inst < 0)
+        return;
+    if (!ui.rec || !play.playing || ui.tie_key < 0 || !(keys >> ui.tie_key & 1u)) {
+        ui.tie_inst = -1;
+        return;
+    }
+    seq_quantize(&pat, &step, &ahead);
+    while ((ui.tie_pat != pat || ui.tie_step != step) && guard++ < 4u) {
+        step_t *n;
+        uint32_t tp = ui.tie_pat, ts = ui.tie_step + 1u;
+        if (ts >= NSTEP) {
+            ts = 0;
+            tp = pat;
+        }
+        if (tp == ui.tie_hp && ts == ui.tie_hs) {   /* (round to its own hit: it ends there) */
+            ui.tie_inst = -1;
+            return;
+        }
+        take_mark(tp, 0);
+        n = &song.pat[tp].n[ts][ui.tie_inst];
+        n->flags = N_ON | N_TIE;
+        n->vel = drum_in_vel[ui.tie_inst];
+        n->pitch = ui.semis[ui.tie_inst];
+        n->micro = 0;
+        n->roll = 0;
+        ui.tie_pat = (uint8_t)tp;
+        ui.tie_step = (uint8_t)ts;
+        ui.redraw_page = 1;
+    }
 }
 
 /* ARP in SEQ with REC: step entry. A note goes to the cursor's step and the cursor moves on; the note already there,
@@ -1560,6 +1611,7 @@ static void input(void)
             if (WHITE[i] == k)
                 white_key(i);
     }
+    live_ties(keys);
     for (k = 0; k < NKEYS; k++)        /* a played key let go: its note (BASS) to its release */
         if ((ui.keys & ~keys) >> k & 1u) {
             if (ui.arp && (int)k == ui.arp_key)
