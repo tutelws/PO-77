@@ -119,7 +119,7 @@ static void cy_dots(int32_t y)
             cy_slant(x, y + 2, 10, 10, CY_CYAN, 0);
         else
             cy_slant(x, y + 2, 10, 10, 0, CY_CYAN_D);
-        if ((int)s == ui.sel_step)
+        if ((int)s == ui.sel_step || (arp_entry() && s == ui.cur))   /* (the step chosen; ARP entry: the cursor) */
             cv_rect(x, y + 13, 10, 1, CY_WHITE);
     }
 }

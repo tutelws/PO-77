@@ -83,7 +83,7 @@ static void cn_dots(int32_t y)
             cv_rect(x, y + 7, 1, 1, s % 4u ? C_DIM : C_GRAY);
         if (play.playing && s == play.step)
             ring(x, y + 7, 5, C_FG);
-        if ((int)s == ui.sel_step)
+        if ((int)s == ui.sel_step || (arp_entry() && s == ui.cur))   /* (the step chosen; ARP entry: the cursor) */
             frame(x - 6, y + 1, 13, 13, C_FG);
     }
 }

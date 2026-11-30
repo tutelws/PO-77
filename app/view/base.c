@@ -318,7 +318,7 @@ static void def_dots(int32_t y)
         cv_rect(x, y + 4, 10, 6, c);
         if (play.playing && s == play.step)
             cv_rect(x, y + 11, 10, 2, C_FG);
-        if ((int)s == ui.sel_step)
+        if ((int)s == ui.sel_step || (arp_entry() && s == ui.cur))   /* (the step chosen; ARP entry: the cursor) */
             frame(x - 2, y + 2, 14, 10, C_FG);
     }
 }

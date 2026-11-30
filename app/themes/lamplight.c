@@ -108,7 +108,7 @@ static void ll_dots(int32_t y)
         } else {
             disc(x, y + 7, 2, now_on ? LL_WARM : C_LINE);
         }
-        if ((int)s == ui.sel_step)
+        if ((int)s == ui.sel_step || (arp_entry() && s == ui.cur))   /* (the step chosen; ARP entry: the cursor) */
             ring(x, y + 7, 6, C_FG);
     }
 }

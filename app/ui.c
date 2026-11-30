@@ -324,6 +324,8 @@ static void arp_enter(void)
     ui.redraw_page = 1;
 }
 
+static int arp_entry(void) { return ui.arp && ui.rec && !play.playing; }   /* ARP + REC, stopped: step entry */
+
 static int arp_tie(int32_t d)          /* SELECT with the note's key held: its ties; 0 when it is not that */
 {
     pattern_t *p = shown();
@@ -375,7 +377,7 @@ static void play_inst(uint32_t inst)   /* a black key (or ARP's key): heard now 
                                         * recorded when REC records */
 {
     drum_hit_held(inst, vel_of(inst), (float)ui.semis[inst]);
-    if (ui.rec && play.playing && !ui.seq_mode)
+    if (ui.rec && play.playing)        /* REC + PLAY: live, on HOME and SEQ alike */
         live_record(inst);
 }
 
@@ -1196,40 +1198,7 @@ static void step_pick_all(uint32_t s)  /* SEQ: the step's instruments, all chose
     ui.sel_mask = (uint16_t)(m ? m : 1u << ui.inst);
 }
 
-static void seq_step_down(uint32_t s)  /* SEQ: a step pressed: at once the chosen one (the knobs lock it until SEQ
-                                        * is tapped again), its instruments all chosen; with REC the current
-                                        * instrument put there, or taken off. EDIT pressed while it is down: STEP EDIT */
-{
-    pattern_t *p = shown();
-    ui.hold_step = (int8_t)s;
-    ui.step_used = 0;
-    ui.sel_step = (int8_t)s;
-    if (ui.rec) {
-        int on = !(p->n[s][ui.inst].flags & N_ON);
-        undo_push(seq_shown());
-        step_set(p, s, ui.inst, on);
-        if (on)
-            drum_hit(ui.inst, vel_of(ui.inst), (float)ui.semis[ui.inst]);
-    }
-    step_pick_all(s);
-    ui.prop_on = 0;
-    ui.redraw = 1;
-}
-
 static int on_step_edit(void) { return ui.screen == SCR_PAGE && ui.page == PG_STEP; }
-
-static void seq_step_up(uint32_t s)    /* SEQ: a step let go: no step chosen any more (only while held; STEP EDIT keeps
-                                        * the one it edits) */
-{
-    if (ui.hold_step != (int8_t)s)
-        return;
-    ui.hold_step = -1;
-    if (!on_step_edit()) {
-        ui.sel_step = -1;
-        ui.sel_mask = 0;
-    }
-    ui.redraw = 1;
-}
 
 static void seq_unpick(void)           /* SEQ tapped in SEQ mode: no step chosen, no instruments: knobs on the whole */
 {
@@ -1305,12 +1274,6 @@ static void white_key(uint32_t s)
         ui.octdn_used = 1;
         return;
     }
-    if (ui.seq_mode || on_step_edit()) {   /* (STEP EDIT: a tap chooses the step it edits, and it stays) */
-        if (!ui.rec)
-            listen_step(seq_shown(), s);
-        seq_step_down(s);
-        return;
-    }
     ui.hold_step = (int8_t)s;          /* held: chosen, with its instruments (the knobs lock it, EDIT opens its STEP
                                         * EDIT); REC's change comes on release (home_step_up) */
     ui.hold_at = plat_ms();
@@ -1322,25 +1285,27 @@ static void white_key(uint32_t s)
         listen_step(seq_shown(), s);
 }
 
-static void home_step_up(uint32_t s)   /* outside SEQ: a step let go: with REC (and no knob turned), entered / off */
+static void home_step_up(uint32_t s)   /* a step let go (HOME and SEQ alike): with REC, and no knob turned nor EDIT
+                                        * pressed meanwhile, the current instrument put there or taken off; the step
+                                        * no longer chosen (STEP EDIT keeps it) */
 {
     pattern_t *p = shown();
-    int on;
     if (ui.hold_step != (int8_t)s)
         return;
     ui.hold_step = -1;
-    if (on_step_edit())                /* (STEP EDIT: chosen on the way down, kept) */
-        return;
-    ui.sel_step = -1;
-    ui.sel_mask = 0;
-    ui.redraw = 1;
-    if (!ui.rec || ui.step_used)
-        return;
-    on = !(p->n[s][ui.inst].flags & N_ON);
-    undo_push(seq_shown());
-    step_set(p, s, ui.inst, on);
-    if (on)
-        drum_hit(ui.inst, vel_of(ui.inst), (float)ui.semis[ui.inst]);
+    if (ui.rec && !ui.step_used) {
+        int on = !(p->n[s][ui.inst].flags & N_ON);
+        undo_push(seq_shown());
+        step_set(p, s, ui.inst, on);
+        if (on)
+            drum_hit(ui.inst, vel_of(ui.inst), (float)ui.semis[ui.inst]);
+        if (on_step_edit())
+            step_pick_all(s);
+    }
+    if (!on_step_edit()) {
+        ui.sel_step = -1;
+        ui.sel_mask = 0;
+    }
     ui.redraw = 1;
 }
 
@@ -1461,8 +1426,9 @@ static void input(void)
         if (ui.hold_step >= 0 && (keys >> WHITE[ui.hold_step] & 1u) && !(btn >> B_SEQ & 1u)) {
             ui.edit_used = 1;          /* a step down + EDIT (HOME or SEQ): its STEP EDIT, at once */
             show_page(PG_STEP);
-        } else if (btn >> B_SEQ & 1u) {   /* SEQ + EDIT: the instrument's velocities in this pattern */
-            ui.seq_used = ui.edit_used = 1;
+        } else if (btn & (1u << B_SEQ | 1u << B_HOME)) {   /* SEQ (or HOME) + EDIT: the instrument's velocities
+                                                             * in this pattern */
+            ui.seq_used = ui.home_used = ui.edit_used = 1;
             if (ui.screen != SCR_VEL)
                 vg_enter();
         }
@@ -1489,7 +1455,7 @@ static void input(void)
             ui.semis[ui.inst] = (int8_t)((int32_t)k - KEY_C4 + 12 * ui.octave);
             ui.arp_key = (int8_t)k;
             play_inst(ui.inst);
-            if (ui.seq_mode && ui.rec)  /* in SEQ: to the cursor's step */
+            if (ui.rec && !play.playing)   /* REC, stopped: to the cursor's step (step entry) */
                 arp_enter();
             continue;
         }
@@ -1511,10 +1477,7 @@ static void input(void)
     for (k = 0; k < NSTEP; k++)        /* an effect's key let go; in SEQ, a step */
         if ((ui.keys & ~keys) >> WHITE[k] & 1u) {
             pfx_release(k);
-            if (ui.seq_mode)
-                seq_step_up(k);
-            else
-                home_step_up(k);
+            home_step_up(k);
         }
     if (rel >> B_EDIT & 1u) {          /* EDIT let go: the effects stop; tapped: STEP EDIT or the effects' steps */
         pfx_all_off();
@@ -1591,7 +1554,7 @@ static void input(void)
         if (ui.screen == SCR_PFX && !(btn >> B_EDIT & 1u) && !(btn >> B_SEQ & 1u)) {   /* PERF FX SEQ: the row */
             ui.pfx_row = (uint8_t)clamp((int32_t)ui.pfx_row + d, 0, NROW - 1);
             ui.redraw_page = 1;
-        } else if (ui.arp && ui.seq_mode) {  /* ARP in SEQ: the cursor */
+        } else if (arp_entry()) {     /* ARP + REC, stopped: the cursor */
             if (!arp_tie(d)) {
                 ui.cur = (uint8_t)(((int32_t)ui.cur + d % (int32_t)NSTEP + (int32_t)NSTEP) % (int32_t)NSTEP);
                 ui.ent_step = -1;
@@ -1639,7 +1602,7 @@ static void input(void)
                     *v = (uint8_t)clamp(*v + f, 0, 127);
                 }
             ui.redraw_page = 1;
-        } else {
+        } else if (!ui.rec) {          /* (the tempo only without REC) */
             song.bpm = (uint8_t)clamp(song.bpm + f, 30, 250);
             say_int("BPM", song.bpm, 0);
         }
@@ -1648,9 +1611,9 @@ static void input(void)
                                                * row on / off */
         if (ui.screen == SCR_PFX && !(btn >> B_EDIT & 1u)) {
             pfx_row_toggle();
-        } else if (ui.arp && ui.seq_mode) {
+        } else if (arp_entry()) {     /* ARP + REC, stopped: the eraser */
             arp_erase(d);
-        } else {
+        } else if (!ui.rec) {          /* (the swing only without REC) */
             song.swing = (uint8_t)clamp(song.swing + d, 50, 75);
             say_int("SWING", song.swing, "%");
         }

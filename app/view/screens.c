@@ -180,8 +180,10 @@ static void home_foot(void)
 {
     char t[24];
     cv_at(206, 34, C_BG);
-    cv_text(10, 208, &FONT_XS, ui.arp ? "ARP: KEYS PLAY THE INSTRUMENT" :
-                               ui.rec ? "WHITE KEYS: STEPS   BLACK: LIVE" : "BLACK KEYS: INSTRUMENTS", C_GRAY);
+    cv_text(10, 208, &FONT_XS, arp_entry() ? "NOTES TO THE CURSOR  SELECT / ALGO" :
+                               ui.arp ? (ui.rec ? "ARP: NOTES RECORDED LIVE" : "ARP: KEYS PLAY NOTES") :
+                               ui.rec ? (play.playing ? "BLACK KEYS: RECORDED LIVE" : "WHITE KEYS: STEPS") :
+                               "BLACK KEYS: INSTRUMENTS", C_GRAY);
     int_text((int32_t)plat_cpu_pct(), t);
     text_cat(t, "% CPU");
     cv_text(230 - text_w(&FONT_XS, t), 208, &FONT_XS, t, C_DIM);
@@ -542,14 +544,13 @@ static void draw_seq(void)
             }
             if (play.playing && seq_shown() == play.pat)
                 cv_rect(x0 + (int32_t)play.step * cw, (int32_t)(i - r0) * rh, cw - 1, 1, C_HIT);
-            if (ui.arp && i == ui.inst)    /* ARP: the cursor, on the instrument's row */
+            if (arp_entry() && i == ui.inst)   /* ARP entry: the cursor, on the instrument's row */
                 frame(x0 + (int32_t)ui.cur * cw, (int32_t)(i - r0) * rh, cw - 1, rh, KNOB_RGB[0]);
         }
         cv_blit(0, (uint32_t)(52 + (int32_t)r0 * rh));
     }
-    if (ui.arp)
-        foot(198, ui.rec ? "NOTE: TO THE CURSOR   SAME: OFF" : "KEYS: NOTES   REC: INTO STEPS",
-             "SELECT: CURSOR   ALGO: ERASER");
+    if (arp_entry())
+        foot(198, "NOTE: TO THE CURSOR   SAME: OFF", "SELECT: CURSOR   ALGO: ERASER");
     else if (ui.sel_step < 0) {
         foot(198, ui.rec ? "WHITE: PUT / TAKE OFF   HOLD + KNOB: LOCK" : "HOLD A STEP + KNOB: LOCK IT", "");
         cv_at(214, 26, C_BG);          /* (K1-K4: the sends) */
