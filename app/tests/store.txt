@@ -5,7 +5,10 @@ tapkey b0
 tapkey w0
 tapkey w8
 tap REC
+tap GLO
+wait 20
 turn SELECT 10 10
+tap HOME
 wait 3500
 reboot
 wait 700

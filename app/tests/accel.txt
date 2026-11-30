@@ -11,6 +11,10 @@ expect param0 50
 turn K1 20 8
 wait 50
 expect param0 127
+tap GLO
+wait 20
 turn SELECT -10 30
 wait 50
 expect bpm 101
+tap HOME
+wait 20

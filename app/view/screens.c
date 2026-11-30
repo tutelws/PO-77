@@ -214,14 +214,22 @@ static void inst_codes(int32_t y, int step)
  * when one is) */
 static void knob_minis(int32_t y)
 {
-    static const char *const L[NSEND] = {"DLY", "REV", "LOF", "DRV"};
+    static const char *const L[NSEND + 1] = {"VEL", "DLY", "REV", "LOF", "DRV"};
     uint32_t j;
-    for (j = 0; j < NSEND; j++) {
-        int32_t x = 8 + (int32_t)j * 58, v = ui.sel_step >= 0 ? send_at(shown(), (uint32_t)ui.sel_step, ui.inst, j) :
-                                                               drum_send[ui.inst][j];
-        int32_t lx = cv_text(x, y, &FONT_T, L[j], KNOB_RGB[j]) + 4, w = x + 52 - lx;
-        cv_rect(lx, y + 6, w, 3, C_LINE);
-        cv_rect(lx, y + 6, w * v / 127, 3, KNOB_RGB[j]);
+    for (j = 0; j <= NSEND; j++) {     /* SELECT's velocity, then the four sends (K1-K4): the step's when one is held */
+        int32_t x = 6 + (int32_t)j * 47, v;
+        uint16_t c = j ? KNOB_RGB[j - 1u] : C_FG;
+        if (!j) {
+            const step_t *n = ui.sel_step >= 0 ? &shown()->n[ui.sel_step][ui.inst] : 0;
+            v = n && (n->flags & N_ON) && n->vel ? n->vel : drum_in_vel[ui.inst];
+        } else {
+            v = ui.sel_step >= 0 ? send_at(shown(), (uint32_t)ui.sel_step, ui.inst, j - 1u) : drum_send[ui.inst][j - 1u];
+        }
+        {
+            int32_t lx = cv_text(x, y, &FONT_T, L[j], c) + 3, w = x + 42 - lx;
+            cv_rect(lx, y + 6, w, 3, C_LINE);
+            cv_rect(lx, y + 6, w * v / 127, 3, c);
+        }
     }
 }
 

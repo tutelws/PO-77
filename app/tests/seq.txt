@@ -196,10 +196,14 @@ tap HOME
 wait 20
 expect seqmode 0
 expect screen 0
-# tempo and swing
+# tempo and swing (on GLO's MIX)
+tap GLO
+wait 20
 turn SELECT 4 10
 wait 20
 expect bpm 124
+tap HOME
+wait 20
 # mute the tom and the clap at once (SEQ + black keys held), SEQ mode not entered; the hint up while SEQ is held
 press SEQ
 wait 400

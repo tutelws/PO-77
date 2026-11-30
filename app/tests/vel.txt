@@ -89,13 +89,13 @@ tap HOME
 wait 30
 expect dialog 0
 expect screen 0
-# STEP EDIT: SELECT moves the step's offset too (it was +1 from DRAGGING above)
+# STEP EDIT: K1 moves the step's offset (it was +1 from DRAGGING above)
 tapkey b0
 tap SEQ
 wait 20
 key w4 down
 tap EDIT
-turn SELECT -7 10
+turn K1 -7 10
 key w4 up
 wait 30
 expect micro4.0 -3

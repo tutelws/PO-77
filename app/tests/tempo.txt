@@ -1,44 +1,56 @@
-# SELECT / ALGORITHM: the tempo and the swing, unless either has another job here (then neither), never with REC;
-# locked, the header says so, blinking
+# SELECT: the velocity keys and new steps are played with (the chosen instrument's, or the black keys held; a step
+# held: its own); the tempo and the swing only on GLO's MIX (REC or not: never recorded); ALGORITHM elsewhere: where
+# the swing is, blinking
 wait 700
 expect bpm 120
+expect invel0 110
+turn SELECT -5
+wait 20
+expect invel0 105
+expect bpm 120
+turn ALGO 2
+wait 20
+expect swing 50
+shot swing_where.png
+# black keys held: theirs
+key b5 down
+key b6 down
+turn SELECT -10
+key b5 up
+key b6 up
+wait 20
+expect invel5 85
+expect invel6 85
+expect invel0 105
+# a new step takes it; a step held: SELECT is its velocity
+tapkey b0
+tap REC
+tapkey w2
+tap REC
+wait 20
+expect vel2.0 105
+key w2 down
+turn SELECT -20
+key w2 up
+wait 20
+expect vel2.0 85
+expect invel0 105
+shot vel_minis.png
+# GLO's MIX: the tempo and the swing, with REC too
+tap REC
+tap GLO
+wait 20
+expect glopage 5
 turn SELECT 2
-wait 20
-expect bpm 122
 turn ALGO 2
-wait 20
-expect swing 52
-tap REC
-wait 20
-turn SELECT 3
-turn ALGO 3
 wait 20
 expect bpm 122
 expect swing 52
-shot locked.png
 tap REC
-wait 20
-# GLO's MIX: both free (the level is K1's): the tempo and the swing
+# DELAY: SELECT is the send, ALGORITHM nothing
 tap GLO
 wait 20
 turn ALGO 2
 wait 20
-expect swing 54
-# DELAY: SELECT is the send there, so ALGORITHM's swing is off too
-tap GLO
-wait 20
-turn ALGO 2
-wait 20
-expect swing 54
-# COMP / DRIVE: neither has a job: both back
-tap GLO
-tap GLO
-tap GLO
-tap GLO
-wait 20
-expect glopage 3
-turn SELECT 1
-turn ALGO 1
-wait 20
-expect bpm 123
-expect swing 55
+expect swing 52
+expect bpm 122

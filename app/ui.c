@@ -332,9 +332,9 @@ static void arp_enter(void)
 
 static int arp_entry(void) { return ui.arp && ui.rec && !play.playing; }   /* ARP + REC, stopped: step entry */
 
-static void say_locked(const char *what)   /* the tempo / the swing not to be set here: said, blinking */
+static void say_where(const char *what)    /* the tempo / the swing turned elsewhere: where they are, blinking */
 {
-    app_say(what, ui.rec ? "LOCKED: REC" : "LOCKED");
+    app_say(what, "ON GLO MIX");
     ui.msg_blink = 1;
 }
 
@@ -1284,13 +1284,6 @@ static int on_step_edit(void) { return ui.screen == SCR_PAGE && ui.page == PG_ST
 
 /* SELECT and ALGORITHM are the tempo and the swing unless either has another job here: then neither is (they go
  * together). With REC, never */
-static int sel_algo_busy(uint32_t btn)
-{
-    return ui.rec || arp_entry() || (btn & (1u << B_SEQ | 1u << B_HOME)) ||
-           (ui.screen == SCR_PFX && !(btn >> B_EDIT & 1u)) || ui.screen == SCR_VEL || ui.screen == SCR_BROWSE ||
-           ui.screen == SCR_LFO || (ui.screen == SCR_GLO && ui.glo_page != G_COMP && ui.glo_page != G_MIX) ||
-           on_step_edit();
-}
 
 static void seq_unpick(void)           /* SEQ tapped in SEQ mode: no step chosen, no instruments: knobs on the whole */
 {
@@ -1641,7 +1634,7 @@ static void input(void)
         ui.redraw = 1;
     }
     if ((d = plat_enc(EN_SELECT)) != 0) {
-        int32_t f = fast(EN_SELECT, d);     /* SELECT: the tempo; on GLO with black keys held, their sends */
+        int32_t f = fast(EN_SELECT, d);     /* SELECT: the velocity; MIX: the tempo; GLO sends */
         uint32_t held = 0;
         for (i = 0; i < NINST; i++)
             if (keys >> BLACK[i] & 1u)
@@ -1657,8 +1650,6 @@ static void input(void)
             }
         } else if (ui.screen == SCR_VEL) {    /* VELOCITY: RUSHING OR DRAGGING?! */
             vg_select(d);
-        } else if (ui.screen == SCR_PAGE && ui.page == PG_STEP && ui.sel_step >= 0 && !(btn >> B_SEQ & 1u)) {
-            knob_step(0, f);           /* STEP EDIT: the offset */
         } else if (btn >> B_SEQ & 1u) {       /* SEQ held + SELECT: the pattern edited (the order stays) */
             seq_edit = (int8_t)clamp((int32_t)seq_shown() + d, 0, NPAT - 1);
             ui.seq_used = 1;
@@ -1696,11 +1687,26 @@ static void input(void)
                     *v = (uint8_t)clamp(*v + f, 0, 127);
                 }
             ui.redraw_page = 1;
-        } else if (!sel_algo_busy(btn)) {   /* (the tempo: only when neither knob has another job, never with REC) */
+        } else if (ui.screen == SCR_GLO && ui.glo_page == G_MIX) {   /* MIX: the tempo (never recorded) */
             song.bpm = (uint8_t)clamp(song.bpm + f, 30, 250);
             say_int("BPM", song.bpm, 0);
-        } else {
-            say_locked("BPM");
+        } else if (ui.screen == SCR_GLO) {    /* (COMP / DRIVE: none) */
+        } else if (ui.sel_step >= 0 && !ui.arp) {   /* a step held (or STEP EDIT's): its velocity, the chosen on it */
+            knob_step(3, f);
+            ui.step_used = 1;
+            if (step_has_hit()) {
+                const step_t *n = &shown()->n[ui.sel_step][ui.inst];
+                say_int("VELOCITY", n->vel ? n->vel : drum_in_vel[ui.inst], " STEP");
+            }
+        } else {                       /* anywhere else: the velocity keys and new steps are played with (the
+                                        * chosen instrument's, or the black keys held) */
+            if (!held)
+                held = 1u << ui.inst;
+            for (i = 0; i < NINST; i++)
+                if (held >> i & 1u)
+                    drum_in_vel[i] = (uint8_t)clamp(drum_in_vel[i] + f, 1, 127);
+            say_int("VELOCITY", drum_in_vel[ui.inst], 0);
+            ui.redraw_page = 1;
         }
     }
     if ((d = plat_enc(EN_ALGO)) != 0) {       /* ALGORITHM: the swing; in ARP + SEQ, the eraser; PERF FX SEQ: the
@@ -1709,11 +1715,11 @@ static void input(void)
             pfx_row_toggle();
         } else if (arp_entry()) {     /* ARP + REC, stopped: the eraser */
             arp_erase(d);
-        } else if (!sel_algo_busy(btn)) {   /* (the swing: as the tempo) */
+        } else if (ui.screen == SCR_GLO && ui.glo_page == G_MIX) {   /* MIX: the swing (never recorded) */
             song.swing = (uint8_t)clamp(song.swing + d, 50, 75);
             say_int("SWING", song.swing, "%");
-        } else {
-            say_locked("SWING");
+        } else if (ui.screen != SCR_GLO) {
+            say_where("SWING");
         }
     }
     if ((d = plat_enc(EN_PRESET)) != 0)       /* PRESET: the kits */
