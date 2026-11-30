@@ -30,6 +30,27 @@ try:
 finally:
     if stand_in:
         shutil.rmtree(emu)
+# PO-77's look over fm1-base's pages: its own front page, the installer restyled (app/site/po77.css, sky.js)
+site = app / "site"
+(out / "index.html").write_text((site / "index.html").read_text(encoding="utf-8").replace("{{VERSION}}", version)
+                                .replace("{{PKG}}", f"po-77-{version}.fwsc"), encoding="utf-8")
+for f in ("po77.css", "sky.js"):
+    shutil.copy(site / f, out / f)
+for f in (site / "fonts").iterdir():
+    shutil.copy(f, out / "fonts" / f.name)
+inst = out / "install" / "index.html"
+html = inst.read_text(encoding="utf-8")
+for mark, new in (("</head>", '<link rel="stylesheet" href="../fonts/fonts.css">\n<link rel="stylesheet" href="../po77.css">\n'
+                              '<script src="../sky.js" defer></script>\n</head>'),
+                  ("<body>\n<main>", '<body class="po77 inst">\n<header class="bar"><a class="logo" href="../">PO-77 '
+                   '<span class="stars" aria-hidden="true"><b class="k"></b><b class="c"></b><b class="h"></b><b class="l">'
+                   '</b><b class="s"></b></span></a><nav aria-label="Site"><a href="../">Home</a><a href="./" aria-current="page">'
+                   'Install</a><a href="https://github.com/tutelws/fm1-op-69">Source</a></nav></header>\n'
+                   '<canvas class="skyline scan" data-sky="strip" aria-hidden="true"></canvas>\n<main>')):
+    if html.count(mark) != 1:
+        raise SystemExit(f"install/index.html: {mark!r} is not there once (fm1-base's installer changed?)")
+    html = html.replace(mark, new)
+inst.write_text(html, encoding="utf-8")
 shutil.copy(app / "site" / "START-INSTALLER.bat", out)   # Windows: serves the site on localhost, opens the installer
 variants = sorted((app / "build").glob(f"po-77-{version}-*.fwsc"))   # the other sets of themes (tools/release.py)
 for v in variants:

@@ -3,18 +3,18 @@
    three, po-77-X.Y-cyber-umami.fwsc two of them... A box changed loads that package in the page's place; Install
    waits for it. At least one stays ticked. */
 (() => {
-  const THEMES = [["cyber", "CYBER", "red and cyan, Cyberpunk 2077's screens; HOME a stage of all eleven"],
-                  ["constellation", "CONSTELLATION", "black and colour, the plain one; HOME a sky of stars"],
-                  ["umami", "UMAMI", "a dark room lit by the instruments"]];
+  const THEMES = [["cyber", "CYBER", "Red and cyan, cut corners; all eleven on one stage"],
+                  ["constellation", "CONSTELLATION", "Black and colour; the instruments as stars"],
+                  ["umami", "UMAMI", "A dark room lit by what you play"]];
   const go = $("go");
   const box = document.createElement("fieldset");
+  box.className = "thpick";
   box.innerHTML = "<legend>Themes in the firmware</legend>" +
-    "<p class=\"small\">Only the ones ticked are built in (the others' code left out). On the FM-1, HOME held + SELECT " +
-    "goes through them.</p>" +
-    THEMES.map(([id, name, what]) =>
-      `<p class="opt"><input type="checkbox" id="th_${id}" checked> <label for="th_${id}"><strong>${name}</strong> ` +
-      `<span class="small">${what}</span></label></p>`).join("") +
-    "<p class=\"small\" id=\"th_status\" role=\"status\"></p>";
+    "<p class=\"small\">Only the ones ticked are built in. On the FM-1, HOME held + SELECT goes through them.</p>" +
+    "<div class=\"opts\">" + THEMES.map(([id, name, what]) =>
+      `<label class="th ${id}" for="th_${id}"><input type="checkbox" id="th_${id}" checked>` +
+      `<img src="../img/theme-${id}.png" width="240" height="240" alt=""><strong>${name}</strong><span>${what}</span></label>`).join("") +
+    "</div><p class=\"small\" id=\"th_status\" role=\"status\"></p>";
   go.parentElement.parentElement.insertBefore(box, go.parentElement);
   let loading = null, seq = 0;
   const chosen = () => THEMES.map(([id]) => id).filter((id) => $("th_" + id).checked);
