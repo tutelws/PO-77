@@ -24,7 +24,7 @@ void fx_defaults(void);
 enum { ROW_COLOR, ROW_FILTER, ROW_ROLL, ROW_CHAOS, NPROW };
 enum { PF_LORATE = 1, PF_DRIVE, PF_CRUSH, PF_THROW };       /* ROW_COLOR */
 enum { PF_LP = 1, PF_LPSWEEP, PF_HP, PF_HPSWEEP };         /* ROW_FILTER */
-enum { PF_ROLL = 1, PF_ROLL3, PF_REPEAT8, PF_REPEAT6 };     /* ROW_ROLL */
+enum { PF_ROLL = 1, PF_ROLL3, PF_REPEAT8, PF_ECHO };        /* ROW_ROLL (ECHO was REPEAT 6 until 0.42) */
 enum { PF_SHUFFLE = 1, PF_FEEDBACK, PF_TAPESTOP, PF_WARBLE };   /* ROW_CHAOS */
 typedef struct {
     uint8_t fx;                        /* 0 none, 1..4 */

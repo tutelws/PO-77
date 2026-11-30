@@ -9,7 +9,7 @@ static const char *const PFX_KNOB[16][4] = {
     {"DEPTH", "", "", ""}, {"DEPTH", "TONE", "", ""}, {"DEPTH", "", "", ""}, {"TIME", "FEEDBK", "", ""},
     {"CUTOFF", "RESO", "", ""}, {"SPEED", "DIR", "", ""}, {"CUTOFF", "RESO", "", ""}, {"SPEED", "DIR", "", ""},
     {"RATE", "VEL RMP", "PITCH RMP", "ACCEL"}, {"RATE", "VEL RMP", "PITCH RMP", "ACCEL"}, {"LENGTH", "", "", ""},
-    {"LENGTH", "", "", ""}, {"AMOUNT", "", "", ""}, {"DEPTH", "TONE", "", ""}, {"SPEED", "", "", ""},
+    {"TIME", "DECAY", "", ""}, {"AMOUNT", "", "", ""}, {"DEPTH", "TONE", "", ""}, {"SPEED", "", "", ""},
     {"RATE", "DEPTH", "", ""}};
 static const char *const GLO_NAME[NGLO] = {"DELAY", "REVERB", "LO-FI", "COMP / DRIVE", "SIDECHAIN", "MIX", "DRIVE"};
 static const char *const GLO_KNOB[NGLO][4] = {{"TIME", "FEEDBK", "TONE", "WOW"}, {"SIZE", "DECAY", "DAMP", "PRE"},
@@ -791,6 +791,16 @@ static void draw_pfx(void)
                 note = NOTE[1u + v * 5u / 128u];
             else if (k == 0u && key == 15u)                   /* WARBLE's RATE: a sway a 1/2 .. 1/16 */
                 note = NOTE[2u + v * 4u / 128u];
+            else if (k == 0u && key == 10u) {                 /* REPEAT 8's LENGTH: 1/8 .. 1/64 */
+                static const char *const R8[4] = {"1/8", "1/16", "1/32", "1/64"};
+                note = R8[v * 4u / 128u];
+            } else if (k == 0u && key == 11u) {               /* ECHO's TIME */
+                static const char *const ET[4] = {"1/16", "1/8", "3/16", "1/4"};
+                note = ET[v * 4u / 128u];
+            } else if (k == 1u && (key == 5u || key == 7u)) { /* the sweeps' DIR */
+                static const char *const DR[3] = {"CLOSE", "BOTH", "OPEN"};
+                note = DR[v < 43u ? 0 : v < 86u ? 1 : 2];
+            }
             if (note) {
                 t[0] = 0;
                 text_cat(t, note);

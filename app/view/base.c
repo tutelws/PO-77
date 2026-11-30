@@ -7,7 +7,7 @@ static const char *const INST_CODE[NINST] = {"BD", "8B", "7T", "CP", "SD", "CH",
 static const char *const INST_SHORT[NINST] = {"KCK", "808", "TOM", "CLP", "SNR", "CH", "OH", "CYM", "LOF", "RSR",
                                               "BAS"};
 static const char *const PFX_NAME[16] = {"LO-RATE", "DRIVE", "CRUSH", "THROW", "LP", "LP SWEEP", "HP", "HP SWEEP",
-                                         "ROLL", "ROLL 3", "REPEAT 8", "REPEAT 6", "SHUFFLE", "FEEDBACK", "TAPE STOP",
+                                         "ROLL", "ROLL 3", "REPEAT 8", "ECHO", "SHUFFLE", "FEEDBACK", "TAPE STOP",
                                          "WARBLE"};
 
 /* ------------------------------------------------------------- values --- */
@@ -410,10 +410,10 @@ static void look_now(look_t *l, uint32_t now)
     } else {
         sweep_from = 0;
     }
-    l->freeze = (r->fx >= PF_REPEAT8) && ((now / 66u) & 1u);              /* REPEAT: the frame sticks */
+    l->freeze = (r->fx == PF_REPEAT8) && ((now / 66u) & 1u);              /* REPEAT: the frame sticks */
     l->roll = r->fx == PF_ROLL || r->fx == PF_ROLL3;                       /* ROLL: the middle band repeated */
     l->shuffle = h->fx == PF_SHUFFLE;                                      /* SHUFFLE: tiles swapped */
-    l->feedback = h->fx == PF_FEEDBACK;                                    /* FEEDBACK: the picture under itself */
+    l->feedback = h->fx == PF_FEEDBACK || r->fx == PF_ECHO;                /* FEEDBACK, ECHO: the picture under itself */
     if (h->fx == PF_TAPESTOP) {                                            /* TAPE STOP: it sags and darkens */
         if (!tape_from)
             tape_from = now;
