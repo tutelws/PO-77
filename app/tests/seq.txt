@@ -219,3 +219,44 @@ wait 20
 expect mute 4
 expect seqmode 0
 expect screen 0
+# REC: a step put on / taken off as its key goes down (no waiting for the release)
+tap HOME
+wait 30
+tapkey b0
+wait 20
+tap REC
+wait 20
+key w9 down
+wait 30
+expect flags9.0 1
+key w9 up
+wait 20
+expect flags9.0 1
+key w9 down
+wait 30
+expect flags9.0 0
+key w9 up
+tap REC
+wait 20
+# mutes are the pattern's: another pattern has its own, a cleared pattern none
+press SEQ
+tapkey b0
+release SEQ
+wait 20
+expect mute 5
+press SEQ
+turn SELECT 1 10
+release SEQ
+wait 20
+expect editpat 1
+expect mute 0
+press SEQ
+turn SELECT -1 10
+release SEQ
+wait 20
+expect mute 5
+press SEQ
+tap OCT-
+release SEQ
+wait 20
+expect mute 0

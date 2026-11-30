@@ -36,7 +36,7 @@ typedef struct {
     fxstep_t fx[NSTEP][NROW];
     uint8_t nlock;
     uint8_t fx_off;                    /* the Performance FX rows turned off in this pattern (bit: row) */
-    uint8_t rsv[2];
+    uint16_t mute;                     /* the instruments muted in this pattern (SEQ + black keys) */
     lock_t lock[NLOCK];
 } pattern_t;
 
@@ -56,7 +56,6 @@ typedef struct {
     uint8_t swing;                     /* 50 .. 75 (% of a pair of steps given to the first) */
     uint8_t chain_len;                 /* 1 .. 16 */
     uint8_t chain[NPAT];
-    uint16_t mute;                     /* instruments muted (HOME + black key) */
     lfo_t lfo[NLFO];
     pattern_t pat[NPAT];
 } song_t;

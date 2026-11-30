@@ -246,8 +246,8 @@ static void def_header(const char *right, uint16_t right_c)
         int32_t x;
         int_text(ui.inst + 1, t);
         x = cv_text(10, 7, &FONT_B, t, C_GRAY);
-        x = cv_text(x + 6, 7, &FONT_B, INST_NAME[ui.inst], (song.mute >> ui.inst & 1u) ? C_DIM : C_FG);
-        if (song.mute >> ui.inst & 1u)
+        x = cv_text(x + 6, 7, &FONT_B, INST_NAME[ui.inst], (shown()->mute >> ui.inst & 1u) ? C_DIM : C_FG);
+        if (shown()->mute >> ui.inst & 1u)
             x = cv_text(x + 6, 10, &FONT_XS, "MUTED", KNOB_RGB[3]);
         if (230 - text_w(&FONT_B, right) > x + 8)  /* (the title where it fits beside the name) */
             cv_text(230 - text_w(&FONT_B, right), 7, &FONT_B, right, right_c);

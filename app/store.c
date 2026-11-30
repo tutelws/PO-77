@@ -5,8 +5,8 @@
  * Included by ui.c. */
 
 #define OP_MAGIC 0x3936504Fu           /* "OP69" (the name it had: kept, so its saves still load) */
-#define OP_VER 6u                     /* 2: CHORUS in VEL's place, MIX (level, pan, WIDTH); 3: IN VEL; 4: BASS's ADSR,
-                                        * the FX rows off; 5: OFFSET in % (was 24ths); 6: the DRIVE send and its GLO page;
+#define OP_VER 7u                     /* 2: CHORUS in VEL's place, MIX (level, pan, WIDTH); 3: IN VEL; 4: BASS's ADSR,
+                                        * the FX rows off; 5: OFFSET in % (was 24ths); 6: the DRIVE send and its GLO page; 7: mutes per pattern;
                                         * 1..5 load */
 #define SECT 4096u
 #define WORK_A 0x97000u                /* 6 sectors each */
@@ -154,7 +154,6 @@ static uint32_t ser_project(void)      /* the project into blob (after the head'
     n = put(n, &song.swing, 1);
     n = put(n, &song.chain_len, 1);
     n = put(n, song.chain, NPAT);
-    n = put(n, (const void *)&song.mute, 2);
     n = put(n, (const void *)drum_param, sizeof drum_param);
     n = put(n, (const void *)drum_send, sizeof drum_send);
     n = put(n, (const void *)drum_duck, sizeof drum_duck);
@@ -194,6 +193,7 @@ static uint32_t ser_project(void)      /* the project into blob (after the head'
         n = put(n, &q->nlock, 1);
         n = put(n, q->lock, (uint32_t)q->nlock * sizeof(lock_t));
         n = put(n, &q->fx_off, 1);
+        n = put(n, &q->mute, 2);
     }
     return n;
 }
@@ -201,6 +201,7 @@ static uint32_t ser_project(void)      /* the project into blob (after the head'
 static int de_project(const uint8_t *d, uint32_t len, uint32_t ver)   /* a blob's body into the project */
 {
     uint32_t n = 0, p, i, cnt;
+    uint16_t old_mute = 0;
 #define GET(dst, l) do { if (n + (l) > len) return -1; memcpy((void *)(dst), d + n, (l)); n += (l); } while (0)
     seq_stop();
     drum_silence();
@@ -210,7 +211,8 @@ static int de_project(const uint8_t *d, uint32_t len, uint32_t ver)   /* a blob'
     GET(&song.swing, 1);
     GET(&song.chain_len, 1);
     GET(song.chain, NPAT);
-    GET(&song.mute, 2);
+    if (ver < 7u)                      /* (before 7: one mute for the whole song, now each pattern's) */
+        GET(&old_mute, 2);
     GET(drum_param, sizeof drum_param);
     if (ver >= 6u) {
         GET(drum_send, sizeof drum_send);
@@ -271,6 +273,7 @@ static int de_project(const uint8_t *d, uint32_t len, uint32_t ver)   /* a blob'
         if (q->nlock > NLOCK)
             return -1;
         GET(q->lock, (uint32_t)q->nlock * sizeof(lock_t));
+        q->mute = old_mute;
         if (ver >= 4u) {
             GET(&q->fx_off, 1);
         } else {                       /* BASS's locks where its parameters are now; ENV MOD's, CRUSH's dropped */
@@ -286,6 +289,8 @@ static int de_project(const uint8_t *d, uint32_t len, uint32_t ver)   /* a blob'
             }
             q->nlock = (uint8_t)w;
         }
+        if (ver >= 7u)
+            GET(&q->mute, 2);
     }
 #undef GET
     if (ver < 4u)                      /* ... and its LFOs */

@@ -899,11 +899,11 @@ static void lights(void)
         for (i = 0; i < NSTEP; i++) {   /* the chosen instrument's steps mid, any other filled step dim (a muted
                                          * instrument's: none) */
             uint32_t j;
-            if ((p->n[i][ui.inst].flags & N_ON) && !(song.mute >> ui.inst & 1u))
+            if ((p->n[i][ui.inst].flags & N_ON) && !(shown()->mute >> ui.inst & 1u))
                 mk |= 1u << WHITE[i];
             else
                 for (j = 0; j < NINST; j++)
-                    if ((p->n[i][j].flags & N_ON) && !(song.mute >> j & 1u))
+                    if ((p->n[i][j].flags & N_ON) && !(shown()->mute >> j & 1u))
                         dk |= 1u << WHITE[i];
         }
         if (stepsel)                   /* the step being edited: bright, as the running step */
@@ -1262,9 +1262,9 @@ static void seq_unpick(void)           /* SEQ tapped in SEQ mode: no step chosen
 static void black_key(uint32_t i)
 {
     if (ui.btn >> B_SEQ & 1u) {        /* SEQ + black (each held, any number): mute / unmute the instrument */
-        song.mute ^= (uint16_t)(1u << i);
+        shown()->mute ^= (uint16_t)(1u << i);
         ui.seq_used = 1;
-        app_say(INST_NAME[i], (song.mute >> i & 1u) ? "MUTED" : "ON");
+        app_say(INST_NAME[i], (shown()->mute >> i & 1u) ? "MUTED" : "ON");
         return;
     }
     if (ui.btn >> B_OCTDN & 1u) {      /* black + OCT-: clear it from the pattern (it still sounds) */
@@ -1328,33 +1328,30 @@ static void white_key(uint32_t s)
         return;
     }
     ui.hold_step = (int8_t)s;          /* held: chosen, with its instruments (the knobs lock it, EDIT opens its STEP
-                                        * EDIT); REC's change comes on release (home_step_up) */
+                                        * EDIT); with REC, first the current instrument put there or taken off, at once */
     ui.hold_at = plat_ms();
     ui.step_used = 0;
     ui.sel_step = (int8_t)s;
+    if (ui.rec) {
+        pattern_t *p = shown();
+        int on = !(p->n[s][ui.inst].flags & N_ON);
+        undo_push(seq_shown());
+        step_set(p, s, ui.inst, on);
+        if (on)
+            drum_hit(ui.inst, vel_of(ui.inst), (float)ui.semis[ui.inst]);
+    }
     step_pick_all(s);
     ui.redraw = 1;
     if (!ui.rec)
         listen_step(seq_shown(), s);
 }
 
-static void home_step_up(uint32_t s)   /* a step let go (HOME and SEQ alike): with REC, and no knob turned nor EDIT
-                                        * pressed meanwhile, the current instrument put there or taken off; the step
-                                        * no longer chosen (STEP EDIT keeps it) */
+static void home_step_up(uint32_t s)   /* a step let go (HOME and SEQ alike): no longer chosen (STEP EDIT keeps
+                                        * it); REC's change was made as it was pressed */
 {
-    pattern_t *p = shown();
     if (ui.hold_step != (int8_t)s)
         return;
     ui.hold_step = -1;
-    if (ui.rec && !ui.step_used) {
-        int on = !(p->n[s][ui.inst].flags & N_ON);
-        undo_push(seq_shown());
-        step_set(p, s, ui.inst, on);
-        if (on)
-            drum_hit(ui.inst, vel_of(ui.inst), (float)ui.semis[ui.inst]);
-        if (on_step_edit())
-            step_pick_all(s);
-    }
     if (!on_step_edit()) {
         ui.sel_step = -1;
         ui.sel_mask = 0;
@@ -1792,7 +1789,7 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "chainlen")) *got = song.chain_len;
     else if (!strcmp(what, "bpm")) *got = song.bpm;
     else if (!strcmp(what, "swing")) *got = song.swing;
-    else if (!strcmp(what, "mute")) *got = song.mute;
+    else if (!strcmp(what, "mute")) *got = shown()->mute;
     else if (!strcmp(what, "undo")) *got = (int)undo_n;
     else if (!strcmp(what, "nlock")) *got = p->nlock;
     else if (!strcmp(what, "dialog")) *got = dlg.id;

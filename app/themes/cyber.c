@@ -55,7 +55,7 @@ static void cy_header(const char *right, uint16_t rc)
         cv_text(x + 8, 6, &FONT_B, ui.msg[1], dim ? CY_RED_D : CY_YELLOW);
     } else {
         int32_t x, w, end;
-        int muted = song.mute >> ui.inst & 1u, home = right[0] == 'H' && right[1] == 'O' && right[2] == 'M' &&
+        int muted = shown()->mute >> ui.inst & 1u, home = right[0] == 'H' && right[1] == 'O' && right[2] == 'M' &&
                                                          right[3] == 'E' && !right[4];
         t[0] = '0';                    /* "05" */
         int_text(ui.inst + 1, ui.inst < 9u ? t + 1 : t);
@@ -215,7 +215,7 @@ static void cy_codes(int32_t y)         /* the instruments' codes, lit as they h
             cv_rect(x - 1, y, 17, 13, CY_YELLOW);
             cv_text(x + 8 - text_w(&FONT_T, INST_CODE[i]) / 2, y, &FONT_T, INST_CODE[i], C_BG);
         } else {
-            uint16_t c = (song.mute >> i & 1u) ? CY_RED_DD : e > 0.12f ? CY_RED : i == ui.inst ? CY_CYAN : CY_RED_D;
+            uint16_t c = (shown()->mute >> i & 1u) ? CY_RED_DD : e > 0.12f ? CY_RED : i == ui.inst ? CY_CYAN : CY_RED_D;
             cv_text(x + 8 - text_w(&FONT_T, INST_CODE[i]) / 2, y, &FONT_T, INST_CODE[i], c);
         }
         x += 19;

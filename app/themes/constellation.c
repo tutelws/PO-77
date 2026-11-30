@@ -55,7 +55,7 @@ static void cn_home(const look_t *l, uint32_t now)
         uint32_t at = l->shuffle ? (i + now / 180u) % NINST : i;
         float g = ui.glow[i];
         int32_t x = cn_node_x(at), y = cn_node_y(at);
-        uint16_t c = (song.mute >> i & 1u) ? C_LINE : i == ui.inst ? C_FG : C_GRAY;
+        uint16_t c = (shown()->mute >> i & 1u) ? C_LINE : i == ui.inst ? C_FG : C_GRAY;
         if (g > 0.02f) {
             uint16_t hc = GROUP_RGB[i];
             ring(x, y, 8 + (int32_t)((1.0f - g) * 44.0f), scale_rgb(hc, g));

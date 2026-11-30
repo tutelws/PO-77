@@ -211,7 +211,7 @@ static void fire(uint32_t pat, uint32_t step, uint32_t inst, float len)
     const step_t *n = &song.pat[pat].n[step][inst];
     float vel;
     uint32_t i, mask = 0;
-    if (!(n->flags & N_ON) || (n->flags & (N_MUTE | N_TIE)) || (song.mute >> inst & 1u))
+    if (!(n->flags & N_ON) || (n->flags & (N_MUTE | N_TIE)) || (song.pat[pat].mute >> inst & 1u))
         return;                        /* (a tie: the note before is still held) */
     {                                  /* the gate: its step and the ties after it (then BASS's release) */
         uint32_t j = step + 1u, nt = 0;
@@ -316,7 +316,7 @@ static void fire_window(float from, float n, float len)
                 m |= (uint16_t)(1u << i);
         if (!m)
             m = last_mask;
-        m &= (uint16_t)~song.mute;
+        m &= (uint16_t)~song.pat[p].mute;
         for (i = 0; i < NINST; i++)
             if (m >> i & 1u) {
                 const step_t *a = &song.pat[p].n[s][i];
