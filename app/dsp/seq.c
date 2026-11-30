@@ -331,14 +331,14 @@ static void fire_window(float from, float n, float len)
     for (i = 0; i < NINST; i++) {
         const step_t *a = &song.pat[p].n[s][i], *b = &song.pat[np].n[ns][i];
         if ((a->flags & N_ON) && a->micro >= 0) {
-            float t = (float)a->micro * len * (1.0f / 24.0f);
+            float t = (float)a->micro * len * (1.0f / 100.0f);
             if (s != play.step)        /* a shuffled step plays on the beat */
                 t = 0.0f;
             if (t >= from && t < from + n)
                 fire(p, s, i, len);
         }
         if ((b->flags & N_ON) && b->micro < 0 && !rolling) {
-            float t = len + (float)b->micro * nlen * (1.0f / 24.0f);
+            float t = len + (float)b->micro * nlen * (1.0f / 100.0f);
             if (t >= from && t < from + n)
                 fire(np, ns, i, nlen);
         }

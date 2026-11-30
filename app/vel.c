@@ -92,7 +92,7 @@ static void vg_knob(uint32_t k, int32_t d)     /* K1 the shape, K2..K4 high / mi
 
 static void vg_select(int32_t d)       /* SELECT: RUSHING OR DRAGGING?! */
 {
-    vg.shift = (int8_t)clamp(vg.shift + d, -MICRO_MAX, MICRO_MAX);
+    vg.shift = (int8_t)clamp(vg.shift + 4 * d, -48, 48);   /* (4 % a detent) */
     vg_changed();
 }
 

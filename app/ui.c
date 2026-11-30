@@ -758,7 +758,7 @@ static void knob_step(uint32_t k, int32_t d)   /* STEP EDIT: micro, roll, pitch,
         if (!(m >> i & 1u) || !(n->flags & N_ON))
             continue;
         switch (k) {
-        case 0: n->micro = (int8_t)clamp(n->micro + d, -MICRO_MAX, MICRO_MAX); break;
+        case 0: n->micro = (int8_t)clamp(n->micro + d, -MICRO_MAX, MICRO_MAX); break;   /* (OFFSET, %) */
         case 1: n->roll = (uint8_t)clamp((n->roll ? n->roll : 1) + d, 1, 16); break;
         case 2: n->pitch = (int8_t)clamp(n->pitch + d, -24, 24); break;
         default: {
@@ -1178,35 +1178,30 @@ static void step_pick_all(uint32_t s)  /* SEQ: the step's instruments, all chose
     ui.sel_mask = (uint16_t)(m ? m : 1u << ui.inst);
 }
 
-static void seq_step_down(uint32_t s)  /* SEQ: a step pressed, a tap or held: it is the chosen one (the knobs lock it
-                                        * until SEQ is tapped again); its instruments all chosen */
+static void seq_step_down(uint32_t s)  /* SEQ: a step pressed: at once the chosen one (the knobs lock it until SEQ
+                                        * is tapped again), its instruments all chosen; with REC the current
+                                        * instrument put there, or taken off. EDIT pressed while it is down: STEP EDIT */
 {
+    pattern_t *p = shown();
     ui.hold_step = (int8_t)s;
-    ui.hold_at = plat_ms();
     ui.step_used = 0;
     ui.sel_step = (int8_t)s;
+    if (ui.rec) {
+        int on = !(p->n[s][ui.inst].flags & N_ON);
+        undo_push(seq_shown());
+        step_set(p, s, ui.inst, on);
+        if (on)
+            drum_hit(ui.inst, vel_of(ui.inst), (float)ui.semis[ui.inst]);
+    }
     step_pick_all(s);
     ui.prop_on = 0;
     ui.redraw = 1;
 }
 
-static void seq_step_up(uint32_t s)    /* SEQ: a step let go: a tap with REC puts the instrument there or takes it off
-                                        * (it stays the chosen step either way) */
+static void seq_step_up(uint32_t s)    /* SEQ: a step let go: it stays the chosen one */
 {
-    pattern_t *p = shown();
-    int on;
-    if (ui.hold_step != (int8_t)s)
-        return;
-    ui.hold_step = -1;
-    if (ui.step_used || plat_ms() - ui.hold_at >= 400u || !ui.rec)
-        return;                        /* (held and a knob turned: only chosen) */
-    on = !(p->n[s][ui.inst].flags & N_ON);
-    undo_push(seq_shown());
-    step_set(p, s, ui.inst, on);
-    if (on)
-        drum_hit(ui.inst, vel_of(ui.inst), (float)ui.semis[ui.inst]);
-    step_pick_all(s);
-    ui.redraw = 1;
+    if (ui.hold_step == (int8_t)s)
+        ui.hold_step = -1;
 }
 
 static void seq_unpick(void)           /* SEQ tapped in SEQ mode: no step chosen, no instruments: knobs on the whole */
@@ -1427,7 +1422,10 @@ static void input(void)
     if (press >> B_EDIT & 1u) {
         ui.edit_used = 0;
         ui.step_used = 1;
-        if (btn >> B_SEQ & 1u) {       /* SEQ + EDIT: the instrument's velocities in this pattern */
+        if (ui.seq_mode && ui.hold_step >= 0 && (keys >> WHITE[ui.hold_step] & 1u) && !(btn >> B_SEQ & 1u)) {
+            ui.edit_used = 1;          /* SEQ: a step down + EDIT: its STEP EDIT, at once */
+            show_page(PG_STEP);
+        } else if (btn >> B_SEQ & 1u) {   /* SEQ + EDIT: the instrument's velocities in this pattern */
             ui.seq_used = ui.edit_used = 1;
             if (ui.screen != SCR_VEL)
                 vg_enter();
@@ -1566,7 +1564,7 @@ static void input(void)
         } else if (ui.screen == SCR_VEL) {    /* VELOCITY: RUSHING OR DRAGGING?! */
             vg_select(d);
         } else if (ui.screen == SCR_PAGE && ui.page == PG_STEP && ui.sel_step >= 0 && !(btn >> B_SEQ & 1u)) {
-            knob_step(0, d);           /* STEP EDIT: the offset */
+            knob_step(0, f);           /* STEP EDIT: the offset */
         } else if (btn >> B_SEQ & 1u) {       /* SEQ held + SELECT: the pattern edited (the order stays) */
             seq_edit = (int8_t)clamp((int32_t)seq_shown() + d, 0, NPAT - 1);
             ui.seq_used = 1;
@@ -1674,7 +1672,7 @@ static void input(void)
         if (ui.screen != SCR_PAGE)     /* a knob turned elsewhere: back to the last page */
             show_page(ui.page == PG_STEP && ui.sel_step < 0 ? PG_ENGINE : ui.page);
         if (ui.page == PG_STEP)
-            knob_step(k, k == 3u ? f : d);     /* (velocity a range; micro, roll, pitch a detent each) */
+            knob_step(k, k == 3u || k == 0u ? f : d);   /* (velocity, OFFSET a range; roll, pitch a detent each) */
         else
             knob_param(ui.page * 4u + k, f);
     }

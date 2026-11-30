@@ -10,14 +10,14 @@
 #define NPAT 16
 #define NROW 4                         /* Performance FX rows: colour, filters, rolls, chaos */
 #define NLOCK 96                       /* parameter locks per pattern */
-#define MICRO_MAX 11                   /* micro-timing: -11 .. +11 twenty-fourths of a step */
+#define MICRO_MAX 99                   /* a step's OFFSET: -99 .. +99 % of a step (to the next one's edge) */
 
 enum { N_ON = 1u, N_MUTE = 2u, N_TIE = 4u };   /* step_t.flags (N_MUTE: no longer set; N_TIE: the note before goes on) */
 typedef struct {
     uint8_t flags;
     uint8_t vel;                       /* 0: the instrument's VEL knob; 1..127 its own */
     int8_t pitch;                      /* semitones from the instrument's tune */
-    int8_t micro;                      /* twenty-fourths of a step, -11 .. +11 */
+    int8_t micro;                      /* OFFSET: % of a step, -99 .. +99 (version 4 and before: 24ths, -11 .. 11) */
     uint8_t roll;                      /* 0/1: one hit; 2..16: that many in the step */
 } step_t;
 

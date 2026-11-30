@@ -114,6 +114,36 @@ static void card(int32_t k, const char *name, const char *value, uint32_t bar, i
 
 static void foot(int32_t y, const char *a, const char *b) { TH_DO(foot, y, a, b); }
 
+/* SEQ, a step chosen: what is on it, at y in the canvas: "STEP 5" then each instrument as the header names one
+ * ("1 KCK"), the chosen ones in their colour, the others dim (a black key chooses / lets go) */
+static void step_insts(int32_t y)
+{
+    const pattern_t *p = shown();
+    char t[12], n[4];
+    uint32_t i, any = 0;
+    int32_t x;
+    if (ui.sel_step < 0)
+        return;
+    t[0] = 0;
+    text_cat(t, "STEP ");
+    int_text(ui.sel_step + 1, n);
+    text_cat(t, n);
+    x = cv_text(8, y, &FONT_XS, t, C_FG) + 8;
+    for (i = 0; i < NINST && x < 226; i++) {
+        int on = (ui.sel_mask >> i & 1u) != 0;
+        if (!(p->n[ui.sel_step][i].flags & N_ON))
+            continue;
+        any = 1;
+        int_text((int32_t)i + 1, t);
+        x = cv_text(x, y, &FONT_XS, t, on ? C_GRAY : C_LINE) + 3;
+        x = cv_text(x, y, &FONT_XS, INST_SHORT[i], on ? GROUP_RGB[i] : C_DIM) + 9;
+        if (on)
+            cv_rect(x - 9 - text_w(&FONT_XS, INST_SHORT[i]), y + 14, text_w(&FONT_XS, INST_SHORT[i]), 1, GROUP_RGB[i]);
+    }
+    if (!any)
+        cv_text(x, y, &FONT_XS, "EMPTY", C_DIM);
+}
+
 /* -------------------------------------------------------------- HOME --- */
 static void draw_home(void)
 {
@@ -374,7 +404,7 @@ static void draw_engine(uint32_t inst, const uint8_t *pv)
 
 static void draw_step_edit(void)
 {
-    static const char *const N[4] = {"MICRO", "ROLL", "PITCH", "VEL"};
+    static const char *const N[4] = {"OFFSET", "ROLL", "PITCH", "VEL"};
     const pattern_t *p = shown();
     uint32_t lead = lead_inst();
     const step_t *n = &p->n[ui.sel_step < 0 ? 0 : ui.sel_step][lead];
@@ -389,7 +419,7 @@ static void draw_step_edit(void)
                 text_cat(t, "+");
             int_text(n->micro, u);
             text_cat(t, u);
-            text_cat(t, "/24");
+            text_cat(t, "%");
             bar = (uint32_t)((n->micro + MICRO_MAX) * 127 / (2 * MICRO_MAX));
             break;
         case 1:
@@ -453,13 +483,10 @@ static void draw_page(void)
     cv_blit(0, 34);
     cv_begin(240, 28, C_BG);
     cv_rect(0, 0, 240, 1, C_LINE);
-    if (locks) {
-        uint32_t i, n = 0;
-        for (i = 0; i < NINST; i++)
-            n += ui.sel_mask >> i & 1u;
-        cv_text(10, 8, &FONT_XS, n > 1u ? "LOCKS ON THE SELECTED" : "LOCK ON THIS STEP", KNOB_RGB[2]);
+    if (locks) {                       /* the step, what is on it, the chosen lit (black keys choose) */
+        step_insts(6);
     } else {
-        cv_text(10, 8, &FONT_XS, ui.page == PG_STEP ? "SELECT / K1: MICRO   K2-K4: EDIT" : "K1-K4: EDIT   BLACK KEYS: PLAY",
+        cv_text(10, 8, &FONT_XS, ui.page == PG_STEP ? "SELECT / K1: OFFSET   K2-K4: EDIT" : "K1-K4: EDIT   BLACK KEYS: PLAY",
                 C_DIM);
     }
     cv_blit(0, 178);
@@ -499,10 +526,18 @@ static void draw_seq(void)
     if (ui.arp)
         foot(198, ui.rec ? "NOTE: TO THE CURSOR   SAME: OFF" : "KEYS: NOTES   REC: INTO STEPS",
              "SELECT: CURSOR   ALGO: ERASER");
-    else
-        foot(198, ui.sel_step < 0 ? (ui.rec ? "REC + TAP: PUT / TAKE OFF   HOLD: EDIT" : "HOLD: EDIT   REC: CHANGE STEPS")
-                                  : "BLACK: SELECT   EDIT: STEP EDIT",
-             "K1-K3: SENDS (STEP HELD: ITS)   K4: IN VEL");
+    else if (ui.sel_step < 0)
+        foot(198, ui.rec ? "WHITE: CHOOSE + PUT / TAKE OFF" : "WHITE: CHOOSE A STEP",
+             "K1-K3: SENDS   K4: IN VEL");
+    else {
+        foot(198, "", "KNOBS: THIS STEP   BLACK: CHOOSE   SEQ: LET GO");
+        cv_begin(240, 16, C_BG);
+        cv_oy = -200;
+        cv_y0 = 0;
+        cv_y1 = 16;
+        step_insts(200);
+        cv_blit(0, 200);
+    }
 }
 
 /* -------------------------------------------------------------- GLO --- */
@@ -803,12 +838,12 @@ static void draw_vel(void)
             text_cat(t, "+");
         int_text(vg.shift, u);
         text_cat(t, u);
-        text_cat(t, "/24");
+        text_cat(t, "%");
     }
     cv_text(8, 120, &FONT_XS, t, vg.shift ? C_FG : C_GRAY);
     cv_rect(150, 126, 80, 1, C_LINE);
     cv_rect(190, 122, 1, 9, C_DIM);
-    cv_rect(190 + vg.shift * 3 - 1, 121, 3, 11, vg.shift < 0 ? KNOB_RGB[1] : vg.shift > 0 ? KNOB_RGB[3] : C_GRAY);
+    cv_rect(190 + vg.shift * 3 / 4 - 1, 121, 3, 11, vg.shift < 0 ? KNOB_RGB[1] : vg.shift > 0 ? KNOB_RGB[3] : C_GRAY);
     cv_blit(0, 34);
     foot(186, "SELECT: RUSHING OR DRAGGING?!", "OCT+: APPLY   OCT-: CANCEL   K1: SHAPE");
 }

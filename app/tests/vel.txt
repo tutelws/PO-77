@@ -32,7 +32,7 @@ expect vel2.0 117
 # rushing
 turn SELECT -3 10
 wait 30
-expect micro0.0 -3
+expect micro0.0 -12
 shot vel.png
 # OCT+: kept, back where it came from; one UNDO takes it back
 tap OCT+
@@ -40,7 +40,7 @@ wait 30
 expect screen 0
 expect dialog 0
 expect vel2.0 117
-expect micro0.0 -3
+expect micro0.0 -12
 tap OCT-
 wait 30
 expect vel2.0 110
@@ -72,7 +72,7 @@ wait 30
 expect vel0.0 65
 turn SELECT 2 10
 wait 30
-expect micro0.0 2
+expect micro0.0 8
 tap OCT-
 wait 30
 expect dialog 0
@@ -90,7 +90,7 @@ wait 30
 expect dialog 11
 tap OCT+
 wait 30
-expect micro0.0 1
+expect micro0.0 4
 expect screen 7
 expect inst 4
 tap HOME
@@ -103,7 +103,7 @@ tap SEQ
 wait 20
 key w4 down
 tap EDIT
-turn SELECT -4 10
+turn SELECT -7 10
 key w4 up
 wait 30
 expect micro4.0 -3

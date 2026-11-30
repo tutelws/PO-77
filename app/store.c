@@ -5,8 +5,8 @@
  * Included by ui.c. */
 
 #define OP_MAGIC 0x3936504Fu           /* "OP69" (the name it had: kept, so its saves still load) */
-#define OP_VER 4u                     /* 2: CHORUS in VEL's place, MIX (level, pan, WIDTH); 3: IN VEL; 4: BASS's ADSR,
-                                        * the FX rows off; 1..3 load */
+#define OP_VER 5u                     /* 2: CHORUS in VEL's place, MIX (level, pan, WIDTH); 3: IN VEL; 4: BASS's ADSR,
+                                        * the FX rows off; 5: OFFSET in % (was 24ths); 1..4 load */
 #define SECT 4096u
 #define WORK_A 0x97000u                /* 6 sectors each */
 #define WORK_B 0x9D000u
@@ -229,7 +229,7 @@ static int de_project(const uint8_t *d, uint32_t len, uint32_t ver)   /* a blob'
                 s->flags = (uint8_t)(e[2] & (N_ON | N_TIE));   /* (a step mute of earlier versions dropped) */
                 s->vel = e[3];
                 s->pitch = (int8_t)e[4];
-                s->micro = (int8_t)e[5];
+                s->micro = ver >= 5u ? (int8_t)e[5] : (int8_t)((int32_t)(int8_t)e[5] * 100 / 24);   /* (24ths before) */
                 s->roll = e[6];
             }
         }
