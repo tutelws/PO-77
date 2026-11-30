@@ -53,7 +53,7 @@ static struct {
     uint8_t lfo_used, lfo_sel;          /* LFO held: turned a knob; the LFO page's chosen one */
     uint32_t glo_at, save_at;          /* GLO, SAVE went down */
     int8_t kit_pos;                    /* PRESET: 0 the kit as it is, 1.. the library's */
-    uint8_t kit_from;
+    uint8_t kit_from, lfo_from;        /* (the screens under the kits' list and the LFO page) */
     uint32_t btn_at[32];               /* when each button was pressed (the hold hints) */                  /* PRESET: the screen under the kits' list */
     int8_t kit_src;                    /* the library kit the current one came from (-1 none) */
     uint32_t kit_crc;                  /* the current kit as last saved or loaded */
@@ -1602,10 +1602,13 @@ static void input(void)
         }
         ui.redraw = 1;
     }
-    if ((rel >> B_LFO & 1u) && !ui.lfo_used) {   /* LFO tapped: its page */
-        ui.screen = ui.screen == SCR_LFO ? SCR_PAGE : SCR_LFO;
-        if (ui.page == PG_STEP && ui.screen == SCR_PAGE)
-            ui.page = PG_ENGINE;
+    if ((rel >> B_LFO & 1u) && !ui.lfo_used) {   /* LFO tapped: its page; tapped there, back where one was */
+        if (ui.screen == SCR_LFO) {
+            ui.screen = ui.lfo_from;
+        } else {
+            ui.lfo_from = ui.screen;
+            ui.screen = SCR_LFO;
+        }
         ui.redraw = 1;
     }
     pfx_follow();
@@ -1769,8 +1772,8 @@ static void input(void)
             send_turn(k, f);
             continue;
         }
-        if (ui.screen != SCR_PAGE)     /* a knob turned elsewhere: back to the last page */
-            show_page(ui.page == PG_STEP && ui.sel_step < 0 ? PG_ENGINE : ui.page);
+        if (ui.screen != SCR_PAGE)     /* a knob with no job on this screen: nothing (it never takes one away) */
+            continue;
         if (ui.page == PG_STEP)
             knob_step(k, k == 3u || k == 0u ? f : d);   /* (velocity, OFFSET a range; roll, pitch a detent each) */
         else

@@ -36,6 +36,12 @@ wait 30
 expect screen 5
 tap LFO
 wait 30
+expect screen 0
+turn K1 1 10
+wait 30
+expect screen 0
+tap SEL
+wait 30
 expect screen 1
 press LFO
 wait 400
