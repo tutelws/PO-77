@@ -2,7 +2,7 @@
 
 Status: draft 2026-11-26 (rev. 3). MEMBRANE agreed.
 
-Which engine plays in each slot is the firmware's **sound pack** (sound-packs.md): what follows is CLASSIC, the default. PERFACE replaces some slots' engines (KICK: PF KICK so far).
+Which engine plays in each slot is the firmware's **sound pack** (sound-packs.md): what follows is CLASSIC, the default. PERFACE replaces five slots' engines (KICK, TOM, SNARE, C.HAT, O.HAT: PF KICK, PF DRUM, PF SNARE, PF HAT).
 
 ## 2.0 General
 Each instrument has three pages of 4 knobs: ENGINE (the SEL button), ENV, FX + LFO. Pages may differ between engines and change with the model (a knob's label changes with the model).

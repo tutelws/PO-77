@@ -16,7 +16,7 @@ Updated: 2026-11-28.
 - Renamed OP-69 → PO-DRM → PO-77 (2026-11-29). The screen font is Rajdhani for every theme (app/fonts, `X0X_FONTSET=rajdhani` in build.sh). A cyber theme (after Cyberpunk 2077) is mocked up in design/ ("cyber-lite": less decoration).
 - Themes (0.15, 2026-11-30): the screens split into app/view/ (what and where) and app/themes/ (how it looks, a file each); CONSTELLATION (the default since 0.16), LAMPLIGHT, CYBER each restyle every screen and have their own HOME stage and engine animations; the Performance FX bend HOME's picture in every theme. Build flag PO77_THEMES.
 
-- Sound packs (2026-12-01, branch `sound-packs`): the engines split from the core into `app/sound/` (engines and packs), one pack per firmware (`PO77_SOUND`, the installer's Sound choice), saves keep each pack's sounds (a stash). CLASSIC is 0.42's sound, byte for byte; PERFACE has its KICK (PF KICK, after the Pērkons HD-01's voice 1, from its one-shots). sound-packs.md.
+- Sound packs (2026-12-01, branch `sound-packs`): the engines split from the core into `app/sound/` (engines and packs), one pack per firmware (`PO77_SOUND`, the installer's Sound choice), saves keep each pack's sounds (a stash). CLASSIC is 0.42's sound, byte for byte; PERFACE has KICK, TOM, SNARE and the hats (PF KICK, PF DRUM, PF SNARE, PF HAT, after a reference drum synth's four voices, from its one-shots). sound-packs.md.
 - The device build checked in the cloud sandbox again (2026-12-01): the toolchain's tarball unpacks to `~/.jieli/jieli-linux-toolchains-20260730.1` (link it as `~/.jieli/toolchain`); `git submodule update --init --recursive` for base/bsp.
 
 ### Decided without the user (change if wanted)

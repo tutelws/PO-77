@@ -8,7 +8,7 @@
                   ["lamplight", "LAMPLIGHT", "A dark room lit by what you play"],
                   ["cyber", "CYBER", "Red and cyan, cut corners; all eleven on one stage"]];
   const SOUNDS = [["classic", "CLASSIC", "PO-77's own eleven: membrane kick, 808, tom, clap, snare, hats, cymbal, lo-fi, riser, bass"],
-                  ["perface", "PERFACE", "Heavier drum voices (folded, wavetable and resonant kicks so far), the rest CLASSIC's"]];
+                  ["perface", "PERFACE", "Heavier drum voices: folded, wavetable, resonant and complex kick, tom, snare and hats; the rest CLASSIC's"]];
   const go = $("go");
   const snd = document.createElement("fieldset");
   snd.className = "thpick sndpick";
