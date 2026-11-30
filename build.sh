@@ -7,13 +7,13 @@ set -e
 cd "$(dirname "$0")"
 # the screen's font: Rajdhani (app/fonts, SIL OFL), fm1-base's "rajdhani" set (base/tools/gen_font.py)
 export X0X_FONTSET=rajdhani X0X_FONT_DIRS="$PWD/app/fonts"
-# the themes in the build: PO77_THEMES="cyber,constellation,umami" (any of them; unset: all), into
+# the themes in the build: PO77_THEMES="constellation,lamplight,cyber" (any of them; unset: all), into
 # app/build/po77_themes.h (app/themes/themes.c)
 mkdir -p app/build
-python3 - "${PO77_THEMES:-cyber,constellation,umami}" > app/build/po77_themes.h.new <<'PY'
+python3 - "${PO77_THEMES:-constellation,lamplight,cyber}" > app/build/po77_themes.h.new <<'PY'
 import sys
 want = [t.strip() for t in sys.argv[1].split(",") if t.strip()]
-known = ["cyber", "constellation", "umami"]
+known = ["constellation", "lamplight", "cyber"]
 bad = [t for t in want if t not in known]
 if bad or not want:
     sys.exit(f"PO77_THEMES: {', '.join(bad) or 'none'}? (any of {', '.join(known)})")

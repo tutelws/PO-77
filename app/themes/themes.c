@@ -7,28 +7,28 @@
 #else
 #define PO77_THEME_CYBER 1
 #define PO77_THEME_CONSTELLATION 1
-#define PO77_THEME_UMAMI 1
+#define PO77_THEME_LAMPLIGHT 1
 #endif
 
-#if PO77_THEME_CYBER
-#include "cyber.c"
-#endif
 #if PO77_THEME_CONSTELLATION
 #include "constellation.c"
 #endif
-#if PO77_THEME_UMAMI
-#include "umami.c"
+#if PO77_THEME_LAMPLIGHT
+#include "lamplight.c"
+#endif
+#if PO77_THEME_CYBER
+#include "cyber.c"
 #endif
 
 static const theme_t *const THEMES[] = {
-#if PO77_THEME_CYBER
-    &THEME_CYBER,
-#endif
 #if PO77_THEME_CONSTELLATION
     &THEME_CONSTELLATION,
 #endif
-#if PO77_THEME_UMAMI
-    &THEME_UMAMI,
+#if PO77_THEME_LAMPLIGHT
+    &THEME_LAMPLIGHT,
+#endif
+#if PO77_THEME_CYBER
+    &THEME_CYBER,
 #endif
 };
 #define NTHEMES (sizeof THEMES / sizeof THEMES[0])

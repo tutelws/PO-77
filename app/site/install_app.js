@@ -1,11 +1,11 @@
 /* PO-77's own part of the web installer (fm1.toml install_app; fm1-base web/installer.html APP): boxes for the
    themes to build in. Every set has its package beside the full one (tools/release.py): po-77-X.Y.fwsc has all
-   three, po-77-X.Y-cyber-umami.fwsc two of them... A box changed loads that package in the page's place; Install
+   three, po-77-X.Y-constellation-lamplight.fwsc two of them... A box changed loads that package in the page's place; Install
    waits for it. At least one stays ticked. */
 (() => {
-  const THEMES = [["cyber", "CYBER", "Red and cyan, cut corners; all eleven on one stage"],
-                  ["constellation", "CONSTELLATION", "Black and colour; the instruments as stars"],
-                  ["umami", "UMAMI", "A dark room lit by what you play"]];
+  const THEMES = [["constellation", "CONSTELLATION", "Black and colour; the instruments as stars"],
+                  ["lamplight", "LAMPLIGHT", "A dark room lit by what you play"],
+                  ["cyber", "CYBER", "Red and cyan, cut corners; all eleven on one stage"]];
   const go = $("go");
   const box = document.createElement("fieldset");
   box.className = "thpick";
@@ -13,7 +13,9 @@
     "<p class=\"small\">Only the ones ticked are built in. On the FM-1, HOME held + SELECT goes through them.</p>" +
     "<div class=\"opts\">" + THEMES.map(([id, name, what]) =>
       `<label class="th ${id}" for="th_${id}"><input type="checkbox" id="th_${id}" checked>` +
-      `<img src="../img/theme-${id}.png" width="240" height="240" alt=""><strong>${name}</strong><span>${what}</span></label>`).join("") +
+      (id === "cyber" ? `<div class="swatch" aria-hidden="true"></div>` :    /* (an extra one: no picture) */
+       `<img src="../img/theme-${id}.png" width="240" height="240" alt="">`) +
+      `<strong>${name}</strong><span>${what}</span></label>`).join("") +
     "</div><p class=\"small\" id=\"th_status\" role=\"status\"></p>";
   go.parentElement.parentElement.insertBefore(box, go.parentElement);
   let loading = null, seq = 0;

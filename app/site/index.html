@@ -16,7 +16,7 @@
 <body class="po77">
 <header class="bar">
   <a class="logo" href="./">PO-77 <span class="stars" aria-hidden="true"><b class="k"></b><b class="c"></b><b class="h"></b><b class="l"></b><b class="s"></b></span></a>
-  <nav aria-label="Sections"><a href="#what">What</a><a href="#themes">Themes</a><a href="#install">Install</a><a href="https://github.com/tutelws/fm1-op-69">Source</a></nav>
+  <nav aria-label="Sections"><a href="#what">What</a><a href="#themes">Themes</a><a href="#install">Install</a><a href="https://github.com/tutelws/PO-77">Source</a></nav>
 </header>
 
 <div class="hero scan">
@@ -38,8 +38,7 @@
   <div class="wrap">
     <p class="code">// 01 <b>what it does</b></p>
     <h2>Eleven voices. Sixteen steps. Your hands on the effects.</h2>
-    <p class="sub">After the PO-12's way of playing effects onto a beat, the CyDrums Dash's rolls, and the sound of the
-      Pērkons HD-01 and the Syntakt.</p>
+    <p class="sub">Inspired by the PO-12 and Elektron.</p>
     <div class="grid">
       <div class="card cut"><div class="glyph" aria-hidden="true"><b class="k" style="width:14px;height:14px"></b><b class="k" style="width:9px;height:9px"></b><b class="c" style="width:9px;height:9px"></b><b class="h" style="width:6px;height:6px"></b><b class="s" style="width:11px;height:11px"></b></div>
         <h3>Eleven instruments</h3><p>Kick, 808, tom, clap, snare, two hats, cymbal, a lo-fi cymbal, a riser and a bass, synthesized by seven engines, each with its own parameters.</p></div>
@@ -47,8 +46,8 @@
         <h3>A sequencer for drums</h3><p>16 patterns of 16 steps and chains of them; parameter locks, rolls, micro-timing, velocity shapes, UNDO for every take.</p></div>
       <div class="card cut"><div class="glyph" aria-hidden="true"><b class="h" style="width:16px;height:16px;box-shadow:0 0 18px var(--hat)"></b><b class="l" style="width:10px;height:10px;box-shadow:0 0 14px var(--lofi)"></b></div>
         <h3>Performance FX</h3><p>Hold EDIT and play sixteen effects on the white keys: filters, rolls, repeats, tape stop. With REC they stay on the steps, to mute or undo.</p></div>
-      <div class="card cut"><div class="glyph" aria-hidden="true"><b style="width:12px;height:12px;background:#ff4e48"></b><b class="h" style="width:12px;height:12px"></b><b style="width:12px;height:12px;background:var(--lamp)"></b></div>
-        <h3>Three looks</h3><p>Every screen in one of three themes, each with its own living HOME screen and a picture of every engine. Pick them when you install.</p></div>
+      <div class="card cut"><div class="glyph" aria-hidden="true"><b class="h" style="width:12px;height:12px"></b><b class="c" style="width:7px;height:7px"></b><b style="width:12px;height:12px;background:var(--lamp)"></b></div>
+        <h3>A screen that plays along</h3><p>HOME draws every hit as it happens, each engine has its own picture, and the effects you play bend the screen. Themes are picked when you install.</p></div>
     </div>
   </div>
 </section>
@@ -59,21 +58,22 @@
     <h2>The screen plays along.</h2>
     <p class="sub">HOME draws every hit as it happens, and bends with the effects you play. HOME held and SELECT turned
       goes through the themes on the FM-1.</p>
-    <div class="themes">
-      <article class="theme constellation">
-        <div class="shots"><img src="img/theme-constellation.png" width="240" height="240" alt="CONSTELLATION's HOME: the instruments as stars, rings at their hits"><img src="img/engine-constellation.png" width="240" height="240" alt="CONSTELLATION's ENGINE page: the kick as a planet and its rings"></div>
-        <h3><span class="stars" aria-hidden="true"><b class="h"></b><b class="c"></b></span>CONSTELLATION</h3>
-        <p>Black and the instruments' colours. A sky where every instrument is a star and its hit a ring.</p>
-      </article>
-      <article class="theme umami">
-        <div class="shots"><img src="img/theme-umami.png" width="240" height="240" alt="UMAMI's HOME: a dark room with lamps"><img src="img/engine-umami.png" width="240" height="240" alt="UMAMI's ENGINE page: the kick as a swinging lamp"></div>
-        <h3><span class="stars" aria-hidden="true"><b style="background:var(--lamp)"></b></span>UMAMI</h3>
+    <div class="hero-theme theme constellation">
+      <div class="shots4">
+        <img src="img/theme-constellation.png" width="240" height="240" alt="HOME: the instruments as stars, rings at their hits">
+        <img src="img/engine-constellation.png" width="240" height="240" alt="ENGINE: the kick as a planet and its rings">
+        <img src="img/seq-constellation.png" width="240" height="240" alt="SEQ: the step grid in the instruments' colours">
+        <img src="img/mix-constellation.png" width="240" height="240" alt="MIX: the eleven levels and their pan">
+      </div>
+      <h3><span class="stars" aria-hidden="true"><b class="k"></b><b class="c"></b><b class="h"></b><b class="l"></b><b class="s"></b></span>CONSTELLATION</h3>
+      <p>The default. Black and the instruments' colours: on HOME a sky where every instrument is a star, joined to its
+        group, and every hit a ring. The kick a planet, the hats a turning figure of stars, the riser stars streaking up.</p>
+    </div>
+    <div class="themes" style="margin-top:22px">
+      <article class="theme lamplight">
+        <div class="shots"><img src="img/theme-lamplight.png" width="240" height="240" alt="LAMPLIGHT's HOME: a dark room with lamps"><img src="img/engine-lamplight.png" width="240" height="240" alt="LAMPLIGHT's ENGINE page: the kick as a swinging lamp"></div>
+        <h3><span class="stars" aria-hidden="true"><b style="background:var(--lamp)"></b></span>LAMPLIGHT</h3>
         <p>A dark room, lit only by what you play. Stopped, it falls asleep and says something now and then.</p>
-      </article>
-      <article class="theme cyber">
-        <div class="shots"><img src="img/theme-cyber.png" width="240" height="240" alt="CYBER's HOME: every instrument on one stage"><img src="img/engine-cyber.png" width="240" height="240" alt="CYBER's ENGINE page for the bass: its waves and a scope"></div>
-        <h3><span class="stars" aria-hidden="true"><b style="background:#ff4e48"></b><b style="background:#5ef6ff"></b></span>CYBER</h3>
-        <p>Red, cyan and yellow, cut corners. All eleven on one stage, playing off one another.</p>
       </article>
     </div>
   </div>
@@ -103,7 +103,7 @@
 <footer class="foot">
   <div class="wrap">
     <p><span class="stars" aria-hidden="true"><b class="k"></b><b class="c"></b><b class="h"></b><b class="l"></b><b class="s"></b></span>&nbsp;
-      PO-77 is free software under GPL-3.0: <a href="https://github.com/tutelws/fm1-op-69">github.com/tutelws/fm1-op-69</a>.</p>
+      PO-77 is free software under GPL-3.0: <a href="https://github.com/tutelws/PO-77">github.com/tutelws/PO-77</a>.</p>
     <p>Built on fm1-base and felucca-bsp, from Felucca by Leo Kuroshita, Hügelton Instruments. Fonts: Rajdhani and
       Barlow (SIL OFL).</p>
     <p>M-VAVE and FM-1 are trademarks of their owners. PO-77 is not affiliated with M-VAVE.</p>

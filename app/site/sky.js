@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 tutelws */
 /* The site's sky: PO-77's eleven instruments as stars in their colours, joined into their groups' figures, playing a
- * beat (no sound) — rings at the hits as on CONSTELLATION's HOME, a lamp's glow as on UMAMI's, the running step below.
+ * beat (no sound) — rings at the hits as on CONSTELLATION's HOME, a lamp's glow as on LAMPLIGHT's, the running step below.
  * <canvas data-sky="hero"> (the front page) or data-sky="strip" (the installer's top). Still when motion is reduced. */
 (() => {
   const COL = ["#ff6020", "#ff6020", "#ff6020", "#ffba00", "#ffba00", "#4096ff", "#4096ff", "#4096ff", "#28d778", "#28d778", "#ff5478"];
@@ -43,7 +43,7 @@
       }
       ctx.clearRect(0, 0, w, h);
       const k = still ? .4 : glow[0];
-      if (k > .02) {                              /* the kick lights the room (UMAMI) */
+      if (k > .02) {                              /* the kick lights the room (LAMPLIGHT) */
         const g = ctx.createRadialGradient(pos[0][0], pos[0][1], 0, pos[0][0], pos[0][1], Math.max(w, h) * .6);
         g.addColorStop(0, `rgba(255,170,110,${.10 * k})`); g.addColorStop(1, "rgba(255,170,110,0)");
         ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);

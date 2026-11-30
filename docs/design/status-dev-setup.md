@@ -5,7 +5,7 @@ Updated: 2026-11-28.
 ## Where we are
 - Spec: blocks 0 (controls) and 3 (Performance FX) agreed; 4 (UI) a draft; block 2 (engines) — MEMBRANE agreed, the other engines a draft. Block 1 (patterns and sequencing) has not been worked through on its own; the main decisions are in block 0.
 - The environment is ready: the firmware build and the emulator run in Claude's cloud sandbox (checked on Felucca).
-- The code lives in this repository (github.com/tutelws/fm1-op-69). The repository is in English throughout.
+- The code lives in this repository (github.com/tutelws/PO-77). The repository is in English throughout.
 - **First full version** (2026-11-26): everything in blocks 0, 2, 3, 4 — 11 instruments, the sequencer, UNDO, Performance FX, GLO, LFO, storage, HOME themes. ~31 % CPU in the emulator on a full beat. Tests: `./build.sh --host` (app/tests/*.txt).
 - Changes since: snapshots removed (13 project slots of 16 KB instead); mutes: SEQ + black key mutes the instrument, no step mute (REC is the one switch for changing steps; in SEQ mode a tap with REC puts / takes off, holding a step edits it); SEQ + white keys — always the pattern order; SEQ + SELECT — the pattern to edit; the VELOCITY screen (SEQ + EDIT); new LED levels (block 0, 0.11).
 
@@ -14,10 +14,10 @@ Updated: 2026-11-28.
 - On the FM-1 (2026-11-29, 0.1): runs. Seen: now and then every LED blinks at once with a crackle, also when only hammering one key. Not reproduced in the emulator; 0.2 erases flash in slices, saves only after 3 s untouched, renders aside (audio_aside) and keeps the debug stats (late halves, longest render): `tools/fm1_remote.py stats`. If late halves show, the render goes to RAM (PLAT_RAM_CODE, ~24 KB of the 32 KiB).
 
 - Renamed OP-69 → PO-DRM → PO-77 (2026-11-29). The screen font is Rajdhani for every theme (app/fonts, `X0X_FONTSET=rajdhani` in build.sh). A cyber theme (after Cyberpunk 2077) is mocked up in design/ ("cyber-lite": less decoration).
-- Themes (0.15, 2026-11-30): the screens split into app/view/ (what and where) and app/themes/ (how it looks, a file each); CYBER (the default), CONSTELLATION, UMAMI each restyle every screen and have their own HOME stage and engine animations; the Performance FX bend HOME's picture in every theme. Build flag PO77_THEMES.
+- Themes (0.15, 2026-11-30): the screens split into app/view/ (what and where) and app/themes/ (how it looks, a file each); CONSTELLATION (the default since 0.16), LAMPLIGHT, CYBER each restyle every screen and have their own HOME stage and engine animations; the Performance FX bend HOME's picture in every theme. Build flag PO77_THEMES.
 
 ### Decided without the user (change if wanted)
-- UMAMI: abstract lamps, "cosy-strange"; projects have no names (PROJECT n); 16 kits.
+- LAMPLIGHT: abstract lamps, "cosy-strange"; projects have no names (PROJECT n); 16 kits.
 - SEQ mode: a tap on an empty step puts the instrument there; a tap is under 400 ms with no knob turned; a new pattern order clears the "EDIT n" choice.
 - VELOCITY: entered with SEQ + EDIT; 13 shapes; default levels 127/85/45; OCT± applies/cancels and goes back to the previous screen; the white keys do not touch steps on that screen; in STEP EDIT micro-timing is also on SELECT.
 

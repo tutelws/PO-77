@@ -7,7 +7,7 @@
 #pragma once
 
 /* a theme's id: kept on the device (the settings), the same in every build */
-enum { TH_CONSTELLATION, TH_UMAMI, TH_CYBER, NTHEME_ID };
+enum { TH_CONSTELLATION, TH_LAMPLIGHT, TH_CYBER, NTHEME_ID };
 
 /* how the Performance FX sounding bend HOME's picture */
 typedef struct {

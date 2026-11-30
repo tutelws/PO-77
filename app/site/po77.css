@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 tutelws */
 /* PO-77's site: the front page and the restyled installer. The night sky of CONSTELLATION (the instruments as stars in
- * their colours), the warm lamp light and scan lines of UMAMI, a pinch of CYBER (cut corners, small coded labels). */
+ * their colours), the warm lamp light and scan lines of LAMPLIGHT, a pinch of CYBER (cut corners, small coded labels). */
 @font-face { font-family: "Rajdhani"; font-weight: 600; font-display: swap; src: url(fonts/Rajdhani-SemiBold.ttf) format("truetype"); }
 @font-face { font-family: "Rajdhani"; font-weight: 700; font-display: swap; src: url(fonts/Rajdhani-Bold.ttf) format("truetype"); }
 
@@ -26,7 +26,7 @@ body.po77 { margin: 0; color: var(--fg); background:
 .code { font: 600 12px/1 "Rajdhani", sans-serif; letter-spacing: .18em; text-transform: uppercase; color: var(--dim); }
 .code b { color: var(--lamp); font-weight: 700; }
 
-/* the scan lines (UMAMI), over a box */
+/* the scan lines (LAMPLIGHT), over a box */
 .scan { position: relative; }
 .scan::after { content: ""; position: absolute; inset: 0; pointer-events: none;
   background: repeating-linear-gradient(to bottom, rgba(255, 255, 255, .025) 0 1px, transparent 1px 3px); }
@@ -93,14 +93,17 @@ section.block > .wrap > p.sub { color: var(--dim); max-width: 620px; margin: 0 0
 
 .themes { display: grid; gap: 22px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
 .theme { background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); padding: 18px; }
+.shots4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+@media (max-width: 760px) { .shots4 { grid-template-columns: 1fr 1fr; } }
+.hero-theme { padding: 22px; }
+.hero-theme h3 { font-size: 32px; }
 .theme .shots { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .theme img { width: 100%; height: auto; display: block; image-rendering: auto; border-radius: 4px;
   box-shadow: 0 0 0 1px rgba(255, 255, 255, .06), 0 18px 50px -20px var(--glow, rgba(0, 0, 0, .8)); }
 .theme h3 { font-size: 26px; margin: 18px 0 4px; display: flex; align-items: center; gap: 10px; }
 .theme p { margin: 0; color: #c9c5bd; font-size: 15px; }
-.theme.cyber { --glow: rgba(255, 78, 72, .55); } .theme.cyber h3 { color: #ff6a62; }
 .theme.constellation { --glow: rgba(64, 150, 255, .5); }
-.theme.umami { --glow: rgba(255, 190, 120, .5); } .theme.umami h3 { color: var(--lamp); }
+.theme.lamplight { --glow: rgba(255, 190, 120, .5); max-width: 560px; } .theme.lamplight h3 { color: var(--lamp); }
 
 .steps { counter-reset: s; display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); margin: 0 0 34px; padding: 0; list-style: none; }
 .steps li { counter-increment: s; background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); padding: 20px 20px 18px; color: #d3cfc7; }
@@ -152,14 +155,17 @@ body.po77.inst input[type=file]::file-selector-button { font: 700 13px/1 "Rajdha
 .thpick label.th { position: relative; display: block; cursor: pointer; background: var(--panel); padding: 10px 10px 12px;
   box-shadow: inset 0 0 0 1px var(--line); transition: box-shadow .15s, opacity .15s; }
 .thpick label.th img { width: 100%; height: auto; aspect-ratio: 1; display: block; border-radius: 3px; filter: saturate(.25) brightness(.55); transition: filter .2s; }
+.thpick label.th .swatch { aspect-ratio: 1; border-radius: 3px; opacity: .5; transition: opacity .2s;
+  background: repeating-linear-gradient(135deg, #1a0a0c 0 10px, #120709 10px 20px); box-shadow: inset 0 0 0 1px #3c1214; }
+.thpick label.th:has(input:checked) .swatch { opacity: 1; }
 .thpick label.th strong { display: block; font: 700 16px/1.1 "Rajdhani", sans-serif; letter-spacing: .06em; margin: 10px 0 2px; }
 .thpick label.th span { display: block; font-size: 12px; line-height: 1.35; color: var(--dim); }
 .thpick label.th input { position: absolute; right: 12px; bottom: 14px; margin: 0; }
 .thpick label.th strong, .thpick label.th span { padding-right: 26px; }
 .thpick label.th:has(input:checked) { box-shadow: inset 0 0 0 1px var(--glow), 0 10px 40px -18px var(--glow); }
 .thpick label.th:has(input:checked) img { filter: none; }
-.thpick label.th.cyber { --glow: #ff4e48; } .thpick label.th.constellation { --glow: #4096ff; } .thpick label.th.umami { --glow: #ffc98a; }
-@media (max-width: 560px) { .thpick .opts { grid-template-columns: 1fr; } .thpick label.th { display: grid; grid-template-columns: 96px 1fr; grid-template-rows: auto 1fr; column-gap: 12px; } .thpick label.th img { grid-row: 1 / 3; } .thpick label.th strong { margin-top: 4px; } .thpick label.th input { top: 14px; bottom: auto; } }
+.thpick label.th.cyber { --glow: #ff4e48; } .thpick label.th.constellation { --glow: #4096ff; } .thpick label.th.lamplight { --glow: #ffc98a; }
+@media (max-width: 560px) { .thpick .opts { grid-template-columns: 1fr; } .thpick label.th { display: grid; grid-template-columns: 96px 1fr; grid-template-rows: auto 1fr; column-gap: 12px; } .thpick label.th img, .thpick label.th .swatch { grid-row: 1 / 3; } .thpick label.th strong { margin-top: 4px; } .thpick label.th input { top: 14px; bottom: auto; } }
 
 @media (max-width: 640px) {
   .bar nav { display: none; }

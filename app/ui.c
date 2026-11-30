@@ -54,7 +54,7 @@ static struct {
     uint32_t kit_crc;                  /* the current kit as last saved or loaded */
     uint8_t br_proj;                   /* the browser: the project chosen */
     uint32_t saved_at;
-    uint8_t theme;                     /* the look: TH_CYBER, TH_CONSTELLATION, TH_UMAMI (HOME held + SELECT) */
+    uint8_t theme;                     /* the look: TH_CONSTELLATION, TH_LAMPLIGHT, TH_CYBER (HOME held + SELECT) */
     uint8_t pend[NPAT], pend_n;        /* SEQ held: the patterns pressed, in order */
     uint8_t prop_on, prop_p;           /* proportional editing of several instruments: where each started */
     int16_t prop_lead0;
@@ -90,7 +90,7 @@ void app_init(void)
     ui.kit_src = -1;
     st_init();
     ui.kit_crc = kit_now_crc();
-    ui.theme = TH_CYBER;               /* (a build without it: its first, theme_use) */
+    ui.theme = TH_CONSTELLATION;       /* (a build without it: its first, theme_use) */
     {
         uint8_t set[4];
         if (plat_store_load(OBJ_SETTINGS, set, sizeof set) == (int)sizeof set && set[0] == 0x69u && set[1] < NTHEME_ID)

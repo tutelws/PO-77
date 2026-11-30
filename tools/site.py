@@ -45,7 +45,7 @@ for mark, new in (("</head>", '<link rel="stylesheet" href="../fonts/fonts.css">
                   ("<body>\n<main>", '<body class="po77 inst">\n<header class="bar"><a class="logo" href="../">PO-77 '
                    '<span class="stars" aria-hidden="true"><b class="k"></b><b class="c"></b><b class="h"></b><b class="l">'
                    '</b><b class="s"></b></span></a><nav aria-label="Site"><a href="../">Home</a><a href="./" aria-current="page">'
-                   'Install</a><a href="https://github.com/tutelws/fm1-op-69">Source</a></nav></header>\n'
+                   'Install</a><a href="https://github.com/tutelws/PO-77">Source</a></nav></header>\n'
                    '<canvas class="skyline scan" data-sky="strip" aria-hidden="true"></canvas>\n<main>')):
     if html.count(mark) != 1:
         raise SystemExit(f"install/index.html: {mark!r} is not there once (fm1-base's installer changed?)")

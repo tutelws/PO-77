@@ -3,7 +3,7 @@
 
     python3 tools/release.py X.Y               # then: python3 tools/site.py X.Y
 
-app/build/po-77-X.Y.fwsc has every theme; po-77-X.Y-cyber.fwsc, po-77-X.Y-cyber-umami.fwsc ... each set of them
+app/build/po-77-X.Y.fwsc has every theme; po-77-X.Y-constellation.fwsc, po-77-X.Y-constellation-lamplight.fwsc ... each set of them
 (build.sh PO77_THEMES). The installer's theme boxes (app/site/install_app.js) pick one of these files."""
 import itertools
 import os
@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-THEMES = ["cyber", "constellation", "umami"]
+THEMES = ["constellation", "lamplight", "cyber"]
 
 if len(sys.argv) != 2:
     sys.exit(__doc__)
