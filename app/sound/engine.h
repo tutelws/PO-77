@@ -30,7 +30,7 @@
  * loaded under another, which slots changed engine: store.c). Never renumber; add at the end. */
 enum {
     EID_MEMBRANE, EID_CLAP, EID_SNARE, EID_METAL, EID_TRASH, EID_RISER, EID_BASS,
-    EID_PK_DRUM,                       /* PERKONS: voice 1's kind of sound (KICK) */
+    EID_PF_KICK,                       /* PERFACE: voice 1's kind of sound (KICK) */
     EID_COUNT
 };
 
@@ -92,6 +92,10 @@ typedef struct engine {
     void (*start)(voice_t *v, const ctl_t *c);        /* a new hit, after the core's (none: nothing more) */
     void (*block)(voice_t *v, const ctl_t *c, float *buf);   /* CB samples added into buf; v->on = 0 when done */
     float (*shape)(uint32_t inst, const uint8_t *pv, float t, float *pitch, float *span);
+    /* ENGF_ALGO: the names the ENGINE page shows, the three algorithms and each one's three modes (ALGORITHM and
+     * SELECT step them) */
+    const char *algos[3];
+    const char *modes[9];
 } engine_t;
 
 /* an engine's table (a build has every engine; its pack uses some). Each engine file also says how the themes

@@ -359,6 +359,32 @@ static void def_panel(int32_t x, int32_t y, int32_t w, int32_t h, const char *la
     (void)x, (void)y, (void)w, (void)h, (void)label;
 }
 
+/* ALGO's choices, plainly: the names, the chosen one bright and underlined in K4's colour (ALGO is K4's knob too);
+ * the modes as three boxes, the chosen filled, its name after them. Each row starts with the encoder that steps it */
+static void def_algo(int32_t x, int32_t y, int32_t w, int32_t h, const char *const *algos, uint32_t a,
+                     const char *const *modes, uint32_t m)
+{
+    int32_t k, tx = x + w - 6, by = y + h - 13;
+    uint16_t kc = KNOB_RGB[3];
+    for (k = 2; k >= 0; k--)           /* (from the right: the label's place stays the panel's) */
+        tx -= text_w(&FONT_T, algos[k]) + (k < 2 ? 8 : 0);
+    tx = cv_text(tx - text_w(&FONT_T, "ALGO ") - 2, y + 2, &FONT_T, "ALGO ", C_DIM) + 2;
+    for (k = 0; k < 3; k++) {
+        int32_t x1 = cv_text(tx, y + 2, &FONT_T, algos[k], (uint32_t)k == a ? C_FG : C_DIM);
+        if ((uint32_t)k == a)
+            cv_rect(tx, y + 13, x1 - tx, 1, kc);
+        tx = x1 + 8;
+    }
+    tx = cv_text(x + 6, by, &FONT_T, "MODE ", C_DIM) + 2;
+    for (k = 0; k < 3; k++) {
+        if ((uint32_t)k == m)
+            cv_rect(tx + k * 9, by + 3, 6, 6, kc);
+        else
+            frame(tx + k * 9, by + 3, 6, 6, C_DIM);
+    }
+    cv_text(tx + 30, by, &FONT_T, modes[m], C_FG);
+}
+
 static void def_meter(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t v, uint16_t c, int sel, int lit)
 {
     int32_t f = (int32_t)(v * (uint32_t)h / 127u);

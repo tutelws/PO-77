@@ -161,6 +161,28 @@ static void cy_panel(int32_t x, int32_t y, int32_t w, int32_t h, const char *lab
         cv_text(x + 6, y + 2, &FONT_T, label, CY_RED);
 }
 
+/* ALGO as tabs: the three algorithms in slanted tabs, the chosen filled cyan, its name dark on it; the modes three
+ * slanted segments, the chosen yellow, its name in yellow */
+static void cy_algo(int32_t x, int32_t y, int32_t w, int32_t h, const char *const *algos, uint32_t a,
+                    const char *const *modes, uint32_t m)
+{
+    int32_t k, tx = x + w - 8, sx[3], tw[3], by = y + h - 14;
+    for (k = 2; k >= 0; k--) {
+        tw[k] = text_w(&FONT_T, algos[k]) + 10;
+        tx -= tw[k];
+        sx[k] = tx;
+        tx -= 3;
+    }
+    for (k = 0; k < 3; k++) {
+        int on = (uint32_t)k == a;
+        cy_slant(sx[k], y + 2, tw[k], 12, on ? CY_CYAN : CY_PANEL, on ? 0 : CY_CYAN_D);
+        cv_text(sx[k] + 5, y + 2, &FONT_T, algos[k], on ? C_BG : CY_CYAN_D);
+    }
+    for (k = 0; k < 3; k++)
+        cy_slant(x + 8 + k * 10, by + 3, 8, 7, (uint32_t)k == m ? CY_YELLOW : 0, CY_RED_D);
+    cv_text(x + 42, by, &FONT_T, modes[m], CY_YELLOW);
+}
+
 static void cy_meter(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t v, uint16_t c, int sel, int lit)
 {
     int32_t n = h / 5, on = (int32_t)(v * (uint32_t)n / 127u), i;
@@ -494,6 +516,7 @@ static const theme_t THEME_CYBER = {
     .row = cy_row,
     .home = cy_home,
     .engine = cy_engine,
+    .algo = cy_algo,
     .cell_chosen = 1,
     .home_ms = 40, .idle_ms = 0,
     .fade = 0.8f,

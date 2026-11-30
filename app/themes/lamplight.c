@@ -134,6 +134,36 @@ static void ll_panel(int32_t x, int32_t y, int32_t w, int32_t h, const char *lab
         cv_text(x + 6, y + 2, &FONT_T, label, C_DIM);
 }
 
+/* ALGO as switches on a wall: the three algorithms' names, the chosen one warm with a glow under it; the modes
+ * three small bulbs, the chosen lit (and its name), the others cold */
+static void ll_algo(int32_t x, int32_t y, int32_t w, int32_t h, const char *const *algos, uint32_t a,
+                    const char *const *modes, uint32_t m)
+{
+    int32_t k, tx = x + w - 6, sx[3], by = y + h - 13;
+    for (k = 2; k >= 0; k--) {
+        tx -= text_w(&FONT_T, algos[k]);
+        sx[k] = tx;
+        tx -= 10;
+    }
+    for (k = 0; k < 3; k++) {
+        int on = (uint32_t)k == a;
+        int32_t tw = text_w(&FONT_T, algos[k]);
+        if (on)
+            cv_rect(sx[k] - 2, y + 13, tw + 4, 1, scale_rgb(LL_WARM, 0.6f));
+        cv_text(sx[k], y + 2, &FONT_T, algos[k], on ? LL_WARM : C_DIM);
+    }
+    for (k = 0; k < 3; k++) {
+        int32_t cx = x + 11 + k * 11;
+        if ((uint32_t)k == m) {
+            disc(cx, by + 6, 4, scale_rgb(LL_WARM, 0.3f));
+            disc(cx, by + 6, 2, RGB(255, 245, 230));
+        } else {
+            disc(cx, by + 6, 2, C_LINE);
+        }
+    }
+    cv_text(x + 44, by, &FONT_T, modes[m], LL_WARM);
+}
+
 static void ll_meter(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t v, uint16_t c, int sel, int lit)
 {
     int32_t f = (int32_t)(v * (uint32_t)h / 127u);
@@ -241,6 +271,7 @@ static const theme_t THEME_LAMPLIGHT = {
     .meter = ll_meter,
     .home = ll_home,
     .engine = ll_engine,
+    .algo = ll_algo,
     .home_ms = 70, .idle_ms = 500,
     .fade = 0.75f,
 };

@@ -92,7 +92,7 @@ typedef struct {
     const char *name;
     uint8_t kind;
     float val;                         /* Hz, seconds, a count, a note: as kind says */
-    const char *text;                  /* K_ALGO: its name ("FOLD+NZ") */
+    const char *text;                  /* K_ALGO: its name ("FOLD 2") */
 } pinfo_t;
 void drum_pinfo(uint32_t inst, uint32_t p, const uint8_t *pv, pinfo_t *out);
 /* the shape of a hit for the screen: its level at t seconds (and its pitch, 0..1), from the bytes pv; span: the
@@ -100,11 +100,13 @@ void drum_pinfo(uint32_t inst, uint32_t p, const uint8_t *pv, pinfo_t *out);
 float drum_shape(uint32_t inst, const uint8_t *pv, float t, float *pitch, float *span);
 int model_of(uint32_t v);
 
-/* ALGO: an engine of three algorithms of three modes each (the PERKONS pack's) keeps them in one parameter, K4 of
+/* ALGO: an engine of three algorithms of three modes each (the PERFACE pack's) keeps them in one parameter, K4 of
  * its ENGINE page, lockable as any: nine choices, (algorithm * 3 + mode). The ALGORITHM encoder steps the algorithm,
  * SELECT the mode (on the ENGINE page) */
 #define P_ALGO 3u
 static inline uint32_t algo_index(uint32_t v) { return v * 9u / 128u; }
 static inline uint32_t algo_value(uint32_t idx) { return (idx * 128u + 64u) / 9u; }
 int drum_has_algo(uint32_t inst);
+/* its names for the ENGINE page, at ALGO's value v: the three algorithms, and the three modes of v's (0: none) */
+int drum_algo_names(uint32_t inst, uint32_t v, const char *const **algos, const char *const **modes);
 float filt_hz(uint32_t v);

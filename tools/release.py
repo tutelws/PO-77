@@ -4,8 +4,8 @@
     python3 tools/release.py X.Y               # then: python3 tools/site.py X.Y
 
 app/build/po-77-X.Y.fwsc is CLASSIC with every theme; po-77-X.Y-constellation.fwsc, po-77-X.Y-constellation-lamplight.fwsc
-... each set of them (build.sh PO77_THEMES); po-77-X.Y-perkons.fwsc, po-77-X.Y-perkons-constellation.fwsc ... the same
-with the PERKONS pack (build.sh PO77_SOUND; app/sound/packs/). The installer (app/site/install_app.js) picks one of
+... each set of them (build.sh PO77_THEMES); po-77-X.Y-perface.fwsc, po-77-X.Y-perface-constellation.fwsc ... the same
+with the PERFACE pack (build.sh PO77_SOUND; app/sound/packs/). The installer (app/site/install_app.js) picks one of
 these files: a sound pack (one) and the themes (any)."""
 import itertools
 import os
@@ -16,7 +16,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 THEMES = ["constellation", "lamplight", "cyber"]
-SOUNDS = ["classic", "perkons"]        # the first is the default: no word for it in the names
+SOUNDS = ["classic", "perface"]        # the first is the default: no word for it in the names
 
 if len(sys.argv) != 2:
     sys.exit(__doc__)

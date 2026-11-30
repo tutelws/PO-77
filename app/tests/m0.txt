@@ -44,7 +44,7 @@ expect param8 44
 tapkey b0
 tap SEL
 wait 40
-# (the knob on K4 here is the sound pack's: tests/classic/model.txt, tests/perkons/pk_drum.txt)
+# (the knob on K4 here is the sound pack's: tests/classic/model.txt, tests/perface/pf_kick.txt)
 shot engine_kick.png
 # ARP on the 808
 tapkey b1

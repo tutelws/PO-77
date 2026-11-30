@@ -97,6 +97,34 @@ static void cn_panel(int32_t x, int32_t y, int32_t w, int32_t h, const char *lab
         cv_text(x + 6, y + 2, &FONT_T, label, C_DIM);
 }
 
+/* ALGO as a small constellation: the three algorithms stars on a line, the chosen one bright in K4's colour, its
+ * name lit; the modes three stars below, joined, the chosen ringed */
+static void cn_algo(int32_t x, int32_t y, int32_t w, int32_t h, const char *const *algos, uint32_t a,
+                    const char *const *modes, uint32_t m)
+{
+    int32_t k, tx = x + w - 6, sx[3], by = y + h - 13;
+    uint16_t kc = KNOB_RGB[3];
+    for (k = 2; k >= 0; k--) {
+        tx -= text_w(&FONT_T, algos[k]);
+        sx[k] = tx;
+        tx -= 12;
+    }
+    cv_rect(sx[0] - 6, y + 8, sx[2] + text_w(&FONT_T, algos[2]) - sx[0] + 6, 1, C_LINE);   /* the line they hang on */
+    for (k = 0; k < 3; k++) {
+        int on = (uint32_t)k == a;
+        cv_rect(sx[k] - 2, y + 2, text_w(&FONT_T, algos[k]) + 4, 12, C_BG);
+        disc(sx[k] - 6, y + 8, on ? 2 : 1, on ? kc : C_GRAY);
+        cv_text(sx[k], y + 2, &FONT_T, algos[k], on ? C_FG : C_DIM);
+    }
+    cv_rect(x + 10, by + 6, 24, 1, C_LINE);
+    for (k = 0; k < 3; k++) {
+        disc(x + 10 + k * 12, by + 6, (uint32_t)k == m ? 2 : 1, (uint32_t)k == m ? C_FG : C_GRAY);
+        if ((uint32_t)k == m)
+            ring(x + 10 + k * 12, by + 6, 4, kc);
+    }
+    cv_text(x + 44, by, &FONT_T, modes[m], C_FG);
+}
+
 /* ------------------------------------------------- the engines as sky maps --- */
 static void cn_engine(const anim_t *a)
 {
@@ -202,6 +230,7 @@ static const theme_t THEME_CONSTELLATION = {
     .panel = cn_panel,
     .home = cn_home,
     .engine = cn_engine,
+    .algo = cn_algo,
     .home_ms = 33, .idle_ms = 90,
     .fade = 0.86f,
 };

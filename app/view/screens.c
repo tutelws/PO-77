@@ -490,6 +490,11 @@ static void draw_engine(uint32_t inst, const uint8_t *pv)
         TH->engine(&a);
     if (a.eng < ENG_NONE && a.eng != ENG_BASS)   /* (BASS: its picture is its sound, FX in it already) */
         anim_fx_post(a.x, a.y + 12, a.w, a.h - 12, pv, a.eng, now);
+    if (ui.page == PG_ENGINE) {        /* ALGO's choices, over the picture (ALGORITHM and SELECT step them) */
+        const char *const *al, *const *mo;
+        if (drum_algo_names(inst, pv[P_ALGO], &al, &mo))
+            TH_DO(algo, a.x, a.y, a.w, a.h, al, algo_index(pv[P_ALGO]) / 3u, mo, algo_index(pv[P_ALGO]) % 3u);
+    }
 }
 
 static void draw_step_edit(void)
@@ -584,8 +589,9 @@ static void draw_page(void)
     if (locks || ui.page == PG_STEP) { /* the step, what is on it, the chosen lit (black keys choose) */
         inst_codes(6, 1);
     } else {
-        cv_text(10, 8, &FONT_XS, ui.page == PG_STEP ? "SELECT / K1: OFFSET   K2-K4: EDIT" : "K1-K4: EDIT   BLACK KEYS: PLAY",
-                C_DIM);
+        cv_text(10, 8, &FONT_XS, ui.page == PG_STEP ? "SELECT / K1: OFFSET   K2-K4: EDIT" :
+                ui.page == PG_ENGINE && drum_has_algo(inst) ? "ALGORITHM: ALGO   SELECT: MODE" :
+                "K1-K4: EDIT   BLACK KEYS: PLAY", C_DIM);
     }
     cv_blit(0, 178);
 }

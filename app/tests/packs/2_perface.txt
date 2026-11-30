@@ -1,4 +1,4 @@
-# step 2 (PERKONS's firmware), the flash of step 1: KICK is PK DRUM now, at its defaults (CLASSIC's knobs kept
+# step 2 (PERFACE's firmware), the flash of step 1: KICK is PF KICK now, at its defaults (CLASSIC's knobs kept
 # aside); SNARE, the same engine in both, as it was. KICK turned; the work saves itself
 flash_load app/build/packs/A.bin
 reboot

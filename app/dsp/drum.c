@@ -15,7 +15,7 @@
 #include "../sound/engines/metal.c"
 #include "../sound/engines/riser.c"
 #include "../sound/engines/bass.c"
-#include "../sound/engines/pk_drum.c"
+#include "../sound/engines/pf_kick.c"
 
 /* the pack in this build (build.sh PO77_SOUND writes app/build/po77_sound.h; without it, CLASSIC) */
 #include "../sound/packs/packs.h"
@@ -102,6 +102,15 @@ void drum_pack_adopt(uint32_t from, uint8_t (*param)[NPARAM], uint8_t *sp, uint8
 const char *drum_engine_name(uint32_t inst) { return inst < NINST && ENG[inst] ? ENG[inst]->name : ""; }
 int drum_same_engine(uint32_t a, uint32_t b) { return a < NINST && b < NINST && ENG[a] == ENG[b]; }
 int drum_has_algo(uint32_t inst) { return inst < NINST && ENG[inst] && (ENG[inst]->flags & ENGF_ALGO); }
+
+int drum_algo_names(uint32_t inst, uint32_t v, const char *const **algos, const char *const **modes)
+{
+    if (!drum_has_algo(inst))
+        return 0;
+    *algos = ENG[inst]->algos;
+    *modes = &ENG[inst]->modes[algo_index(v) / 3u * 3u];
+    return 1;
+}
 
 volatile uint8_t drum_param[NINST][NPARAM];
 volatile uint32_t drum_hits[NINST];
