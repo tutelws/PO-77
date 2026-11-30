@@ -239,8 +239,9 @@ static void def_header(const char *right, uint16_t right_c)
     char t[24];
     cv_begin(240, 30, C_BG);
     if (plat_ms() < ui.msg_until) {
-        int32_t x = cv_text(10, 7, &FONT_B, ui.msg[0], C_FG);
-        cv_text(x + 8, 7, &FONT_B, ui.msg[1], KNOB_RGB[2]);
+        int dim = ui.msg_blink && ((plat_ms() / 160u) & 1u);   /* (blinking) */
+        int32_t x = cv_text(10, 7, &FONT_B, ui.msg[0], dim ? C_DIM : C_FG);
+        cv_text(x + 8, 7, &FONT_B, ui.msg[1], dim ? C_DIM : KNOB_RGB[2]);
     } else {
         int32_t x;
         int_text(ui.inst + 1, t);

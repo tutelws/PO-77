@@ -80,9 +80,14 @@ static uint32_t fx_sig(void)           /* the effects sounding (each row's), and
     return s;
 }
 
+static const char *head_right;         /* (the header last drawn: drawn again for a blinking message) */
+static uint16_t head_c;
+
 static void header(const char *right, uint16_t right_c)
 {
     char fx[32];
+    head_right = right;
+    head_c = right_c;
     if (fx_names(fx)) {                /* the effects sounding, on any screen, in the title's place */
         right = fx;
         right_c = KNOB_RGB[1];
@@ -1083,6 +1088,13 @@ void app_frame(void)
             step_dots(214);
     }
 
+    if (ui.msg_blink && now < ui.msg_until && !ui.redraw) {   /* a locked knob's message: blinking */
+        static uint32_t ph;
+        if (now / 160u != ph) {
+            ph = now / 160u;
+            header(head_right ? head_right : "", head_c);
+        }
+    }
     if (lfo_hint() && scr != 0x80u)    /* (drawn last: on top) */
         draw_lfo_hint();
     ui.redraw = ui.redraw_page = 0;

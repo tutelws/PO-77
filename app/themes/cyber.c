@@ -50,8 +50,9 @@ static void cy_header(const char *right, uint16_t rc)
     if (plat_ms() < ui.msg_until) {
         int32_t x;
         chamfer(2, 3, 236, 24, 6, CY_PANEL, CY_RED_D);
-        x = cv_text(10, 6, &FONT_B, ui.msg[0], CY_RED);
-        cv_text(x + 8, 6, &FONT_B, ui.msg[1], CY_YELLOW);
+        int dim = ui.msg_blink && ((plat_ms() / 160u) & 1u);   /* (blinking) */
+        x = cv_text(10, 6, &FONT_B, ui.msg[0], dim ? CY_RED_D : CY_RED);
+        cv_text(x + 8, 6, &FONT_B, ui.msg[1], dim ? CY_RED_D : CY_YELLOW);
     } else {
         int32_t x, w, end;
         int muted = song.mute >> ui.inst & 1u, home = right[0] == 'H' && right[1] == 'O' && right[2] == 'M' &&

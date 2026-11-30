@@ -62,6 +62,7 @@ static struct {
     uint8_t prop_v0[NINST];
     char msg[2][24];
     uint32_t msg_until;
+    uint8_t msg_blink;                 /* the message blinks (a knob locked: "BPM LOCKED") */
     uint8_t redraw, redraw_page;
     uint32_t hits_seen[NINST];
     float glow[NINST];
@@ -138,6 +139,7 @@ void app_say(const char *a, const char *b)
         ui.msg[1][i] = b[i];
     ui.msg[1][i] = 0;
     ui.msg_until = plat_ms() + 1300u;
+    ui.msg_blink = 0;
     ui.redraw = 1;
 }
 
@@ -325,6 +327,12 @@ static void arp_enter(void)
 }
 
 static int arp_entry(void) { return ui.arp && ui.rec && !play.playing; }   /* ARP + REC, stopped: step entry */
+
+static void say_locked(const char *what)   /* the tempo / the swing not to be set here: said, blinking */
+{
+    app_say(what, ui.rec ? "LOCKED: REC" : "LOCKED");
+    ui.msg_blink = 1;
+}
 
 static int arp_tie(int32_t d)          /* SELECT with the note's key held: its ties; 0 when it is not that */
 {
@@ -1200,6 +1208,15 @@ static void step_pick_all(uint32_t s)  /* SEQ: the step's instruments, all chose
 
 static int on_step_edit(void) { return ui.screen == SCR_PAGE && ui.page == PG_STEP; }
 
+/* SELECT and ALGORITHM are the tempo and the swing unless either has another job here: then neither is (they go
+ * together). With REC, never */
+static int sel_algo_busy(uint32_t btn)
+{
+    return ui.rec || arp_entry() || (btn & (1u << B_SEQ | 1u << B_HOME)) ||
+           (ui.screen == SCR_PFX && !(btn >> B_EDIT & 1u)) || ui.screen == SCR_VEL || ui.screen == SCR_BROWSE ||
+           ui.screen == SCR_LFO || (ui.screen == SCR_GLO && ui.glo_page != G_COMP) || on_step_edit();
+}
+
 static void seq_unpick(void)           /* SEQ tapped in SEQ mode: no step chosen, no instruments: knobs on the whole */
 {
     ui.sel_step = ui.hold_step = -1;
@@ -1602,9 +1619,11 @@ static void input(void)
                     *v = (uint8_t)clamp(*v + f, 0, 127);
                 }
             ui.redraw_page = 1;
-        } else if (!ui.rec) {          /* (the tempo only without REC) */
+        } else if (!sel_algo_busy(btn)) {   /* (the tempo: only when neither knob has another job, never with REC) */
             song.bpm = (uint8_t)clamp(song.bpm + f, 30, 250);
             say_int("BPM", song.bpm, 0);
+        } else {
+            say_locked("BPM");
         }
     }
     if ((d = plat_enc(EN_ALGO)) != 0) {       /* ALGORITHM: the swing; in ARP + SEQ, the eraser; PERF FX SEQ: the
@@ -1613,9 +1632,11 @@ static void input(void)
             pfx_row_toggle();
         } else if (arp_entry()) {     /* ARP + REC, stopped: the eraser */
             arp_erase(d);
-        } else if (!ui.rec) {          /* (the swing only without REC) */
+        } else if (!sel_algo_busy(btn)) {   /* (the swing: as the tempo) */
             song.swing = (uint8_t)clamp(song.swing + d, 50, 75);
             say_int("SWING", song.swing, "%");
+        } else {
+            say_locked("SWING");
         }
     }
     if ((d = plat_enc(EN_PRESET)) != 0)       /* PRESET: the kits */
@@ -1731,6 +1752,7 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "editpat")) *got = (int)seq_shown();
     else if (!strcmp(what, "chainlen")) *got = song.chain_len;
     else if (!strcmp(what, "bpm")) *got = song.bpm;
+    else if (!strcmp(what, "swing")) *got = song.swing;
     else if (!strcmp(what, "mute")) *got = song.mute;
     else if (!strcmp(what, "undo")) *got = (int)undo_n;
     else if (!strcmp(what, "nlock")) *got = p->nlock;
