@@ -38,21 +38,20 @@ The black keys choose and play an instrument from any menu but ARP.
 - **MASTER** — volume, always (dialogs included).
 - **SELECT** — BPM, and **ALGORITHM** swing, only when neither has another job on the screen one is on (they go together: SELECT is a send on GLO's DELAY page, so ALGORITHM is not the swing there either) and never with REC; turned where they are locked, the header says "BPM LOCKED" / "SWING LOCKED" (": REC" with REC), blinking. SELECT's other jobs: with ARP + REC, stopped: the cursor; in the browser, the projects; on a GLO page with sends, the chosen instrument's send (or those held). HOME, SEQ and MIX show the BPM and the swing (always, 50 % too).
 - **ALGORITHM** — swing (as BPM, above); with ARP + REC, stopped: the eraser; on PERF FX SEQ, the block muted.
-- **PRESET** — kits (right: the library, auditioned; back: the current one; left: "Create new KIT?"; a changed kit: save it? → overwrite?).
+- **PRESET** — kits (0.27). Turning right opens the KITS list: THIS KIT (the current one, marked CHANGED or AS IT IS), then KIT 1…16, each auditioned as it is reached; any key keeps the one heard. Turning left from the start asks "NEW KIT?"; yes asks "SAVE THIS KIT FIRST?" (into the library, or over the kit it came from), then starts a fresh kit.
 - **The 4 right knobs** — the current page's parameters. On HOME and SEQ they never take one off the screen:
   - **K1 / K2 / K3 / K4 — the chosen instrument's sends** (DELAY, REVERB, LO-FI, DRIVE), shown while turned as a lane over the whole screen (after Ableton's automation): the screen under it dimmed to the steps' hits as dark blocks and the beats as faint lines, the lane a dashed red line in steps (one level a step, risers between; the held step's white), gone 1.5 s after the last turn. Turned alone, the whole lane moves: the instrument's send and every step's own with it, each stopped at 0 / 127 like a clipper (where a step's meets the instrument's it is gone: turned to the end, the lane is flat; not given back on the way down). On HOME with a step held, or in SEQ mode with a step chosen (no holding needed): that step's own send (a lock: from its hit to the instrument's next) — in SEQ mode for every instrument chosen on it; held on HOME, the step is kept on release (no REC change, no tap). REC or not; in ARP only the whole lane.
   - **K4 — the DRIVE send** (0.23; IN VEL is gone: a key plays at the instrument's default velocity, a step's own is set in STEP EDIT and on VELOCITY). The four are drawn under HOME and SEQ as small bars in the knobs' colours (DLY REV LOF DRV): the instrument's sends, or the held step's.
 - **Turned fast, a knob goes further** (ranges: parameters, BPM, sends, levels): a detent a step when slow, ×2 / ×4 / ×8 as the detents come faster (under 45 / 25 / 12 ms each). Lists (types, shapes, patterns, kits, projects) keep a detent a step.
 
 ## 0.5 Buttons
-- **HOME**: tap — the main screen, leaves ARP. Hold + EDIT — the VELOCITY screen (as SEQ + EDIT). Hold + an octave button — UNDO/REDO in ARP. Hold + turn SELECT — the theme of the whole interface (CONSTELLATION, LAMPLIGHT, CYBER: those in the build; block 4).
+- **HOME**: tap — the main screen, leaves ARP. Hold + an octave button — UNDO/REDO in ARP. Hold + turn SELECT — the theme of the whole interface (CONSTELLATION, LAMPLIGHT, CYBER: those in the build; block 4).
 - **ARP**: toggles the chosen instrument's chromatic mode (every key a note of it); the octave buttons change octave. The screen stays.
   - ARP + REC, stopped — step entry (after the OP-1's endless sequencer), on HOME and SEQ alike: a cursor on the instrument's steps (on HOME on its step dots, on SEQ on its row); SELECT moves it. Each note played goes to the cursor's step and the cursor moves on; the note already there, played again, comes off (the cursor stays). A long note: keep its key held and turn SELECT — the steps the cursor passes become ties (the note held through them, no new hit; BASS holds at its SUSTAIN, then releases). An instrument plays one note at a time. ALGORITHM is the eraser: from the cursor, turned, it takes the instrument's notes off as the cursor passes and drags the cursor with it (a note's ties go with it; a stroke is one UNDO). UNDO: HOME + OCT−. ARP + REC + PLAY: the notes recorded live.
 - **SEQ**: tap — the SEQ screen: every instrument's steps as a grid. HOME and SEQ differ only in what they show (one instrument's steps and the theme's picture, or the whole grid): every key and combination works the same on both (0.24). The SEQ button is lit only on its screen.
   - Hold SEQ + white keys (in any mode) — the pattern order, while SEQ is held: one tap each, repeats allowed, up to 16; the patterns pressed light at once.
   - Hold SEQ + SELECT — the pattern to edit ("EDIT n" on the screen); the order is kept. A new order brings the keys back to the playing pattern.
   - Hold SEQ + black key — mute/unmute the instrument (anywhere).
-  - Hold SEQ + EDIT — the VELOCITY screen for the current instrument in this pattern (0.13).
   - Hold SEQ + OCT+ — copy the pattern; hold SEQ + OCT− — clear the pattern.
 - **A step held** (HOME or SEQ): a step is chosen only while its white key is down (none at rest): it and every instrument on it are chosen (black keys take some off, or put them back), every knob turned writes that step — the pages' parameters and the four sends become its locks — and EDIT pressed meanwhile opens its STEP EDIT. The bottom line shows the instruments' codes, those on the step grey, the chosen in their colours.
 - **STEP EDIT** keeps the step it edits after the key is let go; a tap on another white key chooses that one (with REC it also puts / takes off the current instrument). With no step chosen, or nothing chosen on it, the knobs are greyed and a hint says to tap a step with a hit (or REC + tap to put one there). The bottom line shows the instruments' codes, spaced as the black keys are: those on the step grey, the chosen in their colours, underlined.
@@ -67,7 +66,7 @@ The black keys choose and play an instrument from any menu but ARP.
 - **FX / SEL (the ENGINE page) / ENV / LFO** — pages of the right knobs.
 - **LFO**: hold LFO + turn a parameter — an LFO is created. While LFO is held and no knob turned yet, a hint lies over the screen one is on: "TURN A KNOB TO ADD AN LFO TO IT". Its page: SELECT goes through the LFOs; Rate (part of the travel synced, part free, as on the OP-1 Field), Shape, Depth, Target. OCT− deletes. From SEQ — an LFO on the step.
 - **GLO**: tap — the global pages in turn, MIX first (from another screen GLO always opens on MIX), then DELAY, REVERB, LO-FI, COMP / DRIVE, SIDECHAIN. Hold — the project browser (one list: SELECT — a project, OCT+ — load / new, OCT− — delete; a project left is saved into its slot).
-- **SAVE**: tap — save the project into its slot (a dialog); hold — save the kit.
+- **SAVE** (0.27): the VELOCITY screen (0.13) for the current instrument. The project saves itself (the work state, and its slot when another project is opened in the browser); kits are saved from PRESET.
 - **PLAY** — start/stop. Each start begins the pattern chain from the first.
 - **Octave buttons**: alone, outside ARP and dialogs — UNDO (down) / REDO (up); on release, if nothing else was pressed meanwhile. In a chord with a key/button held: OCT− deletes, OCT+ copies.
 
@@ -104,7 +103,7 @@ The black keys choose and play an instrument from any menu but ARP.
 
 | Brightness | What it shows |
 |---|---|
-| Bright | The running step (only while playing); the step being edited (as a cursor); in ARP, the last note played; the current instrument (all selected ones; in ARP too) — the other black keys dark; the buttons of the current menu and its whole path (e.g. SEQ + EDIT + the step key; SEQ only on its screen) |
+| Bright | The running step (only while playing); the step being edited (as a cursor); in ARP, the last note played; the current instrument (all selected ones; in ARP too) — the other black keys dark; the buttons of the current menu and its whole path (e.g. EDIT + the step key; SEQ only on its screen) |
 | Mid | Steps with the current instrument (none while it is muted); the pattern order (SEQ held) |
 | Dim | Steps with any other instrument not muted; patterns with data (SEQ held) |
 | Blinking | The playing pattern (SEQ held) |
@@ -113,7 +112,7 @@ The black keys choose and play an instrument from any menu but ARP.
 - SEQ + OCT+ — the current pattern copied into the first free slot; "COPIED 3 → 7" on the screen.
 - No free slot — nothing happens.
 
-## 0.13 VELOCITY (SEQ + EDIT)
+## 0.13 VELOCITY (SAVE)
 - Works on the current instrument in the pattern being edited; goes through all its hits.
 - K1 — the shape (a pattern of levels): ACCENT 4, OFFBEAT, BACKBEAT, EIGHTHS, GHOSTS, HALF TIME, 3-3-2, GALLOP, CRESCENDO, FADE, SWELL, HUMANIZE, FLAT. Shown as dots, as in the OP-1 Field's sequencer: size = level, coloured where there is a hit.
 - K2 / K3 / K4 — the velocity of the HIGH / MID / LOW levels (127 / 85 / 45 by default, remembered between visits).

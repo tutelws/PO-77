@@ -1,4 +1,4 @@
-# VELOCITY (SEQ + EDIT): a shape of three levels, RUSHING OR DRAGGING?!, apply / cancel
+# VELOCITY (SAVE): a shape of three levels, RUSHING OR DRAGGING?!, apply / cancel
 wait 700
 tap REC
 tapkey b0
@@ -11,9 +11,7 @@ wait 20
 expect steps0 4
 expect vel0.0 110
 # open it
-press SEQ
-tap EDIT
-release SEQ
+tap SAVE
 wait 20
 expect screen 7
 expect seqmode 0
@@ -46,9 +44,7 @@ wait 30
 expect vel2.0 110
 expect micro0.0 0
 # again; HOME asks; no: as it was
-press SEQ
-tap EDIT
-release SEQ
+tap SAVE
 wait 20
 turn K3 -20 10
 wait 30
@@ -63,9 +59,7 @@ expect dialog 0
 expect screen 0
 expect vel0.0 110
 # again; OCT-: put back without asking
-press SEQ
-tap EDIT
-release SEQ
+tap SAVE
 wait 20
 turn K2 -5 10
 wait 30
@@ -79,9 +73,7 @@ expect dialog 0
 expect micro0.0 0
 expect screen 0
 # another instrument while changed: asks, yes keeps the kick's and opens the snare's
-press SEQ
-tap EDIT
-release SEQ
+tap SAVE
 wait 20
 turn SELECT 1 10
 wait 30

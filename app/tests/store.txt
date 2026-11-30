@@ -11,23 +11,33 @@ reboot
 wait 700
 expect bpm 130
 expect steps0 2
-# the project saved (SAVE tapped, OCT+ yes)
+# SAVE: the VELOCITY screen (the project saves itself)
 tap SAVE
 wait 30
-expect dialog 1
+expect screen 7
+tap HOME
+wait 30
+expect screen 0
+# PRESET right: the kits' list (none saved yet); a key: it goes
+turn PRESET 1
+wait 30
+expect screen 8
+expect kitpos 0
+shot kits_empty.png
+tapkey w15
+wait 30
+expect screen 0
+# PRESET left: a new kit? yes; this one saved first? yes: kit 1 in the library
+turn PRESET -1
+wait 30
+expect dialog 4
+tap OCT+
+wait 30
+expect dialog 12
 shot dlg.png
 tap OCT+
 wait 30
 expect dialog 0
-expect slots 1
-# the kit to the library (SAVE held)
-press SAVE
-wait 800
-release SAVE
-wait 30
-expect dialog 2
-tap OCT+
-wait 30
 expect kits 1
 # change the kick, then PRESET: asks to save, no; to kit 1, then back
 tap SEL
@@ -40,6 +50,7 @@ tap OCT-
 wait 30
 expect kitpos 1
 expect param0 40
+shot kits.png
 turn PRESET -1
 wait 30
 expect param0 50

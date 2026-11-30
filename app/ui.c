@@ -21,7 +21,7 @@ static uint32_t theme_step(uint32_t id, int d);
 static const char *theme_name(uint32_t id);
 
 /* ----------------------------------------------------------------- state --- */
-enum { SCR_HOME, SCR_PAGE, SCR_SEQ, SCR_GLO, SCR_PFX, SCR_LFO, SCR_BROWSE, SCR_VEL };
+enum { SCR_HOME, SCR_PAGE, SCR_SEQ, SCR_GLO, SCR_PFX, SCR_LFO, SCR_BROWSE, SCR_VEL, SCR_KITS };
 static struct {
     uint8_t inst;                      /* the instrument chosen (lit on its black key) */
     uint8_t screen, page;
@@ -51,6 +51,7 @@ static struct {
     uint8_t lfo_used, lfo_sel;          /* LFO held: turned a knob; the LFO page's chosen one */
     uint32_t glo_at, save_at;          /* GLO, SAVE went down */
     int8_t kit_pos;                    /* PRESET: 0 the kit as it is, 1.. the library's */
+    uint8_t kit_from;                  /* PRESET: the screen under the kits' list */
     int8_t kit_src;                    /* the library kit the current one came from (-1 none) */
     uint32_t kit_crc;                  /* the current kit as last saved or loaded */
     uint8_t br_proj;                   /* the browser: the project chosen */
@@ -917,7 +918,7 @@ static void lights(void)
 /* ---------------------------------------------------------------- dialogs --- */
 /* a question on the screen: OCT+ yes, OCT- no; nothing else works until it is answered (MASTER does) */
 enum { DLG_NONE, DLG_SAVE, DLG_KIT_SAVE, DLG_KIT_OVER, DLG_KIT_NEW, DLG_KIT_LEAVE, DLG_KIT_LEAVE_OVER, DLG_LOAD,
-       DLG_DELETE, DLG_NEW_PROJ, DLG_KIT_DEL, DLG_VEL };
+       DLG_DELETE, DLG_NEW_PROJ, DLG_KIT_DEL, DLG_VEL, DLG_KIT_NEW_SAVE };
 static struct {
     uint8_t id;
     int8_t arg;
@@ -1008,8 +1009,12 @@ static void kit_go(int pos)            /* PRESET: the kit at pos (0: the kit as 
     ui.redraw_page = 1;
 }
 
-static void kit_commit(void)           /* browsing ends where it is: that kit is the project's now */
+static void kit_commit(void)           /* browsing ends where it is: that kit is the project's now; the list goes */
 {
+    if (ui.screen == SCR_KITS) {
+        ui.screen = ui.kit_from;
+        ui.redraw = 1;
+    }
     if (!ui.kit_pos)
         return;
     ui.kit_src = (int8_t)kit_nth(ui.kit_pos - 1);
@@ -1017,9 +1022,16 @@ static void kit_commit(void)           /* browsing ends where it is: that kit is
     ui.kit_pos = 0;
 }
 
-static void preset_turn(int32_t d)
+static void preset_turn(int32_t d)     /* PRESET: the kits' list over the screen: right the library (each heard as it
+                                        * is reached), left of the first: a new kit */
 {
     int32_t pos = clamp(ui.kit_pos + d, -1, kit_count());
+    if (ui.screen != SCR_KITS) {
+        ui.kit_from = ui.screen;
+        ui.screen = SCR_KITS;
+        ui.redraw = 1;
+    }
+    ui.redraw_page = 1;
     if (ui.kit_pos == 0 && pos < 0) {
         dialog(DLG_KIT_NEW, "NEW KIT?", "AN EMPTY KIT", 0);
         return;
@@ -1089,13 +1101,30 @@ static void dialog_answer(int yes)
         else
             kit_save_new();
         break;
-    case DLG_KIT_NEW:
+    case DLG_KIT_NEW:                  /* a new kit: this one kept first? */
         if (yes) {
-            drum_defaults();
-            ui.kit_src = -1;
-            ui.kit_crc = kit_now_crc();
-            app_say("NEW KIT", "");
+            char t[24] = "TO THE LIBRARY", n[4];
+            if (ui.kit_src >= 0) {
+                t[0] = 0;
+                text_cat(t, "OVER KIT ");
+                int_text(ui.kit_src + 1, n);
+                text_cat(t, n);
+            }
+            dialog(DLG_KIT_NEW_SAVE, "SAVE THIS KIT FIRST?", t, 0);
+            return;
         }
+        break;
+    case DLG_KIT_NEW_SAVE:
+        if (yes) {
+            if (ui.kit_src >= 0)
+                kit_overwrite(ui.kit_src);
+            else if (kit_save_new() < 0)
+                break;                 /* (the library full: no new kit, nothing lost) */
+        }
+        drum_defaults();
+        ui.kit_src = -1;
+        ui.kit_crc = kit_now_crc();
+        app_say("NEW KIT", "");
         break;
     case DLG_KIT_LEAVE:
         if (yes) {
@@ -1346,7 +1375,7 @@ static void input(void)
         plat_lights_mid(0, 0);
         return;
     }
-    if (ui.kit_pos && (press || down))  /* browsing kits ends with anything else */
+    if ((ui.kit_pos || ui.screen == SCR_KITS) && (press || down))   /* browsing kits ends with anything else */
         kit_commit();
     ui.btn = btn;                      /* (the handlers see the buttons held now) */
     if (press >> B_HOME & 1u)
@@ -1444,11 +1473,6 @@ static void input(void)
         if (ui.hold_step >= 0 && (keys >> WHITE[ui.hold_step] & 1u) && !(btn >> B_SEQ & 1u)) {
             ui.edit_used = 1;          /* a step down + EDIT (HOME or SEQ): its STEP EDIT, at once */
             show_page(PG_STEP);
-        } else if (btn & (1u << B_SEQ | 1u << B_HOME)) {   /* SEQ (or HOME) + EDIT: the instrument's velocities
-                                                             * in this pattern */
-            ui.seq_used = ui.home_used = ui.edit_used = 1;
-            if (ui.screen != SCR_VEL)
-                vg_enter();
         }
     }
     if (press >> B_LFO & 1u)
@@ -1457,11 +1481,9 @@ static void input(void)
         ui.glo_at = plat_ms();
     if (press >> B_SAVE & 1u)
         ui.save_at = plat_ms();
-    if (rel >> B_SAVE & 1u) {          /* SAVE tapped: the project; held: the kit */
-        if (plat_ms() - ui.save_at < 600u)
-            dialog(DLG_SAVE, "SAVE THE PROJECT?", "INTO ITS SLOT", 0);
-        else
-            dialog(DLG_KIT_SAVE, "SAVE THE KIT?", "TO THE LIBRARY", 0);
+    if (press >> B_SAVE & 1u) {        /* SAVE: the VELOCITY screen (the project saves itself; kits: PRESET) */
+        if (ui.screen != SCR_VEL)
+            vg_enter();
         return;
     }
     for (k = 0; k < NKEYS; k++) {      /* the keys */

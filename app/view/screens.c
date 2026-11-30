@@ -923,7 +923,39 @@ static void draw_browse(void)
     text_cat(t, "/16 KITS");
     cv_text(8, 130, &FONT_T, t, C_DIM);
     cv_blit(0, 34);
-    foot(186, "SELECT: PROJECT   SAVE: KEEP THIS ONE", "OCT+: LOAD   OCT-: DELETE   HOME: BACK");
+    foot(186, "SELECT: PROJECT (EACH SAVES ITSELF)", "OCT+: LOAD   OCT-: DELETE   HOME: BACK");
+}
+
+/* PRESET turned: the kits, over the screen one was on: this kit, then the library's (each heard as it is reached);
+ * left of the first: a new kit. Any key or button: the one reached is kept, the list goes */
+static void draw_kits(void)
+{
+    int n = kit_count(), first = ui.kit_pos > 5 ? ui.kit_pos - 5 : 0, i;
+    char t[24], u[8];
+    cv_begin(240, 144, C_BG);
+    cv_text(8, 4, &FONT_XS, "KITS", KNOB_RGB[0]);
+    for (i = first; i <= n && i < first + 6; i++) {
+        int32_t y = 22 + (i - first) * 18;
+        int k = i ? kit_nth(i - 1) : -1;
+        t[0] = 0;
+        if (!i) {
+            text_cat(t, "THIS KIT");
+        } else {
+            text_cat(t, "KIT ");
+            int_text(k + 1, u);
+            text_cat(t, u);
+        }
+        TH_DO(row, y, i == ui.kit_pos, t,
+              !i ? (kit_now_crc() != ui.kit_crc ? "CHANGED" : "AS IT IS") : k == ui.kit_src ? "IT CAME FROM HERE" : 0,
+              !i && kit_now_crc() != ui.kit_crc ? KNOB_RGB[2] : C_DIM);
+    }
+    if (!n) {                          /* (none saved yet: how one is) */
+        cv_text(8, 50, &FONT_XS, "NO KIT SAVED YET", C_GRAY);
+        cv_text(8, 68, &FONT_XS, "TURN PRESET LEFT: A NEW KIT", C_DIM);
+        cv_text(8, 84, &FONT_XS, "(IT ASKS TO SAVE THIS ONE FIRST)", C_DIM);
+    }
+    cv_blit(0, 34);
+    foot(186, "PRESET: A KIT (HEARD)   LEFT END: NEW", "ANY KEY: KEEP IT");
 }
 
 static void bottom_dots(void)           /* every screen's last rows: the chosen instrument's steps, as on HOME */
@@ -1006,6 +1038,11 @@ void app_frame(void)
             header("?", KNOB_RGB[2]);
             TH_DO(dialog);
         }
+    } else if (scr == SCR_KITS) {
+        if (ui.redraw)
+            header("KITS", KNOB_RGB[0]);
+        if (ui.redraw || ui.redraw_page)
+            draw_kits();
     } else if (scr == SCR_BROWSE) {
         if (ui.redraw)
             header("PROJECTS", KNOB_RGB[0]);
