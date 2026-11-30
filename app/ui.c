@@ -453,25 +453,27 @@ static void pfx_knob(uint32_t k, int32_t d)
 }
 
 static const char *const PFX_ROW[NROW] = {"COLOR", "FILTER", "ROLL", "CHAOS"};
+static const char *const PFX_NAME[16];  /* (view/base.c) */
 
-static void pfx_step_mute(uint32_t s)  /* PERFORMANCE FX SEQ: a step tapped mutes the chosen row's effect on it, or
-                                        * unmutes it (the other rows' stay as they are) */
+static void pfx_step_del(uint32_t s)   /* PERFORMANCE FX SEQ: a step tapped takes the chosen block's effect off it
+                                        * (UNDO brings it back; the other blocks' stay) */
 {
     fxstep_t *f = &shown()->fx[s][ui.pfx_row];
-    if (!(f->fx & 0x7Fu))
+    uint32_t e = f->fx & 0x7Fu;
+    if (!e)
         return;
     undo_push(seq_shown());
-    f->fx ^= FX_MUTE;
-    say_int((f->fx & FX_MUTE) ? "FX MUTED" : "FX ON", (int32_t)s + 1, 0);
+    f->fx = 0;
+    say_int(PFX_NAME[ui.pfx_row * 4u + e - 1u], (int32_t)s + 1, " OFF");
     ui.redraw_page = 1;
 }
 
-static void pfx_row_toggle(void)       /* PERFORMANCE FX SEQ, ALGORITHM: the chosen row off in this pattern, or on */
+static void pfx_row_toggle(void)       /* PERFORMANCE FX SEQ, ALGORITHM: the chosen block muted in this pattern, or not */
 {
     pattern_t *p = shown();
     undo_push(seq_shown());
     p->fx_off ^= (uint8_t)(1u << ui.pfx_row);
-    app_say(PFX_ROW[ui.pfx_row], (p->fx_off >> ui.pfx_row & 1u) ? "OFF" : "ON");
+    app_say(PFX_ROW[ui.pfx_row], (p->fx_off >> ui.pfx_row & 1u) ? "MUTED" : "ON");
     ui.redraw_page = 1;
 }
 
@@ -801,18 +803,13 @@ static void lights(void)
                 dk |= 1u << WHITE[i];
         }
         bk |= 1u << BLACK[ui.inst];
-    } else if (ui.screen == SCR_PFX) { /* the chosen row's effects' steps: dim, muted ones mid */
+    } else if (ui.screen == SCR_PFX) { /* the chosen block's effects' steps: mid (dim when it is muted) */
         for (i = 0; i < NSTEP; i++) {
-            uint32_t f = p->fx[i][ui.pfx_row].fx, on = 0, muted = 0;
-            if (f & 0x7Fu) {
-                if (f & FX_MUTE)
-                    muted = 1;
-                else
-                    on = 1;
-            }
-            if (on)
+            if (!(p->fx[i][ui.pfx_row].fx & 0x7Fu))
+                continue;
+            if (p->fx_off >> ui.pfx_row & 1u)
                 dk |= 1u << WHITE[i];
-            else if (muted)
+            else
                 mk |= 1u << WHITE[i];
         }
         if (play.playing)
@@ -1241,7 +1238,7 @@ static void white_key(uint32_t s)
         return;
     }
     if (ui.screen == SCR_PFX && !(ui.btn >> B_OCTDN & 1u) && !(ui.btn >> B_SEQ & 1u)) {
-        pfx_step_mute(s);
+        pfx_step_del(s);
         return;
     }
     if (ui.btn >> B_SEQ & 1u) {        /* SEQ held: the chain */

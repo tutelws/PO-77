@@ -236,7 +236,7 @@ static int de_project(const uint8_t *d, uint32_t len, uint32_t ver)   /* a blob'
         GET(&c, 1);
         for (cnt = 0; cnt < c; cnt++) {
             GET(e, 7);
-            if (e[0] < NSTEP && e[1] < NROW) {
+            if (e[0] < NSTEP && e[1] < NROW && !(e[2] & FX_MUTE)) {   /* (a muted one of earlier versions: gone) */
                 fxstep_t *f = &q->fx[e[0]][e[1]];
                 f->fx = e[2];
                 for (i = 0; i < 4u; i++)

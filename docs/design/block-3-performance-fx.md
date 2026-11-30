@@ -10,10 +10,11 @@ Status: agreed 2026-11-26.
 - All effects act on the whole mix (the master). There are no per-instrument effects.
 
 ## 3.2 Recording, mute, overwrite
-- EDIT + REC: effects are recorded onto the steps. Recording over a step replaces its effect entirely and clears its MUTE.
+- EDIT + REC: effects are recorded onto the steps. Recording over a step replaces the block's effect there entirely.
 - Without REC — a pure jam, nothing is saved or changed.
-- Tap EDIT — the "PERFORMANCE FX SEQ" screen: a row of steps per effect row (COLOR, FILTER, ROLL, CHAOS). SELECT chooses the row; a white key mutes / unmutes that row's effect on the step (the other rows' stay; muted: an empty box); ALGORITHM turns the whole row off in this pattern (nothing of it plays; "OFF" under its name), or on again. The white keys' lights show the chosen row.
-- No separate erase of effects: mute + overwrite.
+- Tap EDIT — the "PERFORMANCE FX SEQ" screen: the four blocks (COLOR, FILTER, ROLL, CHAOS). SELECT chooses a block; it opens (in a moment, the others closing to a lane each) into a lane for each of its four effects, by name, its steps lit where that effect is. A closed block shows its effects in one lane, each its own shade.
+- One effect a block a step: recording another in the block replaces it. A white key deletes the chosen block's effect from the step (UNDO brings it back). ALGORITHM mutes the whole block in this pattern (grey; nothing of it plays), or unmutes it. The white keys' lights show the chosen block's steps.
+- No per-step mute any more (0.18): a step's effect is there or deleted; a whole block is muted or not. A step muted in an earlier version is dropped when the project loads (it was silent).
 
 ## 3.3 Effects (white keys)
 | # | Row | Effect | Knobs (while held) |

@@ -145,46 +145,26 @@ static void home_foot(void)
 }
 
 /* -------------------------------------------------------------- pages --- */
-/* ENV: the envelopes over a time axis fixed for the instrument (its longest, every ENV knob at the end of its travel),
- * its time drawn square-rooted (short hits get room, long ones still reach the right edge): DECAY moves the end.
- * LEVEL: the loudness, a filled shape; PITCH (the engines that bend it): a dashed line; BASS: where the note is let
- * go. Gridlines at round times. */
+/* ENV: the envelopes, the sound's whole length across the panel (the window follows DECAY / LENGTH: the shape is
+ * read as a share of it, the length itself is the card's and the corner's number). LEVEL a filled shape; PITCH (the
+ * engines that bend it) a dashed line on the same time; BASS: where the note is let go. Quarters marked. */
 static float u7v(uint32_t v) { return (float)v * (1.0f / 127.0f); }
-
-static int32_t env_x(float t, float tmax) { return 10 + (int32_t)(220.0f * fm_sqrtf(fm_clampf(t / tmax, 0.0f, 1.0f))); }
 
 static void draw_curves(uint32_t inst, const uint8_t *pv, int32_t y0, int32_t h)
 {
-    static const float GRID[] = {0.01f, 0.05f, 0.1f, 0.25f, 0.5f, 1.0f, 2.0f, 4.0f, 8.0f};
-    uint8_t pmax[NPARAM];
-    float span = 1.0f, tmax = 1.0f, pitch, sp;
+    float span = 1.0f, pitch, sp;
     int32_t x, k, px = -1, py = 0, yb = y0 + h, eng = drum_engine[inst];
     int has_pitch = eng == ENG_MEMBRANE || eng == ENG_SNARE || eng == ENG_TRASH || eng == ENG_RISER;
     char t[16];
-    memcpy(pmax, pv, NPARAM);
-    for (k = 4; k < 8; k++)
-        pmax[k] = 127;
-    if (eng == ENG_BASS)
-        pmax[B_SUSTAIN] = 0;
-    (void)drum_shape(inst, pmax, 0.0f, &pitch, &tmax);
     (void)drum_shape(inst, pv, 0.0f, &pitch, &span);
-    {
-        int32_t last = -100;
-        for (k = 0; k < (int32_t)(sizeof GRID / sizeof GRID[0]); k++)   /* the time grid (labels where they fit) */
-            if (GRID[k] < tmax * 0.98f) {
-                int32_t gx = env_x(GRID[k], tmax);
-                cv_rect(gx, y0, 1, h, C_LINE);
-                if (gx - last >= 40 && gx < 214) {
-                    time_text(GRID[k], t);
-                    cv_text(gx + 2, yb + 2, &FONT_T, t, C_DIM);
-                    last = gx;
-                }
-            }
-    }
+    span /= 1.2f;                      /* (drum_shape's span has a fifth of tail after the decay: the window ends at it) */
+    if (eng == ENG_RISER || eng == ENG_BASS || eng == ENG_METAL || eng == ENG_CLAP)
+        span *= 1.2f;
+    for (k = 1; k < 4; k++)            /* the quarters */
+        cv_rect(10 + 55 * k, y0, 1, h, C_LINE);
     cv_rect(10, yb, 221, 1, C_DIM);
     for (x = 0; x <= 220; x += 2) {    /* LEVEL: filled, then its edge */
-        float tt = tmax * ((float)x / 220.0f) * ((float)x / 220.0f);
-        float a = fm_clampf(drum_shape(inst, pv, tt, &pitch, &sp), 0.0f, 1.0f);
+        float a = fm_clampf(drum_shape(inst, pv, span * (float)x / 220.0f, &pitch, &sp), 0.0f, 1.0f);
         int32_t ay = yb - (int32_t)(a * (float)(h - 4));
         cv_rect(10 + x, ay, 2, yb - ay, mix_rgb(C_FG, C_BG, 0.14f));
         if (px >= 0)
@@ -195,9 +175,8 @@ static void draw_curves(uint32_t inst, const uint8_t *pv, int32_t y0, int32_t h)
     if (has_pitch) {                   /* PITCH: dashed */
         int32_t ly = -1;
         for (x = 0; x <= 220; x += 3) {
-            float tt = tmax * ((float)x / 220.0f) * ((float)x / 220.0f);
             int32_t qy;
-            (void)drum_shape(inst, pv, tt, &pitch, &sp);
+            (void)drum_shape(inst, pv, span * (float)x / 220.0f, &pitch, &sp);
             qy = yb - (int32_t)(fm_clampf(pitch, 0.0f, 1.0f) * (float)(h - 4));
             if ((x / 3) % 3 != 2 && ly >= 0)
                 cv_line(10 + x - 3, ly, 10 + x, qy, KNOB_RGB[1]);
@@ -205,16 +184,19 @@ static void draw_curves(uint32_t inst, const uint8_t *pv, int32_t y0, int32_t h)
         }
     }
     if (eng == ENG_BASS) {             /* where the note is let go */
-        int32_t gx = env_x(BASS_SHOWN_GATE, tmax);
+        int32_t gx = 10 + (int32_t)(220.0f * BASS_SHOWN_GATE / span);
         for (k = y0; k < yb; k += 4)
             cv_rect(gx, k, 1, 2, KNOB_RGB[2]);
-        cv_text(gx + 3, y0, &FONT_T, "KEY UP", KNOB_RGB[2]);
+        cv_text(gx > 180 ? gx - 3 - text_w(&FONT_T, "KEY UP") : gx + 3, y0, &FONT_T, "KEY UP", KNOB_RGB[2]);
     }
+    cv_text(10, yb + 2, &FONT_T, "0", C_DIM);
+    time_text(span * 0.5f, t);
+    cv_text(120 - text_w(&FONT_T, t) / 2, yb + 2, &FONT_T, t, C_DIM);
+    time_text(span, t);
+    cv_text(230 - text_w(&FONT_T, t), yb + 2, &FONT_T, t, C_DIM);
     cv_text(10, y0 - 14, &FONT_XS, "LEVEL", C_FG);
     if (has_pitch)
         cv_text(60, y0 - 14, &FONT_XS, eng == ENG_RISER ? "- - RISE" : "- - PITCH", KNOB_RGB[1]);
-    time_text(span, t);               /* how long it lasts */
-    cv_text(230 - text_w(&FONT_XS, t), y0 - 14, &FONT_XS, t, C_GRAY);
 }
 
 /* FX: the chain drawn under its knobs, a picture a card's width: the filter's response (FILTER and RESO, under both),
@@ -611,6 +593,24 @@ static void draw_glo(void)
 }
 
 /* --------------------------------------------------- Performance FX --- */
+static float pfx_h[NROW] = {66.0f, 18.0f, 18.0f, 18.0f};   /* PERF FX SEQ: each block's height, easing to its target */
+
+static int pfx_ease(void)              /* one step towards the chosen block open; 1 while still moving */
+{
+    uint32_t r;
+    int moving = 0;
+    for (r = 0; r < NROW; r++) {
+        float want = r == ui.pfx_row ? 66.0f : 18.0f, d = want - pfx_h[r];
+        if (d > 0.5f || d < -0.5f) {
+            pfx_h[r] += d * 0.45f;
+            moving = 1;
+        } else {
+            pfx_h[r] = want;
+        }
+    }
+    return moving;
+}
+
 static void draw_pfx(void)
 {
     const pattern_t *p = shown();
@@ -638,42 +638,55 @@ static void draw_pfx(void)
             cv_text(x + 4, y + 6, &FONT_XS, PFX_NAME[s], on ? C_FG : C_GRAY);
         }
     } else {                           /* PERFORMANCE FX SEQ: the recorded effects on the steps */
-        for (r = 0; r < NROW; r++) {   /* a row each: the chosen one lit (its steps on the white keys), one off dark */
-            int32_t y = 8 + (int32_t)r * 30;
-            int sel = r == ui.pfx_row, off = p->fx_off >> r & 1u;
-            if (sel) {
-                cv_rect(0, y - 3, 240, 22, mix_rgb(KNOB_RGB[r], C_BG, 0.12f));
-                cv_rect(0, y - 3, 3, 22, KNOB_RGB[r]);
-            }
-            cv_text(6, y + 1, &FONT_T, PFX_ROW[r], off ? C_LINE : sel ? C_FG : C_GRAY);
-            if (off)
-                cv_text(6, y + 13, &FONT_T, "OFF", KNOB_RGB[3]);
-            for (s = 0; s < NSTEP; s++) {
-                uint32_t f = p->fx[s][r].fx;
-                int32_t x = 46 + (int32_t)s * 12;
-                if (f & 0x7Fu) {
-                    uint16_t c = off ? C_LINE : (f & FX_MUTE) ? C_DIM : KNOB_RGB[r];
-                    if ((f & FX_MUTE) && !off)
-                        frame(x, y, 10, 14, c);   /* (muted: an empty box) */
+        int32_t y = 2;                 /* the four blocks: the chosen one opened (a lane for each of its four effects,
+                                        * by name), the others a lane each; a muted block grey */
+        for (r = 0; r < NROW; r++) {
+            int32_t hh = (int32_t)(pfx_h[r] + 0.5f), lanes = (hh - 14) / 13, sel = r == ui.pfx_row, off = p->fx_off >> r & 1u;
+            uint16_t bc = off ? C_DIM : KNOB_RGB[r];
+            if (sel)
+                cv_rect(0, y, 240, hh, mix_rgb(KNOB_RGB[r], C_BG, off ? 0.04f : 0.1f));
+            cv_rect(0, y, 3, hh, sel ? bc : mix_rgb(bc, C_BG, 0.5f));
+            if (lanes >= 1) {          /* opened: its name, then a lane an effect */
+                uint32_t e;
+                cv_text(7, y + 1, &FONT_T, PFX_ROW[r], off ? C_DIM : C_FG);
+                if (off)
+                    cv_text(7 + text_w(&FONT_T, PFX_ROW[r]) + 6, y + 1, &FONT_T, "MUTED", C_DIM);
+                for (e = 0; e < 4u && (int32_t)e < lanes; e++) {
+                    int32_t ly = y + 14 + (int32_t)e * 13;
+                    uint32_t used = 0;
+                    for (s = 0; s < NSTEP; s++)
+                        used |= (p->fx[s][r].fx & 0x7Fu) == e + 1u;
+                    cv_text(7, ly, &FONT_T, PFX_NAME[r * 4u + e], used ? (off ? C_DIM : C_FG) : C_DIM);
+                    for (s = 0; s < NSTEP; s++) {
+                        int32_t x = 56 + (int32_t)s * 11 + (int32_t)(s / 4u);
+                        if ((p->fx[s][r].fx & 0x7Fu) == e + 1u)
+                            cv_rect(x, ly + 1, 9, 10, bc);
+                        else
+                            cv_rect(x + 4, ly + 5, 1, 1, s % 4u ? C_LINE : C_DIM);
+                    }
+                }
+            } else {                   /* closed: its name, its effects in one lane (each its own shade) */
+                cv_text(7, y + (hh - 12) / 2, &FONT_T, PFX_ROW[r], off ? C_DIM : C_GRAY);
+                for (s = 0; s < NSTEP; s++) {
+                    uint32_t e = p->fx[s][r].fx & 0x7Fu;
+                    int32_t x = 56 + (int32_t)s * 11 + (int32_t)(s / 4u), cy = y + hh / 2;
+                    if (e)
+                        cv_rect(x, cy - 4, 9, 8, mix_rgb(bc, C_BG, 1.0f - 0.18f * (float)(e - 1u)));
                     else
-                        cv_rect(x, y, 10, 14, c);
-                    t[0] = (char)('0' + (f & 0x7Fu));
-                    t[1] = 0;
-                    cv_text(x + 2, y + 1, &FONT_T, t, (f & FX_MUTE) && !off ? C_DIM : C_BG);
-                } else {
-                    cv_rect(x + 4, y + 6, 2, 2, s % 4u ? C_LINE : C_GRAY);
+                        cv_rect(x + 4, cy, 1, 1, s % 4u ? C_LINE : C_DIM);
                 }
             }
             if (play.playing)
-                cv_rect(46 + (int32_t)play.step * 12, y + 16, 10, 2, C_HIT);
+                cv_rect(56 + (int32_t)play.step * 11 + (int32_t)(play.step / 4u), y + hh - 2, 9, 2, C_HIT);
+            y += hh + 4;
         }
     }
     cv_blit(0, 34);
     if (held || (ui.btn >> B_EDIT & 1u))
         foot(186, held ? "K1-K4: THE EFFECT'S KNOBS" : "EDIT HELD + WHITE KEY: PLAY AN FX",
-             held ? (ui.rec ? "REC: WRITTEN ON THE STEPS" : "REC ON TO RECORD") : "WHITE: MUTE A STEP'S FX");
+             held ? (ui.rec ? "REC: WRITTEN ON THE STEPS" : "REC ON TO RECORD") : "SELECT: A BLOCK");
     else
-        foot(186, "SELECT: ROW   WHITE: MUTE ON A STEP", "ALGO: ROW OFF / ON   EDIT HELD: PLAY");
+        foot(186, "SELECT: BLOCK   WHITE: DELETE ITS FX", "ALGO: MUTE BLOCK   EDIT HELD: PLAY");
 }
 
 /* -------------------------------------------------------------- LFO --- */
@@ -971,9 +984,15 @@ void app_frame(void)
         if (ui.redraw || ui.redraw_page || moved)
             bottom_dots();
     } else if (scr == SCR_PFX) {
+        int opening = 0;
         if (ui.redraw)
             header("PERF FX SEQ", KNOB_RGB[3]);
-        if (ui.redraw || ui.redraw_page || moved)
+        if (now - ui.anim_at >= 33u) { /* (a block opening: a frame every 33 ms until it is open) */
+            opening = pfx_ease();
+            if (opening || ui.redraw_page)
+                ui.anim_at = now;
+        }
+        if (ui.redraw || ui.redraw_page || moved || opening)
             draw_pfx();
         if (ui.redraw || ui.redraw_page || moved)
             bottom_dots();
