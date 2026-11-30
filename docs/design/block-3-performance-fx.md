@@ -24,17 +24,23 @@ Status: agreed 2026-11-26.
 | 3 | Colour | CRUSH | depth |
 | 4 | Colour | DELAY THROW | time, feedback |
 | 5 | Filters | LP | cutoff, resonance |
-| 6 | Filters | LP SWEEP | speed, direction |
+| 6 | Filters | LP SWEEP | speed (2 bars … 1/8, in time), direction |
 | 7 | Filters | HP | cutoff, resonance |
-| 8 | Filters | HP SWEEP | speed, direction |
+| 8 | Filters | HP SWEEP | speed (2 bars … 1/8, in time), direction |
 | 9 | Rolls | ROLL | Rate (1/16–1/64), Velocity Ramp, Pitch Ramp, Accel |
 | 10 | Rolls | ROLL TRIPLET | the same |
 | 11 | Rolls | REPEAT 8 | length (audio buffer) |
 | 12 | Rolls | REPEAT 6 | length (audio buffer) |
 | 13 | Chaos | SHUFFLE | randomness |
 | 14 | Chaos | FEEDBACK | depth, tone |
-| 15 | Chaos | TAPE STOP | stopping speed |
-| 16 | Chaos | WARBLE | speed, depth |
+| 15 | Chaos | TAPE STOP | stopping time (1 bar … 1/16, in time) |
+| 16 | Chaos | WARBLE | rate (a sway a 1/2 … 1/16, in time), depth |
+
+## 3.3a In time, and swung (0.33)
+- Every effect with a length or a rate follows the tempo **and the swing**: the sweeps, TAPE STOP and WARBLE run on the song's steps (a swung step is longer or shorter, and they with it); ROLL fits its hits into the (swung) step; REPEAT 8 / 6 are an 1/8 and a 1/8 triplet (the swing works within 1/8s, so these land on the beat anyway); the synced LFOs take their phase from the song's steps (swung too).
+- The DELAY (GLO and THROW): an odd number of steps (1/16, 3/16) is swung: its first echo lands where the swing puts that step, the next on the straight two steps, and so on along the swung grid (two taps on one line; with no swing, the plain delay). 3/16 swung needs 3/8 of a beat of line: below ~121 BPM it is a plain 3/16.
+- Nothing is rendered ahead: a step's effect is stored as which effect and its four knobs, and sounds at playback — change the tempo or the swing and every recorded effect follows at once.
+- Left free on purpose: the tape-like wobbles (DELAY's and LO-FI's WOW), the envelopes (COMP, SIDECHAIN release), the LFOs set to a free rate.
 
 ## 3.4 Rolls (CyDrums Dash style)
 - ROLL synthesizes the hits again (it does not repeat audio), so level and pitch change within the roll.

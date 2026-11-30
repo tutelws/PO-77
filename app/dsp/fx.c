@@ -67,10 +67,11 @@ static float comb_lp[4];
 
 static float bus[NSEND][16];           /* the sends of this block */
 static float sc_env;                   /* the kick's sidechain, 1 at a hit, falling */
-static float dly_lp, dly_wow_ph, wow_ph, warble_ph, lofi_hold, lofi_cnt, comp_env, comp_gain = 1.0f;
+static float dly_lp1, dly_lp, dly_wow_ph, wow_ph, warble_ph, lofi_hold, lofi_cnt, comp_env, comp_gain = 1.0f;
 static float pf_s1, pf_s2, pf_lorate_hold, pf_lorate_cnt;
 static uint32_t rnd = 0x2468ACEu;
-static uint32_t pf_since[NPROW];       /* samples the row's effect has been on (sweeps, tape stop) */
+static uint32_t pf_since[NPROW];       /* samples the row's effect has been on */
+static float pf_steps[NPROW];          /* ... in steps of the song (swung): the sweeps, TAPE STOP, WARBLE follow it */
 static uint8_t pf_was[NPROW];
 static uint32_t rep_len, rep_pos, rep_start;      /* REPEAT: the loop's length and where it plays */
 static float tape_pos, tape_speed;
@@ -198,11 +199,30 @@ void fx_inst(uint32_t inst, const float *x, float *mid, float *side, uint32_t n)
 }
 
 /* ------------------------------------------------------------------ master --- */
-static float delay_time_s(uint32_t v)  /* 1/16, 1/8, 3/16, 1/4, 3/8, 1/2 of a beat x 4 ... in beats */
+/* the delay's time in samples, swung: 1/16, 1/8, 3/16, 1/4, 3/8, 1/2 (that many steps), an odd number of steps landing
+ * where the swing puts the step (its first echo; *t2: two of it, the line's loop, 0 when it does not fit: then one
+ * plain line) */
+static float delay_time(uint32_t v, float *t2)
 {
-    static const float BEATS[6] = {0.25f, 0.5f, 0.75f, 1.0f, 1.5f, 2.0f};
-    float t = BEATS[v * 6u / 128u] * beat_s();
-    return fm_minf(t, (float)(DLY_N - 64u) / SR);
+    static const uint8_t STEPS[6] = {1, 2, 3, 4, 6, 8};
+    uint32_t st = STEPS[v * 6u / 128u];
+    float pair = 2.0f * SR * beat_s() * 0.25f, lim = (float)(DLY_N - 64u);
+    float t = (float)(st / 2u) * pair + ((st & 1u) ? seq_swing_first() : 0.0f);
+    *t2 = (st & 1u) && (float)st * pair <= lim ? (float)st * pair : 0.0f;
+    return fm_minf(t, lim);
+}
+
+static float dly_read(float dt)        /* the delay line dt samples back */
+{
+    float pos = (float)dly_w - dt, fr, a, b;
+    int32_t i0;
+    while (pos < 0.0f)
+        pos += (float)DLY_N;
+    i0 = (int32_t)pos;
+    fr = pos - (float)i0;
+    a = from16(dly[(uint32_t)i0 % DLY_N]);
+    b = from16(dly[(uint32_t)(i0 + 1) % DLY_N]);
+    return a + fr * (b - a);
 }
 
 void fx_master(float *mix, float *side, uint32_t n)
@@ -210,7 +230,7 @@ void fx_master(float *mix, float *side, uint32_t n)
     const volatile pfx_t *pc = pfx_active(ROW_COLOR), *pf = pfx_active(ROW_FILTER), *pr = pfx_active(ROW_ROLL),
                          *ph = pfx_active(ROW_CHAOS);
     /* the global effects' values */
-    float d_time = delay_time_s(glo_param[G_DELAY][0]) * SR, d_fb = 0.9f * u7(glo_param[G_DELAY][1]);
+    float d_t2, d_time = delay_time(glo_param[G_DELAY][0], &d_t2), d_fb = 0.9f * u7(glo_param[G_DELAY][1]);
     float d_tone = 0.05f + 0.6f * u7(glo_param[G_DELAY][2]), d_wow = 40.0f * u7(glo_param[G_DELAY][3]);
     float r_fb = 0.7f + 0.28f * u7(glo_param[G_REVERB][1]) * (0.6f + 0.4f * u7(glo_param[G_REVERB][0]));
     float r_damp = 0.1f + 0.8f * u7(glo_param[G_REVERB][2]);
@@ -227,12 +247,14 @@ void fx_master(float *mix, float *side, uint32_t n)
     float s_want = 2.0f * u7(glo_param[G_MIX][3]);   /* WIDTH */
     static float s_gain = 1.0f;
     uint32_t k, row;
+    float mrate = seq_step_rate();     /* steps a sample (the tempo, and the swing of the step playing) */
     /* the performance effects: how long each has been on */
     const volatile pfx_t *rows[NPROW] = {pc, pf, pr, ph};
     for (row = 0; row < NPROW; row++) {
         if (rows[row]->fx != pf_was[row]) {
             pf_was[row] = rows[row]->fx;
             pf_since[row] = 0;
+            pf_steps[row] = 0.0f;
             if (row == ROW_ROLL && (rows[row]->fx == PF_REPEAT8 || rows[row]->fx == PF_REPEAT6)) {
                 float len = beat_s() * (rows[row]->fx == PF_REPEAT8 ? 0.5f : 1.0f / 3.0f);
                 uint32_t div = 1u + rows[row]->v[0] * 3u / 128u;   /* LENGTH: 1, 1/2, 1/4, 1/8 of that */
@@ -249,6 +271,7 @@ void fx_master(float *mix, float *side, uint32_t n)
             }
         } else {
             pf_since[row] += n;
+            pf_steps[row] += (float)n * mrate;
         }
     }
     if (pf->fx || pr->fx >= PF_REPEAT8 || ph->fx == PF_TAPESTOP || ph->fx == PF_WARBLE || pc->fx == PF_LORATE ||
@@ -256,7 +279,7 @@ void fx_master(float *mix, float *side, uint32_t n)
         s_want = 0.0f;                 /* an effect on the mid alone: the side folds in (mono while it is on) */
     if (pc->fx == PF_THROW) {          /* the whole mix into the delay while held */
         throw_amt = 1.0f;
-        d_time = delay_time_s(pc->v[0]) * SR;
+        d_time = delay_time(pc->v[0], &d_t2);
         d_fb = 0.5f + 0.45f * u7(pc->v[1]);
     }
     if (ph->fx == PF_FEEDBACK) {       /* the delay on the edge of feeding back */
@@ -267,24 +290,25 @@ void fx_master(float *mix, float *side, uint32_t n)
     for (k = 0; k < n; k++) {
         float x = mix[k], y, rv, w, rv_side = 0.0f;
         uint32_t j;
-        /* DELAY: a darkened, wobbling (BBD-like) line */
+        /* DELAY: a darkened, wobbling (BBD-like) line. Swung (an odd number of steps): two taps, the first echo where
+         * the swing puts it and the second on the straight two, the loop on the second: the echoes walk the swung
+         * grid (with no swing, one plain line) */
         {
-            float dt = d_time + d_wow * fm_sin_turns(dly_wow_ph), pos = (float)dly_w - dt;
-            int32_t i0;
-            float fr, a, b;
+            float wob = d_wow * fm_sin_turns(dly_wow_ph), f = fm_minf(d_fb + fb_extra, 1.02f);
             dly_wow_ph += 0.6f / SR;
             dly_wow_ph -= (float)(int)dly_wow_ph;
-            while (pos < 0.0f)
-                pos += (float)DLY_N;
-            i0 = (int32_t)pos;
-            fr = pos - (float)i0;
-            a = from16(dly[(uint32_t)i0 % DLY_N]);
-            b = from16(dly[(uint32_t)(i0 + 1) % DLY_N]);
-            y = a + fr * (b - a);
-            dly_lp += d_tone * (y - dly_lp);
-            dly[dly_w] = to16(fm_tanhf(bus[S_DELAY][k] + x * throw_amt + dly_lp * fm_minf(d_fb + fb_extra, 1.02f)));
+            y = dly_read(d_time + wob);
+            if (d_t2 > 0.0f) {
+                dly_lp1 += d_tone * (y - dly_lp1);
+                dly_lp += d_tone * (dly_read(d_t2 + wob) - dly_lp);
+                dly[dly_w] = to16(fm_tanhf(bus[S_DELAY][k] + x * throw_amt + dly_lp * f * f));
+                x += (dly_lp1 + dly_lp * f) * 0.8f;
+            } else {
+                dly_lp += d_tone * (y - dly_lp);
+                dly[dly_w] = to16(fm_tanhf(bus[S_DELAY][k] + x * throw_amt + dly_lp * f));
+                x += dly_lp * 0.8f;
+            }
             dly_w = (dly_w + 1u) % DLY_N;
-            x += dly_lp * 0.8f;
         }
         /* REVERB: four combs and two all-passes, after a pre-delay */
         {
@@ -337,12 +361,12 @@ void fx_master(float *mix, float *side, uint32_t n)
         /* Performance FX: the filter row */
         if (pf->fx) {
             float cut, res = 0.2f, a1, a2, a3, bp, lp;
-            float t = (float)(pf_since[ROW_FILTER] + k) / SR;
             if (pf->fx == PF_LP || pf->fx == PF_HP) {
                 cut = pf->fx == PF_LP ? rexp(18000.0f, 80.0f, u7(pf->v[0])) : rexp(30.0f, 8000.0f, u7(pf->v[0]));
                 res = u7(pf->v[1]);
-            } else {                   /* the sweeps: over 0.25 .. 4 s, closing or opening */
-                float dur = rexp(4.0f, 0.25f, u7(pf->v[0])), x01 = fm_minf(t / dur, 1.0f);
+            } else {                   /* the sweeps: over 2 bars .. 1/8, in time (steps), closing or opening */
+                float dur = (float)(32u >> (pf->v[0] * 5u / 128u));
+                float x01 = fm_minf((pf_steps[ROW_FILTER] + (float)k * mrate) / dur, 1.0f);
                 if (pf->v[1] < 64u)
                     x01 = 1.0f - x01;
                 cut = pf->fx == PF_LPSWEEP ? rexp(80.0f, 18000.0f, x01) : rexp(8000.0f, 30.0f, x01);
@@ -388,8 +412,8 @@ void fx_master(float *mix, float *side, uint32_t n)
         }
         /* the chaos row */
         if (ph->fx == PF_TAPESTOP) {
-            float stop_s = rexp(2.0f, 0.15f, u7(ph->v[0]));
-            tape_speed = fm_maxf(0.0f, 1.0f - (float)(pf_since[ROW_CHAOS] + k) / (stop_s * SR));
+            float stop = (float)(16u >> (ph->v[0] * 5u / 128u));   /* 1 bar .. 1/16, in time */
+            tape_speed = fm_maxf(0.0f, 1.0f - (pf_steps[ROW_CHAOS] + (float)k * mrate) / stop);
             tape_pos += 1.0f - tape_speed;     /* falls behind the live signal as it slows */
             if (tape_pos > (float)(REP_N - 4u))
                 tape_pos = (float)(REP_N - 4u);
@@ -405,10 +429,10 @@ void fx_master(float *mix, float *side, uint32_t n)
                 x *= fm_minf(1.0f, tape_speed * 3.0f);
             }
         } else if (ph->fx == PF_WARBLE) {
-            float rate = 0.5f + 7.5f * u7(ph->v[0]), depth = 4.0f + 120.0f * u7(ph->v[1]), p;
-            uint32_t i0;
+            float cyc = (float)(8u >> (ph->v[0] * 4u / 128u)), depth = 4.0f + 120.0f * u7(ph->v[1]), p;
+            uint32_t i0;                /* a sway a 1/2 .. 1/16, in time (swung) */
             warble[wow_w] = x;
-            warble_ph += rate / SR;
+            warble_ph = (pf_steps[ROW_CHAOS] + (float)k * mrate) / cyc;
             warble_ph -= (float)(int)warble_ph;
             p = depth * (0.5f + 0.5f * fm_sin_turns(warble_ph)) + 2.0f;
             i0 = (wow_w + WOW_N - (uint32_t)p) % WOW_N;
@@ -438,6 +462,7 @@ void fx_master(float *mix, float *side, uint32_t n)
     pf_s1 = fm_flush(pf_s1);
     pf_s2 = fm_flush(pf_s2);
     dly_lp = fm_flush(dly_lp);
+    dly_lp1 = fm_flush(dly_lp1);
     for (k = 0; k < 4u; k++)
         comb_lp[k] = fm_flush(comb_lp[k]);
 }

@@ -206,6 +206,16 @@ static float step_len(uint32_t step)   /* swing: the first of each pair longer, 
     return (step & 1u) ? pair - first : first;
 }
 
+float seq_step_rate(void)              /* steps a sample now: the playing step's (swung) length, else straight */
+{
+    return play.playing ? 1.0f / step_len(play.step) : (float)song.bpm * 4.0f / (60.0f * SR);
+}
+
+float seq_swing_first(void)            /* the first step of a pair, in samples (swing) */
+{
+    return step_len(0);
+}
+
 static void fire(uint32_t pat, uint32_t step, uint32_t inst, float len)
 {
     const step_t *n = &song.pat[pat].n[step][inst];

@@ -74,6 +74,10 @@ typedef struct {
 extern play_t play;
 
 void seq_defaults(void);
+/* the musical clock (any context): steps a sample now (the swung step playing, else straight); a pair's first step in
+ * samples */
+float seq_step_rate(void);
+float seq_swing_first(void);
 /* main loop */
 void seq_start(void);
 void seq_stop(void);

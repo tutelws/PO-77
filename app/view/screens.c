@@ -775,7 +775,20 @@ static void draw_pfx(void)
         cv_text(10, 64, &FONT_M, PFX_NAME[key], C_FG);
         for (k = 0; k < 4u; k++) {
             uint32_t v = pfx_live[row].v[k];
-            pct_text(v, t);
+            static const char *const NOTE[6] = {"2 BARS", "1 BAR", "1/2", "1/4", "1/8", "1/16"};
+            const char *note = 0;
+            if (k == 0u && (key == 5u || key == 7u))          /* the sweeps' SPEED: 2 bars .. 1/8, in time */
+                note = NOTE[v * 5u / 128u];
+            else if (k == 0u && key == 14u)                   /* TAPE STOP: 1 bar .. 1/16 */
+                note = NOTE[1u + v * 5u / 128u];
+            else if (k == 0u && key == 15u)                   /* WARBLE's RATE: a sway a 1/2 .. 1/16 */
+                note = NOTE[2u + v * 4u / 128u];
+            if (note) {
+                t[0] = 0;
+                text_cat(t, note);
+            } else {
+                pct_text(v, t);
+            }
             card((int32_t)k, PFX_KNOB[key][k], t, v, 0);
         }
         if (ui.rec && play.playing)
