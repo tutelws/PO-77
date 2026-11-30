@@ -1,0 +1,15 @@
+# step 3 (CLASSIC's again), the flash of step 2: KICK's own knobs are back; SNARE's as they were
+flash_load app/build/packs/B.bin
+reboot
+wait 700
+tapkey b0
+wait 30
+expect param0 50
+expect param1 55
+expect param3 0
+tapkey b4
+wait 30
+expect param0 63
+tapkey b0
+wait 3500
+flash_dump app/build/packs/C.bin

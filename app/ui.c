@@ -8,8 +8,7 @@
 #include "dsp/seq.h"
 #include "dsp/fx.h"
 
-static const char *const INST_NAME[NINST] = {"KICK", "808", "TOM", "CLAP", "SNARE", "C.HAT", "O.HAT", "CYMBAL",
-                                             "LO-FI", "RISER", "BASS"};
+#define INST_NAME drum_inst_name        /* the slots' names: the sound pack's (dsp/drum.h) */
 static const uint8_t BLACK[NINST] = PLAT_BLACK_KEYS;
 static const uint8_t WHITE[NSTEP] = PLAT_WHITE_KEYS;
 #define KEY_C4 7                       /* key 7 is C4: ARP's untransposed note */
@@ -823,11 +822,14 @@ static void knob_param(uint32_t p, int32_t d)
         for (i = 0; i < NPARAM; i++)
             pv[i] = (uint8_t)param_now(lead, i);
         drum_pinfo(lead, p, pv, &pi);
-        if (pi.kind == K_MODEL || pi.kind == K_ONOFF) {
+        if (pi.kind == K_MODEL || pi.kind == K_ONOFF || pi.kind == K_ALGO) {
             for (i = 0; i < NINST; i++)
-                if ((m >> i & 1u) && drum_engine[i] == drum_engine[lead]) {
+                if ((m >> i & 1u) && drum_same_engine(i, lead)) {
                     int32_t v;
-                    if (pi.kind == K_MODEL) {
+                    if (pi.kind == K_ALGO) {   /* ALGO: the next of the nine */
+                        v = (int32_t)algo_value((uint32_t)clamp((int32_t)algo_index((uint32_t)param_now(i, p)) +
+                                                                (d > 0 ? 1 : -1), 0, 8));
+                    } else if (pi.kind == K_MODEL) {
                         int32_t mo = clamp(model_of((uint32_t)param_now(i, p)) + (d > 0 ? 1 : -1), 0, 2);
                         v = mo == 0 ? 0 : mo == 1 ? 64 : 127;
                     } else {
@@ -858,6 +860,34 @@ static void knob_param(uint32_t p, int32_t d)
         else
             v = l0 <= 0 ? v0 : v0 - v0 * (l0 - l1) / l0;
         param_put(i, p, v);
+    }
+    ui.redraw_page = 1;
+}
+
+/* ALGO on the encoders (an engine with nine: drum_has_algo): ALGORITHM steps the algorithm (its mode kept), SELECT
+ * the mode (within its algorithm); as K4 does (a step held: its lock; the chosen instruments of the same engine) */
+static int on_algo_page(void)
+{
+    return ui.screen == SCR_PAGE && ui.page == PG_ENGINE && drum_has_algo(lead_inst());
+}
+
+static void algo_turn(int32_t da, int32_t dm)
+{
+    uint32_t m = edit_mask(), lead = lead_inst(), i;
+    for (i = 0; i < NINST; i++)
+        if ((m >> i & 1u) && drum_same_engine(i, lead)) {
+            int32_t idx = (int32_t)algo_index((uint32_t)param_now(i, P_ALGO));
+            int32_t a = clamp(idx / 3 + (da > 0 ? 1 : da < 0 ? -1 : 0), 0, 2);
+            int32_t mo = clamp(idx % 3 + (dm > 0 ? 1 : dm < 0 ? -1 : 0), 0, 2);
+            param_put(i, P_ALGO, (int32_t)algo_value((uint32_t)(a * 3 + mo)));
+        }
+    {
+        uint8_t pv[NPARAM];
+        pinfo_t pi;
+        for (i = 0; i < NPARAM; i++)
+            pv[i] = (uint8_t)param_now(lead, i);
+        drum_pinfo(lead, P_ALGO, pv, &pi);
+        app_say("ALGO", pi.text ? pi.text : "");
     }
     ui.redraw_page = 1;
 }
@@ -1220,6 +1250,7 @@ static void dialog_answer(int yes)
                 break;                 /* (the library full: no new kit, nothing lost) */
         }
         drum_defaults();
+        stash_clear();
         ui.kit_src = -1;
         ui.kit_crc = kit_now_crc();
         app_say("NEW KIT", "");
@@ -1752,6 +1783,9 @@ static void input(void)
             song.bpm = (uint8_t)clamp(song.bpm + f, 30, 250);
             say_int("BPM", song.bpm, 0);
         } else if (ui.screen == SCR_GLO) {    /* (COMP / DRIVE: none) */
+        } else if (on_algo_page() && !ui.arp) {   /* the ENGINE page of an engine with ALGO: its mode (a step
+                                         * held: the step's lock; the velocity stays on K4 of HOME / SEQ) */
+            algo_turn(0, d);
         } else if (ui.sel_step >= 0 && !ui.arp) {   /* a step held (or STEP EDIT's): its velocity, the chosen on it */
             knob_step(3, f);
             ui.step_used = 1;
@@ -1781,6 +1815,8 @@ static void input(void)
         } else if (ui.screen == SCR_GLO && ui.glo_page == G_MIX) {   /* MIX: the swing (never recorded) */
             song.swing = (uint8_t)clamp(song.swing + d, 50, 75);
             say_int("SWING", song.swing, "%");
+        } else if (on_algo_page() && !ui.arp) {   /* the ENGINE page of an engine with ALGO: its algorithm */
+            algo_turn(d, 0);
         } else if (ui.screen != SCR_GLO) {
             say_where("SWING");
         }

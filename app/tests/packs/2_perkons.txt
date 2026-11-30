@@ -1,0 +1,24 @@
+# step 2 (PERKONS's firmware), the flash of step 1: KICK is PK DRUM now, at its defaults (CLASSIC's knobs kept
+# aside); SNARE, the same engine in both, as it was. KICK turned; the work saves itself
+flash_load app/build/packs/A.bin
+reboot
+wait 700
+tapkey b0
+wait 30
+expect inst 0
+expect param0 40
+expect param1 70
+expect param3 35
+expect kits 1
+tapkey b4
+wait 30
+expect param0 63
+tapkey b0
+tap SEL
+wait 30
+turn K1 5 10
+wait 30
+expect param0 45
+tap HOME
+wait 3500
+flash_dump app/build/packs/B.bin

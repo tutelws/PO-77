@@ -1,0 +1,11 @@
+# CLASSIC: KICK's MODEL (K4 on its ENGINE page) steps KICK > TOM > 808, a detent each (was in m0.txt)
+wait 700
+tapkey b0
+tap SEL
+wait 40
+turn K4 1
+wait 40
+expect param3 64
+turn K4 -1
+wait 40
+expect param3 0

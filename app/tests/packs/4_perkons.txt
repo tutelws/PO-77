@@ -1,0 +1,19 @@
+# step 4 (PERKONS's again), the flash of step 3: KICK as step 2 left it (its knobs kept aside under CLASSIC's).
+# Then kit 1 (saved under CLASSIC): its KICK is this pack's defaults, its SNARE its own
+flash_load app/build/packs/C.bin
+reboot
+wait 700
+tapkey b0
+wait 30
+expect param0 45
+expect param3 35
+tap HOME
+wait 30
+turn PRESET 1
+wait 30
+expect kitpos 1
+expect param0 40
+expect param3 35
+tapkey b4
+wait 30
+expect param0 63

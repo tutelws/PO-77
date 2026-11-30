@@ -93,6 +93,7 @@ static void pinfo_text(const pinfo_t *pi, uint32_t v, char *b)
     case K_X: text_cat(b, "/"); int_text((int32_t)pi->val, t); text_cat(b, t); break;
     case K_ONOFF: text_cat(b, pi->val > 0.0f ? "ON" : "OFF"); break;
     case K_WAVE: drum_wave_name(v, b); break;   /* (the morph: "SAW>SQR" between two) */
+    case K_ALGO: text_cat(b, pi->text ? pi->text : "?"); break;
     default: pct_text(v, b);
     }
 }

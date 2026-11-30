@@ -1,12 +1,24 @@
-/* PO-77's own part of the web installer (fm1.toml install_app; fm1-base web/installer.html APP): boxes for the
-   themes to build in. Every set has its package beside the full one (tools/release.py): po-77-X.Y.fwsc has all
-   three, po-77-X.Y-constellation-lamplight.fwsc two of them... A box changed loads that package in the page's place; Install
-   waits for it. At least one stays ticked. */
+/* PO-77's own part of the web installer (fm1.toml install_app; fm1-base web/installer.html APP): the sound pack
+   (one of them: radio buttons) and boxes for the themes to build in. Every pairing has its package beside the full
+   one (tools/release.py): po-77-X.Y.fwsc is CLASSIC with all three themes, po-77-X.Y-constellation-lamplight.fwsc two
+   of them, po-77-X.Y-perkons.fwsc PERKONS with all three... A choice changed loads that package in the page's place;
+   Install waits for it. At least one theme stays ticked. */
 (() => {
   const THEMES = [["constellation", "CONSTELLATION", "Black and colour; the instruments as stars"],
                   ["lamplight", "LAMPLIGHT", "A dark room lit by what you play"],
                   ["cyber", "CYBER", "Red and cyan, cut corners; all eleven on one stage"]];
+  const SOUNDS = [["classic", "CLASSIC", "PO-77's own eleven: membrane kick, 808, tom, clap, snare, hats, cymbal, lo-fi, riser, bass"],
+                  ["perkons", "PERKONS", "Heavier drum voices (folded, wavetable and resonant kicks so far), the rest CLASSIC's"]];
   const go = $("go");
+  const snd = document.createElement("fieldset");
+  snd.className = "thpick sndpick";
+  snd.innerHTML = "<legend>Sound</legend>" +
+    "<p class=\"small\">One sound pack per firmware. Projects and kits remember each pack's sounds: switch to another pack and back, and they return.</p>" +
+    "<div class=\"opts two\">" + SOUNDS.map(([id, name, what], i) =>
+      `<label class="th snd ${id}" for="snd_${id}"><input type="radio" name="sound" id="snd_${id}"${i ? "" : " checked"}>` +
+      `<strong>${name}</strong><span>${what}</span></label>`).join("") +
+    "</div>";
+  go.parentElement.parentElement.insertBefore(snd, go.parentElement);
   const box = document.createElement("fieldset");
   box.className = "thpick";
   box.innerHTML = "<legend>Themes in the firmware</legend>" +
@@ -20,12 +32,17 @@
   go.parentElement.parentElement.insertBefore(box, go.parentElement);
   let loading = null, seq = 0;
   const chosen = () => THEMES.map(([id]) => id).filter((id) => $("th_" + id).checked);
-  const pkgOf = (ids) => ids.length === THEMES.length ? meta.pkg : meta.pkg.replace(/\.fwsc$/, "-" + ids.join("-") + ".fwsc");
+  const sound = () => SOUNDS.map(([id]) => id).find((id) => $("snd_" + id).checked) || SOUNDS[0][0];
+  const pkgOf = (ids, snd) => {                       /* (the first pack and every theme: no word for them) */
+    const parts = (snd === SOUNDS[0][0] ? [] : [snd]).concat(ids.length === THEMES.length ? [] : ids);
+    return parts.length ? meta.pkg.replace(/\.fwsc$/, "-" + parts.join("-") + ".fwsc") : meta.pkg;
+  };
+  const soundName = (id) => SOUNDS.find(([s]) => s === id)[1];
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   async function load() {
-    const my = ++seq, ids = chosen(), url = pkgOf(ids);
+    const my = ++seq, ids = chosen(), snd = sound(), url = pkgOf(ids, snd);
     go.disabled = true;
-    $("th_status").textContent = "Loading the firmware with " + ids.join(", ") + "…";
+    $("th_status").textContent = "Loading the firmware: " + soundName(snd) + " with " + ids.join(", ") + "…";
     for (let i = 0; !image && i < 200; i++) await sleep(50);   /* (the page's own load of the full one first) */
     try {
       const r = await fetch(url);
@@ -36,12 +53,13 @@
       checkUfw(img);
       if (my !== seq) return;                         /* (another box changed meanwhile: that one's) */
       image = img;
-      $("th_status").textContent = `Ready: ${ids.join(", ")}.`;
+      $("th_status").textContent = `Ready: ${soundName(snd)}, ${ids.join(", ")}.`;
       go.disabled = false;
     } catch (e) {
       if (my === seq) $("th_status").textContent = "Could not load it: " + e.message + ". Reload the page.";
     }
   }
+  SOUNDS.forEach(([id]) => $("snd_" + id).addEventListener("change", () => { loading = load(); }));
   THEMES.forEach(([id]) => $("th_" + id).addEventListener("change", (ev) => {
     if (!chosen().length) { ev.target.checked = true; return; }   /* at least one */
     loading = load();

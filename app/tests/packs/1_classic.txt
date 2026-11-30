@@ -1,0 +1,40 @@
+# sound packs, step 1 (CLASSIC's firmware): KICK's TUNE and CLICK turned, a SNARE knob too, kept as kit 1 and
+# loaded again; the work saves itself. Then 2_perkons.txt under PERKONS's (tools/test_packs.sh)
+wait 700
+tapkey b0
+tap SEL
+wait 30
+turn K1 10 10
+turn K2 5 10
+wait 30
+expect param0 50
+expect param1 55
+tapkey b4
+wait 30
+turn K1 3 10
+wait 30
+expect param0 63
+tap HOME
+wait 30
+# a new kit: this one saved first (kit 1), then the defaults
+turn PRESET -1
+wait 30
+expect dialog 4
+tap OCT+
+wait 30
+expect dialog 12
+tap OCT+
+wait 30
+expect kits 1
+expect param0 60
+# kit 1 again
+turn PRESET 1
+wait 30
+expect kitpos 1
+expect param0 63
+tapkey b0
+wait 30
+expect param0 50
+tap HOME
+wait 3500
+flash_dump app/build/packs/A.bin

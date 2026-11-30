@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Make PO-77's site (the front page, the web installer with m-bootloader, the package) from a release build:
 
-    python3 tools/release.py X.Y               # the package in every set of themes
+    python3 tools/release.py X.Y               # the package in every sound pack and set of themes
     python3 tools/site.py X.Y [OUT_DIR]        # default app/build/site
 
 fm1-base's tools/make_site.py, without the browser emulator when it is not built (tools/build.py app --web needs
@@ -52,11 +52,12 @@ for mark, new in (("</head>", '<link rel="stylesheet" href="../fonts/fonts.css">
     html = html.replace(mark, new)
 inst.write_text(html, encoding="utf-8")
 shutil.copy(app / "site" / "START-INSTALLER.bat", out)   # Windows: serves the site on localhost, opens the installer
-variants = sorted((app / "build").glob(f"po-77-{version}-*.fwsc"))   # the other sets of themes (tools/release.py)
-for v in variants:
+variants = sorted((app / "build").glob(f"po-77-{version}-*.fwsc"))   # the other packs and sets of themes
+for v in variants:                                                     # (tools/release.py)
     shutil.copy(v, out / "firmware" / v.name)
-if len(variants) != 6:
-    print(f"warning: {len(variants)} of the 6 theme sets beside the full package: run tools/release.py {version} first")
+if len(variants) != 13:
+    print(f"warning: {len(variants)} of the 13 packages beside the full one (2 sound packs x 7 sets of themes): run "
+          f"tools/release.py {version} first")
 if stand_in:
     shutil.rmtree(out / "emu")
     print("(no emu/: the browser emulator is not built)")

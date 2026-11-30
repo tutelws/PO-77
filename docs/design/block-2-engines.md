@@ -2,6 +2,8 @@
 
 Status: draft 2026-11-26 (rev. 3). MEMBRANE agreed.
 
+Which engine plays in each slot is the firmware's **sound pack** (sound-packs.md): what follows is CLASSIC, the default. PERKONS replaces some slots' engines (KICK: PK DRUM so far).
+
 ## 2.0 General
 Each instrument has three pages of 4 knobs: ENGINE (the SEL button), ENV, FX + LFO. Pages may differ between engines and change with the model (a knob's label changes with the model).
 The basic FX page: Filter (left LP / right HP / centre off) · Reso · Drive (saturation after the filter, analog "fat", dry/wet as on the Pērkons) · Chorus (the instrument in stereo: two copies 5–9 ms late, swaying apart, left and right; it took Velocity's place in version 2; the velocity a hit is entered with is IN VEL, K4 on HOME / SEQ; how loud the instrument sits is GLO's MIX).

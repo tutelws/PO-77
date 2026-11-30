@@ -468,7 +468,6 @@ static int page_anim(void)             /* the ENGINE page: the engine's animatio
            TH->engine;
 }
 
-static const char *const ENG_NAME[ENG_NONE] = {"MEMBRANE", "CLAP", "SNARE", "METAL", "TRASH", "RISER", "BASS"};
 
 static void draw_engine(uint32_t inst, const uint8_t *pv)
 {
@@ -486,7 +485,7 @@ static void draw_engine(uint32_t inst, const uint8_t *pv)
     a.y = 62;
     a.w = 236;
     a.h = 80;
-    TH_DO(panel, a.x, a.y, a.w, a.h, ENG_NAME[a.eng < ENG_NONE ? a.eng : 0]);
+    TH_DO(panel, a.x, a.y, a.w, a.h, drum_engine_name(inst));
     if (a.eng < ENG_NONE)
         TH->engine(&a);
     if (a.eng < ENG_NONE && a.eng != ENG_BASS)   /* (BASS: its picture is its sound, FX in it already) */
