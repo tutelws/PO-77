@@ -32,7 +32,7 @@ Status: agreed 2026-11-26 (rev. 8), updated 2026-11-28.
 | 10 | D | Riser | RISER |
 | 11 | E | Bass | BASS |
 
-The black keys choose and play an instrument from any menu but ARP.
+The black keys choose and play an instrument from any menu but ARP. **Held alone for 0.5 s, a black key mutes / unmutes its instrument** (0.28; any screen): only with no button and no other key held, not with REC + PLAY (a live take), not while a step is chosen (then black keys choose instruments on it), not in ARP (the keys are notes); turning any knob, pressing any button or another key while it is held cancels the mute. A held BASS note is released when muted.
 
 ## 0.4 Encoders
 - **MASTER** — volume, always (dialogs included).
@@ -51,7 +51,6 @@ The black keys choose and play an instrument from any menu but ARP.
 - **SEQ**: tap — the SEQ screen: every instrument's steps as a grid. HOME and SEQ differ only in what they show (one instrument's steps and the theme's picture, or the whole grid): every key and combination works the same on both (0.24). The SEQ button is lit only on its screen.
   - Hold SEQ + white keys (in any mode) — the pattern order, while SEQ is held: one tap each, repeats allowed, up to 16; the patterns pressed light at once.
   - Hold SEQ + SELECT — the pattern to edit ("EDIT n" on the screen); the order is kept. A new order brings the keys back to the playing pattern.
-  - Hold SEQ + black key — mute/unmute the instrument (anywhere).
   - Hold SEQ + OCT+ — copy the pattern; hold SEQ + OCT− — clear the pattern.
 - **A step held** (HOME or SEQ): a step is chosen only while its white key is down (none at rest): it and every instrument on it are chosen (black keys take some off, or put them back), every knob turned writes that step — the pages' parameters and the four sends become its locks — and EDIT pressed meanwhile opens its STEP EDIT. The bottom line shows the instruments' codes, those on the step grey, the chosen in their colours.
 - **STEP EDIT** keeps the step it edits after the key is let go; a tap on another white key chooses that one (with REC it also puts / takes off the current instrument). With no step chosen, or nothing chosen on it, the knobs are greyed and a hint says to tap a step with a hit (or REC + tap to put one there). The bottom line shows the instruments' codes, spaced as the black keys are: those on the step grey, the chosen in their colours, underlined.
