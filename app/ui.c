@@ -794,7 +794,7 @@ static void lights(void)
         bb |= 1u << B_ARP;
     if (ui.rec)
         bb |= 1u << B_REC;
-    if (ui.seq_mode)
+    if (ui.screen == SCR_SEQ)          /* (SEQ lit on its screen only) */
         bb |= 1u << B_SEQ;
     if (play.playing)
         bb |= 1u << B_PLAY | LED_PLAY_GREEN;
@@ -861,19 +861,18 @@ static void lights(void)
                     else
                         dk |= 1u << BLACK[i];
                 }
-            } else if (!(song.mute >> i & 1u) && drum_engine[i] != ENG_NONE) {
-                dk |= 1u << BLACK[i];
-            }
+            }                          /* (the others dark: only the chosen one is lit) */
         }
         if (!stepsel)
             bk |= 1u << BLACK[ui.inst];
-        for (i = 0; i < NSTEP; i++) {   /* the chosen instrument's steps mid, any other filled step dim */
+        for (i = 0; i < NSTEP; i++) {   /* the chosen instrument's steps mid, any other filled step dim (a muted
+                                         * instrument's: none) */
             uint32_t j;
-            if (p->n[i][ui.inst].flags & N_ON)
+            if ((p->n[i][ui.inst].flags & N_ON) && !(song.mute >> ui.inst & 1u))
                 mk |= 1u << WHITE[i];
             else
                 for (j = 0; j < NINST; j++)
-                    if (p->n[i][j].flags & N_ON)
+                    if ((p->n[i][j].flags & N_ON) && !(song.mute >> j & 1u))
                         dk |= 1u << WHITE[i];
         }
         if (stepsel)                   /* the step being edited: bright, as the running step */
@@ -1198,10 +1197,18 @@ static void seq_step_down(uint32_t s)  /* SEQ: a step pressed: at once the chose
     ui.redraw = 1;
 }
 
-static void seq_step_up(uint32_t s)    /* SEQ: a step let go: it stays the chosen one */
+static void seq_step_up(uint32_t s)    /* SEQ: a step let go: no step chosen any more (only while held); STEP EDIT,
+                                        * opened on it, closes */
 {
-    if (ui.hold_step == (int8_t)s)
-        ui.hold_step = -1;
+    if (ui.hold_step != (int8_t)s)
+        return;
+    ui.hold_step = ui.sel_step = -1;
+    ui.sel_mask = 0;
+    if (ui.screen == SCR_PAGE && ui.page == PG_STEP) {
+        ui.page = PG_ENGINE;
+        ui.screen = SCR_SEQ;
+    }
+    ui.redraw = 1;
 }
 
 static void seq_unpick(void)           /* SEQ tapped in SEQ mode: no step chosen, no instruments: knobs on the whole */
@@ -1522,7 +1529,7 @@ static void input(void)
         if (ui.pend_n)
             seq_set_chain(ui.pend, ui.pend_n);
         else if (!ui.seq_used) {       /* (in SEQ mode: the step chosen let go; HOME leaves SEQ mode) */
-            if (ui.seq_mode) {
+            if (ui.seq_mode) {         /* (in SEQ mode: back to its grid; HOME leaves it) */
                 seq_unpick();
                 ui.screen = SCR_SEQ;
             } else {

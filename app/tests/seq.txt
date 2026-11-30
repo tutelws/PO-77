@@ -102,28 +102,30 @@ expect page 3
 turn K2 3 10
 turn K1 -2 10
 wait 30
+shot step_edit.png
 key w4 up
 wait 20
 expect roll4.0 4
 expect micro4.0 -2
 expect flags4.0 1
-expect selstep 4
-shot step_edit.png
-# without REC a tap changes nothing but chooses the step (all its instruments); with REC it puts the instrument
-# there or takes it off (REC keeps SEQ mode)
+expect selstep -1
+expect page 0
+expect screen 2
+# without REC a tap changes nothing, and no step stays chosen; with REC it puts the instrument there or takes it off
+# (REC keeps SEQ mode)
 tapkey w4
 wait 20
 expect flags4.0 1
-expect selstep 4
+expect selstep -1
 tapkey w5
 wait 20
 expect flags5.0 0
-expect selstep 5
+expect selstep -1
 tap REC
 wait 20
 expect rec 1
 expect seqmode 1
-expect page 3
+expect screen 2
 tapkey w5
 wait 20
 expect flags5.0 1

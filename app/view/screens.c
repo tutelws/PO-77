@@ -503,12 +503,13 @@ static void draw_seq(void)
         cv_begin(240, (uint32_t)((r1 - r0) * (uint32_t)rh), C_BG);
         for (i = r0; i < r1; i++) {
             int32_t y = (int32_t)(i - r0) * rh;
-            uint16_t lc = i == ui.inst ? C_ON : (song.mute >> i & 1u) ? C_LINE : C_GRAY;
+            int muted = song.mute >> i & 1u;   /* (a muted instrument's row dark, chosen or not) */
+            uint16_t lc = muted ? C_LINE : i == ui.inst ? C_ON : C_GRAY;
             cv_text(4, y, &FONT_T, INST_SHORT[i], lc);
             for (s = 0; s < NSTEP; s++) {
                 int32_t x = x0 + (int32_t)s * cw;
                 uint32_t f = p->n[s][i].flags;
-                uint16_t gc = i == ui.inst && TH->cell_chosen ? C_ON : GROUP_RGB[i];
+                uint16_t gc = muted ? C_LINE : i == ui.inst && TH->cell_chosen ? C_ON : GROUP_RGB[i];
                 TH_DO(cell, x, y, cw, rh, (f & N_TIE) ? CELL_TIE : (f & N_ON) ? CELL_ON : s % 4u ? CELL_OFF : CELL_OFF_BEAT,
                       gc);
                 if ((f & N_ON) && p->n[s][i].roll > 1u)

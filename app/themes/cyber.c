@@ -34,6 +34,15 @@ static void cy_slant(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t fill, 
 }
 
 /* ------------------------------------------------------------- the pieces --- */
+static int fx_any(void)                /* (the header names the effects then: the title steps aside) */
+{
+    uint32_t r;
+    for (r = 0; r < NPROW; r++)
+        if (pfx_active(r)->fx)
+            return 1;
+    return 0;
+}
+
 static void cy_header(const char *right, uint16_t rc)
 {
     char t[24];
@@ -44,22 +53,24 @@ static void cy_header(const char *right, uint16_t rc)
         x = cv_text(10, 6, &FONT_B, ui.msg[0], CY_RED);
         cv_text(x + 8, 6, &FONT_B, ui.msg[1], CY_YELLOW);
     } else {
-        int32_t x, w;
-        int muted = song.mute >> ui.inst & 1u;
+        int32_t x, w, end;
+        int muted = song.mute >> ui.inst & 1u, home = right[0] == 'H' && right[1] == 'O' && right[2] == 'M' &&
+                                                         right[3] == 'E' && !right[4];
         t[0] = '0';                    /* "05" */
         int_text(ui.inst + 1, ui.inst < 9u ? t + 1 : t);
-        w = 18 + text_w(&FONT_B, t) + text_w(&FONT_B, INST_NAME[ui.inst]);
+        w = 18 + text_w(&FONT_B, t) + text_w(&FONT_B, INST_NAME[ui.inst]) + (muted ? 8 + text_w(&FONT_T, "MUTED") : 0);
         chamfer(2, 3, w + 12, 24, 6, mix_rgb(CY_CYAN, C_BG, 0.12f), muted ? CY_RED_D : CY_CYAN);
         x = cv_text(9, 6, &FONT_B, t, CY_CYAN_D);
         x = cv_text(x + 4, 6, &FONT_B, INST_NAME[ui.inst], muted ? CY_RED_D : CY_CYAN);
-        if (muted)
-            cv_text(x + 10, 9, &FONT_XS, "MUTED", CY_YELLOW);
-        if (right[0] == 'H' && right[1] == 'O' && right[2] == 'M' && right[3] == 'E' && !right[4])
-            right = "BREACHING BLACKWALL", rc = CY_RED;
+        if (muted)                     /* (inside the tab, after the name) */
+            cv_text(x + 8, 10, &FONT_T, "MUTED", CY_YELLOW);
+        end = w + 14 + 8;
         rc = rc == C_GRAY ? CY_RED : rc;
-        if (236 - text_w(&FONT_B, right) > w + 20)
+        if (home)                      /* HOME: no title here: BREACHING BLACKWALL is on the line under (cy_status) */
+            ;
+        else if (236 - text_w(&FONT_B, right) > end)
             cv_text(236 - text_w(&FONT_B, right), 6, &FONT_B, right, rc);
-        else if (236 - text_w(&FONT_XS, right) > w + 18)   /* (a long one beside a long name: smaller) */
+        else if (236 - text_w(&FONT_XS, right) > end)
             cv_text(236 - text_w(&FONT_XS, right), 9, &FONT_XS, right, rc);
     }
     cv_blit(0, 0);
@@ -89,6 +100,9 @@ static void cy_status(int32_t y)
         cv_rect(198, y + 3, 36, 14, CY_YELLOW);
         cv_text(203, y + 3, &FONT_XS, "REC", C_BG);
     }
+    if (ui.screen == SCR_HOME && !(ui.btn >> B_EDIT & 1u) && !fx_any())   /* HOME, whatever the instrument */
+        cv_text((ui.rec ? 194 : 236) - text_w(&FONT_T, "BREACHING BLACKWALL"), y + 5, &FONT_T, "BREACHING BLACKWALL",
+                CY_RED);
 }
 
 static void cy_dots(int32_t y)

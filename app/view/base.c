@@ -247,8 +247,11 @@ static void def_header(const char *right, uint16_t right_c)
         x = cv_text(10, 7, &FONT_B, t, C_GRAY);
         x = cv_text(x + 6, 7, &FONT_B, INST_NAME[ui.inst], (song.mute >> ui.inst & 1u) ? C_DIM : C_FG);
         if (song.mute >> ui.inst & 1u)
-            cv_text(x + 6, 10, &FONT_XS, "MUTED", KNOB_RGB[3]);
-        cv_text(230 - text_w(&FONT_B, right), 7, &FONT_B, right, right_c);
+            x = cv_text(x + 6, 10, &FONT_XS, "MUTED", KNOB_RGB[3]);
+        if (230 - text_w(&FONT_B, right) > x + 8)  /* (the title where it fits beside the name) */
+            cv_text(230 - text_w(&FONT_B, right), 7, &FONT_B, right, right_c);
+        else if (230 - text_w(&FONT_XS, right) > x + 8)
+            cv_text(230 - text_w(&FONT_XS, right), 10, &FONT_XS, right, right_c);
     }
     cv_rect(0, 29, 240, 1, C_LINE);
     cv_blit(0, 0);
