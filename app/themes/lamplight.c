@@ -71,7 +71,7 @@ static void ll_home(const look_t *l, uint32_t now)
         float g = ui.glow[I_BASS];
         int32_t x, py = 0;
         for (x = 0; x < 240; x += 4) {
-            int32_t fy = 180 + (int32_t)(g * 6.0f * fm_sinf((float)x * 0.06f + (float)t * 0.01f));
+            int32_t fy = 164 + (int32_t)(g * 6.0f * fm_sinf((float)x * 0.06f + (float)t * 0.01f));
             if (x)
                 cv_line(x - 4, py, x, fy, scale_rgb(RGB(170, 150, 220), 0.2f + 0.8f * g));
             py = fy;

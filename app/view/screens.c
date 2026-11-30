@@ -11,10 +11,11 @@ static const char *const PFX_KNOB[16][4] = {
     {"RATE", "VEL RMP", "PITCH RMP", "ACCEL"}, {"RATE", "VEL RMP", "PITCH RMP", "ACCEL"}, {"LENGTH", "", "", ""},
     {"LENGTH", "", "", ""}, {"AMOUNT", "", "", ""}, {"DEPTH", "TONE", "", ""}, {"SPEED", "", "", ""},
     {"RATE", "DEPTH", "", ""}};
-static const char *const GLO_NAME[NGLO] = {"DELAY", "REVERB", "LO-FI", "COMP / DRIVE", "SIDECHAIN", "MIX"};
+static const char *const GLO_NAME[NGLO] = {"DELAY", "REVERB", "LO-FI", "COMP / DRIVE", "SIDECHAIN", "MIX", "DRIVE"};
 static const char *const GLO_KNOB[NGLO][4] = {{"TIME", "FEEDBK", "TONE", "WOW"}, {"SIZE", "DECAY", "DAMP", "PRE"},
                                               {"BITS", "RATE", "WOW", "HISS"}, {"AMOUNT", "RELEASE", "DRIVE", "OUTPUT"},
-                                              {"AMOUNT", "RELEASE", "SHAPE", ""}, {"LEVEL", "PAN", "", "WIDTH"}};
+                                              {"AMOUNT", "RELEASE", "SHAPE", ""}, {"LEVEL", "PAN", "", "WIDTH"},
+                                              {"AMOUNT", "TONE", "", "LEVEL"}};
 
 /* ------------------------------------------------------------- pieces --- */
 static int lfo_hint(void)              /* LFO held, no knob turned yet: the hint over the screen */
@@ -114,34 +115,48 @@ static void card(int32_t k, const char *name, const char *value, uint32_t bar, i
 
 static void foot(int32_t y, const char *a, const char *b) { TH_DO(foot, y, a, b); }
 
-/* SEQ, a step chosen: what is on it, at y in the canvas: "STEP 5" then each instrument as the header names one
- * ("1 KCK"), the chosen ones in their colour, the others dim (a black key chooses / lets go) */
-static void step_insts(int32_t y)
+/* the eleven as their codes, spaced as the black keys are (3 + 2 + 3 + 2 + 1), at y in the canvas.
+ * STEP: a step chosen: those on it grey, the chosen in their colour, underlined; the others faint.
+ * else (HOME): lit as they hit, the current one in the "chosen" colour, a muted one faint */
+static void inst_codes(int32_t y, int step)
 {
     const pattern_t *p = shown();
-    char t[12], n[4];
-    uint32_t i, any = 0;
-    int32_t x;
-    if (ui.sel_step < 0)
-        return;
-    t[0] = 0;
-    text_cat(t, "STEP ");
-    int_text(ui.sel_step + 1, n);
-    text_cat(t, n);
-    x = cv_text(8, y, &FONT_XS, t, C_FG) + 8;
-    for (i = 0; i < NINST && x < 226; i++) {
-        int on = (ui.sel_mask >> i & 1u) != 0;
-        if (!(p->n[ui.sel_step][i].flags & N_ON))
-            continue;
-        any = 1;
-        int_text((int32_t)i + 1, t);
-        x = cv_text(x, y, &FONT_XS, t, on ? C_GRAY : C_LINE) + 3;
-        x = cv_text(x, y, &FONT_XS, INST_SHORT[i], on ? GROUP_RGB[i] : C_DIM) + 9;
-        if (on)
-            cv_rect(x - 9 - text_w(&FONT_XS, INST_SHORT[i]), y + 14, text_w(&FONT_XS, INST_SHORT[i]), 1, GROUP_RGB[i]);
+    uint32_t i;
+    int32_t x = 8;
+    for (i = 0; i < NINST; i++) {
+        uint16_t c;
+        int32_t cx;
+        if (i == 3u || i == 5u || i == 8u || i == 10u)
+            x += 6;
+        cx = x + 8 - text_w(&FONT_T, INST_CODE[i]) / 2;
+        if (step) {
+            int on = ui.sel_step >= 0 && (p->n[ui.sel_step][i].flags & N_ON), ch = on && (ui.sel_mask >> i & 1u);
+            c = ch ? GROUP_RGB[i] : on ? C_GRAY : C_LINE;
+            if (ch)
+                cv_rect(x, y + 13, 17, 2, GROUP_RGB[i]);
+        } else {
+            float e = loud(i, 0.12f);
+            c = (song.mute >> i & 1u) ? C_LINE : e > 0.15f ? mix_rgb(GROUP_RGB[i], C_DIM, fm_minf(1.0f, e * 1.4f)) :
+                i == ui.inst ? C_ON : C_DIM;
+        }
+        cv_text(cx, y, &FONT_T, INST_CODE[i], c);
+        x += 19;
     }
-    if (!any)
-        cv_text(x, y, &FONT_XS, "EMPTY", C_DIM);
+}
+
+/* HOME / SEQ: the four knobs as small bars, in their colours: the sends of the chosen instrument (of the step held,
+ * when one is) */
+static void knob_minis(int32_t y)
+{
+    static const char *const L[NSEND] = {"DLY", "REV", "LOF", "DRV"};
+    uint32_t j;
+    for (j = 0; j < NSEND; j++) {
+        int32_t x = 8 + (int32_t)j * 58, v = ui.sel_step >= 0 ? send_at(shown(), (uint32_t)ui.sel_step, ui.inst, j) :
+                                                               drum_send[ui.inst][j];
+        int32_t lx = cv_text(x, y, &FONT_T, L[j], KNOB_RGB[j]) + 4, w = x + 52 - lx;
+        cv_rect(lx, y + 6, w, 3, C_LINE);
+        cv_rect(lx, y + 6, w * v / 127, 3, KNOB_RGB[j]);
+    }
 }
 
 /* -------------------------------------------------------------- HOME --- */
@@ -167,10 +182,10 @@ static void home_foot(void)
     cv_at(206, 34, C_BG);
     cv_text(10, 208, &FONT_XS, ui.arp ? "ARP: KEYS PLAY THE INSTRUMENT" :
                                ui.rec ? "WHITE KEYS: STEPS   BLACK: LIVE" : "BLACK KEYS: INSTRUMENTS", C_GRAY);
-    cv_text(10, 224, &FONT_XS, "K1-K3: SENDS   K4: IN VEL", C_DIM);
     int_text((int32_t)plat_cpu_pct(), t);
     text_cat(t, "% CPU");
-    cv_text(230 - text_w(&FONT_XS, t), 224, &FONT_XS, t, C_DIM);
+    cv_text(230 - text_w(&FONT_XS, t), 208, &FONT_XS, t, C_DIM);
+    knob_minis(225);                   /* (K1-K4: the sends) */
     cv_blit(0, 206);
 }
 
@@ -373,7 +388,7 @@ static void draw_fx_chain(uint32_t inst, const uint8_t *pv)
 
 static int page_anim(void)             /* the ENGINE page: the engine's animation; FX: its chain, moving */
 {
-    return ui.screen == SCR_PAGE && (ui.page == PG_ENGINE || ui.page == PG_FX) && !(ui.seq_mode && ui.sel_step >= 0) &&
+    return ui.screen == SCR_PAGE && (ui.page == PG_ENGINE || ui.page == PG_FX) && !(ui.sel_step >= 0) &&
            TH->engine;
 }
 
@@ -456,12 +471,20 @@ static void draw_page(void)
     char t[24];
     uint32_t k, inst = lead_inst();
     uint8_t pv[NPARAM];
-    int locks = ui.seq_mode && ui.sel_step >= 0;
+    int locks = ui.sel_step >= 0;
     for (k = 0; k < NPARAM; k++)
         pv[k] = (uint8_t)param_now(inst, k);
     cv_begin(240, 144, C_BG);
     if (ui.page == PG_STEP) {
         draw_step_edit();
+        if (!step_has_hit()) {         /* nothing to edit: the knobs greyed, and why */
+            uint32_t q;
+            for (q = 0; q < 58u * 240u; q++)
+                cv_px[q] = swap16(mix_rgb(swap16(cv_px[q]), C_BG, 0.25f));
+            cv_text(10, 78, &FONT_B, ui.sel_step < 0 ? "NO STEP CHOSEN" : "NOTHING ON THIS STEP", C_GRAY);
+            cv_text(10, 104, &FONT_XS, "TAP A STEP WITH A HIT", C_DIM);
+            cv_text(10, 120, &FONT_XS, "OR REC + TAP TO PUT ONE THERE", C_DIM);
+        }
     } else {
         for (k = 0; k < 4u; k++) {
             uint32_t p = ui.page * 4u + k;
@@ -483,8 +506,8 @@ static void draw_page(void)
     cv_blit(0, 34);
     cv_begin(240, 28, C_BG);
     cv_rect(0, 0, 240, 1, C_LINE);
-    if (locks) {                       /* the step, what is on it, the chosen lit (black keys choose) */
-        step_insts(6);
+    if (locks || ui.page == PG_STEP) { /* the step, what is on it, the chosen lit (black keys choose) */
+        inst_codes(6, 1);
     } else {
         cv_text(10, 8, &FONT_XS, ui.page == PG_STEP ? "SELECT / K1: OFFSET   K2-K4: EDIT" : "K1-K4: EDIT   BLACK KEYS: PLAY",
                 C_DIM);
@@ -527,16 +550,17 @@ static void draw_seq(void)
     if (ui.arp)
         foot(198, ui.rec ? "NOTE: TO THE CURSOR   SAME: OFF" : "KEYS: NOTES   REC: INTO STEPS",
              "SELECT: CURSOR   ALGO: ERASER");
-    else if (ui.sel_step < 0)
-        foot(198, ui.rec ? "WHITE: CHOOSE + PUT / TAKE OFF" : "WHITE: CHOOSE A STEP",
-             "K1-K3: SENDS   K4: IN VEL");
+    else if (ui.sel_step < 0) {
+        foot(198, ui.rec ? "WHITE: PUT / TAKE OFF   HOLD + KNOB: LOCK" : "HOLD A STEP + KNOB: LOCK IT", "");
+        cv_at(214, 26, C_BG);          /* (K1-K4: the sends) */
+        knob_minis(218);
+        cv_blit(0, 214);
+    }
     else {
-        foot(198, "", "KNOBS: THIS STEP   BLACK: CHOOSE   SEQ: LET GO");
-        cv_begin(240, 16, C_BG);
-        cv_oy = -200;
-        cv_y0 = 0;
-        cv_y1 = 16;
-        step_insts(200);
+        foot(198, "", "");
+        cv_at(200, 40, C_BG);          /* (the step's instruments; its sends) */
+        inst_codes(200, 1);
+        knob_minis(220);
         cv_blit(0, 200);
     }
 }
@@ -619,11 +643,11 @@ static void draw_glo(void)
         t[0] = 0;                      /* the chosen instrument's, in numbers */
         text_cat(t, INST_NAME[ui.inst]);
         text_cat(t, g == G_SC ? " DUCKS " : " SENDS ");
-        pct_text(g == G_SC ? drum_duck[ui.inst] : drum_send[ui.inst][g], n);
+        pct_text(g == G_SC ? drum_duck[ui.inst] : drum_send[ui.inst][glo_send(g)], n);
         text_cat(t, n);
         cv_text(8, 62, &FONT_XS, t, GROUP_RGB[ui.inst]);
         for (i = 0; i < NINST; i++)
-            v[i] = (uint8_t)(g == G_SC ? drum_duck[i] : drum_send[i][g]);
+            v[i] = (uint8_t)(g == G_SC ? drum_duck[i] : drum_send[i][glo_send(g)]);
         inst_meters(82, v, 0);
     }
     cv_blit(0, 34);
@@ -1040,7 +1064,7 @@ void app_frame(void)
         if (ui.redraw) {
             char t[24];
             t[0] = 0;
-            if (ui.seq_mode && ui.sel_step >= 0) {
+            if (ui.sel_step >= 0) {
                 char n[4];
                 text_cat(t, ui.page == PG_STEP ? "STEP EDIT " : "STEP ");
                 int_text(ui.sel_step + 1, n);

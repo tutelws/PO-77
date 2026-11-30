@@ -1,5 +1,5 @@
-# HOME / SEQ: K1-K3 the sends as a lane (whole: the instrument's and every step's lock with it, stopped at the ends;
-# a step held: its own), K4 IN VEL (baked into what is entered); never off the screen
+# HOME / SEQ: K1-K4 the sends as a lane (whole: the instrument's and every step's lock with it, stopped at the ends;
+# a step held: its own); K4 the DRIVE send; never off the screen
 wait 700
 tapkey b4
 tap REC
@@ -10,16 +10,16 @@ tap REC
 wait 30
 expect steps4 3
 expect vel0.4 105
-# IN VEL: 105 - 25 = 80; a new step gets it
-turn K4 -25 200
+# K4: the DRIVE send, 0 + 30
+turn K4 30 200
 wait 30
-expect invel4 80
+expect send0.4.3 30
 expect screen 0
 tap REC
 tapkey w12
 tap REC
 wait 30
-expect vel12.4 80
+expect vel12.4 105
 # the snare's reverb (25): step 5 held, up 20: that step alone
 expect send0.4.1 25
 key w4 down

@@ -5,8 +5,9 @@
  * Included by ui.c. */
 
 #define OP_MAGIC 0x3936504Fu           /* "OP69" (the name it had: kept, so its saves still load) */
-#define OP_VER 5u                     /* 2: CHORUS in VEL's place, MIX (level, pan, WIDTH); 3: IN VEL; 4: BASS's ADSR,
-                                        * the FX rows off; 5: OFFSET in % (was 24ths); 1..4 load */
+#define OP_VER 6u                     /* 2: CHORUS in VEL's place, MIX (level, pan, WIDTH); 3: IN VEL; 4: BASS's ADSR,
+                                        * the FX rows off; 5: OFFSET in % (was 24ths); 6: the DRIVE send and its GLO page;
+                                        * 1..5 load */
 #define SECT 4096u
 #define WORK_A 0x97000u                /* 6 sectors each */
 #define WORK_B 0x9D000u
@@ -35,10 +36,20 @@ typedef struct {                       /* a kit: the eleven instruments' sound *
     uint8_t level[NINST], pan[NINST];  /* (version 2) */
     uint8_t in_vel[NINST];             /* (version 3) */
 } kit_t;
+#define OSEND 3u                       /* the sends before version 6 (no DRIVE) */
+typedef struct {                       /* a kit as versions 3..5 kept it */
+    uint8_t used, rsv[3];
+    uint8_t param[NINST][NPARAM];
+    uint8_t send[NINST][OSEND];
+    uint8_t duck[NINST];
+    int8_t semis[NINST];
+    uint8_t level[NINST], pan[NINST];
+    uint8_t in_vel[NINST];
+} kit5_t;
 typedef struct {                       /* a kit as version 2 kept it */
     uint8_t used, rsv[3];
     uint8_t param[NINST][NPARAM];
-    uint8_t send[NINST][NSEND];
+    uint8_t send[NINST][OSEND];
     uint8_t duck[NINST];
     int8_t semis[NINST];
     uint8_t level[NINST], pan[NINST];
@@ -46,7 +57,7 @@ typedef struct {                       /* a kit as version 2 kept it */
 typedef struct {                       /* a kit as version 1 kept it */
     uint8_t used, rsv[3];
     uint8_t param[NINST][NPARAM];
-    uint8_t send[NINST][NSEND];
+    uint8_t send[NINST][OSEND];
     uint8_t duck[NINST];
     int8_t semis[NINST];
 } kit1_t;
@@ -201,7 +212,16 @@ static int de_project(const uint8_t *d, uint32_t len, uint32_t ver)   /* a blob'
     GET(song.chain, NPAT);
     GET(&song.mute, 2);
     GET(drum_param, sizeof drum_param);
-    GET(drum_send, sizeof drum_send);
+    if (ver >= 6u) {
+        GET(drum_send, sizeof drum_send);
+    } else {                           /* (before 6: three sends, no DRIVE) */
+        uint8_t o[NINST][OSEND];
+        GET(o, sizeof o);
+        for (i = 0; i < NINST; i++) {
+            memcpy((void *)drum_send[i], o[i], OSEND);
+            drum_send[i][S_DRIVE] = 0;
+        }
+    }
     GET(drum_duck, sizeof drum_duck);
     if (ver < 4u)
         bass_v4((uint8_t *)drum_param[I_BASS]);
@@ -216,7 +236,11 @@ static int de_project(const uint8_t *d, uint32_t len, uint32_t ver)   /* a blob'
     else
         memcpy((void *)drum_in_vel, drum_def_vel, sizeof drum_in_vel);
     GET(ui.semis, sizeof ui.semis);
-    GET(glo_param, ver >= 2u ? sizeof glo_param : (uint32_t)G_MIX * 4u);   /* (version 1: no MIX page) */
+    GET(glo_param, ver >= 6u ? sizeof glo_param : ver >= 2u ? (uint32_t)NGLO_V5 * 4u : (uint32_t)G_MIX * 4u);
+    if (ver < 6u) {                    /* (version 1: no MIX page; before 6: no DRIVE page) */
+        static const uint8_t DRV[4] = {70, 70, 0, 70};
+        memcpy((void *)glo_param[G_DRIVE], DRV, 4);
+    }
     GET(song.lfo, sizeof song.lfo);
     for (p = 0; p < NPAT; p++) {
         pattern_t *q = &song.pat[p];
@@ -330,28 +354,35 @@ static void st_load_kits(void)
         return;
     at = va && (!vb || a.seq >= b.seq) ? KITS_A : KITS_B;
     kits_seq = at == KITS_A ? a.seq : b.seq;
-    if ((at == KITS_A ? a.ver : b.ver) >= 3u) {
+    if ((at == KITS_A ? a.ver : b.ver) >= 6u) {
         memcpy(kits, plat_data(at) + sizeof(st_head_t), sizeof kits);
-    } else if ((at == KITS_A ? a.ver : b.ver) == 2u) {   /* version 2's: IN VEL from the defaults */
-        const kit2_t *o = (const kit2_t *)(const void *)(plat_data(at) + sizeof(st_head_t));
-        uint32_t i;
+    } else {                           /* versions 1..5's kits, made over field by field (three sends then) */
+        uint32_t i, j, ver = at == KITS_A ? a.ver : b.ver;
+        const uint8_t *base = plat_data(at) + sizeof(st_head_t);
         for (i = 0; i < NKIT; i++) {
-            memcpy(&kits[i], &o[i], sizeof(kit2_t));
-            memcpy(kits[i].in_vel, drum_def_vel, sizeof kits[i].in_vel);
-        }
-    } else {                           /* version 1's kits, made over */
-        const kit1_t *o = (const kit1_t *)(const void *)(plat_data(at) + sizeof(st_head_t));
-        uint32_t i;
-        for (i = 0; i < NKIT; i++) {
-            kit1_t k1;
-            memcpy(&k1, &o[i], sizeof k1);
-            kits[i].used = k1.used;
-            memcpy(kits[i].param, k1.param, sizeof k1.param);
-            memcpy(kits[i].send, k1.send, sizeof k1.send);
-            memcpy(kits[i].duck, k1.duck, sizeof k1.duck);
-            memcpy(kits[i].semis, k1.semis, sizeof k1.semis);
-            from_v1(kits[i].param, kits[i].level, kits[i].pan);
-            memcpy(kits[i].in_vel, drum_def_vel, sizeof kits[i].in_vel);
+            kit5_t o;
+            memset(&o, 0, sizeof o);
+            if (ver >= 3u) {
+                memcpy(&o, base + i * sizeof(kit5_t), sizeof(kit5_t));
+            } else if (ver == 2u) {
+                memcpy(&o, base + i * sizeof(kit2_t), sizeof(kit2_t));
+                memcpy(o.in_vel, drum_def_vel, sizeof o.in_vel);
+            } else {
+                memcpy(&o, base + i * sizeof(kit1_t), sizeof(kit1_t));
+                from_v1(o.param, o.level, o.pan);
+                memcpy(o.in_vel, drum_def_vel, sizeof o.in_vel);
+            }
+            kits[i].used = o.used;
+            memcpy(kits[i].param, o.param, sizeof o.param);
+            for (j = 0; j < NINST; j++) {
+                memcpy(kits[i].send[j], o.send[j], OSEND);
+                kits[i].send[j][S_DRIVE] = 0;
+            }
+            memcpy(kits[i].duck, o.duck, sizeof o.duck);
+            memcpy(kits[i].semis, o.semis, sizeof o.semis);
+            memcpy(kits[i].level, o.level, sizeof o.level);
+            memcpy(kits[i].pan, o.pan, sizeof o.pan);
+            memcpy(kits[i].in_vel, o.in_vel, sizeof o.in_vel);
         }
     }
     if ((at == KITS_A ? a.ver : b.ver) < 4u) {   /* versions 1..3: BASS made over */

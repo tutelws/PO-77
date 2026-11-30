@@ -18,6 +18,9 @@ The animation takes its data straight from the sequencer and the engines (which 
 ### Three themes: the whole look
 Switched by holding HOME and turning SELECT (CONSTELLATION → LAMPLIGHT → CYBER, the ones in the build). The choice is a device setting, not a project's; the default is CONSTELLATION. A theme is the whole interface, not only HOME: its colours, its pieces (the header, a knob's card, a step's cell, the panels, the level bars, the dialogs, the browser's rows), HOME's stage and the ENGINE page's animation of the engine (7 each).
 
+### The instruments' codes (every theme)
+On HOME (above the steps) and on a chosen step's bottom line: the eleven as BD 8B 7T  CP SD  CH OH CY  LF RS  BS, spaced as the black keys are. HOME: lit as they hit, the current one in the theme's "chosen" colour, a muted one faint. A step: those on it grey, the chosen in their colours, underlined.
+
 ### The pages' pictures (every theme, in its colours)
 - **ENGINE**: the theme's animation of the engine, bent by the instrument's FX knobs (0.19): FILTER low-pass blurs and darkens it, high-pass leaves its edges; RESO rings beside what is lit; DRIVE heats and thickens it (TRASH's RING stripes it); CHORUS doubles it, two copies swaying left and right. BASS's picture is its sound: the wave the morph makes through its CUTOFF and RESO, SUB under it, DRIVE on it, CHORUS a second swaying copy.
 - **ENV**: the sound's whole length across the panel: the window follows DECAY (LENGTH, the release), so the shape reads as a share of it and keeps the panel's width however short the hit; the times are on the cards and under the axis (0, half, the end). LEVEL is a filled white shape, PITCH (MEMBRANE, SNARE, TRASH; RISE for RISER) a dashed line on the same time; BASS's ADSR shows a held note and "KEY UP".

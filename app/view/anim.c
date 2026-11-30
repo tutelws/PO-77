@@ -181,9 +181,12 @@ static void anim_fx_post(int32_t px0, int32_t py0, int32_t pw, int32_t ph, const
     }
 }
 
-/* HOME's frame for the themes that keep it: the status at 30, the chosen instrument's steps at 190 */
-static void home_chrome(void)
+/* HOME's frame for the themes that keep it: the status at 30, the codes at 176, the chosen instrument's steps at 190 */
+static void inst_codes(int32_t y, int step);
+
+static void home_chrome(void)          /* the status, the instruments' codes (spaced as the black keys), the steps */
 {
     TH_DO(status, 30);
+    inst_codes(176, 0);
     TH_DO(dots, 190);
 }

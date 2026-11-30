@@ -26,11 +26,13 @@ void fx_defaults(void)
         {40, 50, 30, 100},             /* COMP / DRIVE: amount, release, drive, output */
         {0, 50, 64, 0},                /* SIDECHAIN: amount, release, shape */
         {0, 0, 0, 64},                 /* MIX: (level, pan, chorus are the instrument's), WIDTH */
+        {70, 70, 0, 70},               /* DRIVE: amount, tone, -, level (its send's return) */
     };
     static const uint8_t PAN[NINST] = {64, 64, 54, 70, 64, 56, 74, 80, 48, 64, 64};
-    /* each instrument: delay, reverb, lo-fi sends */
-    static const uint8_t S[NINST][NSEND] = {{0, 0, 0}, {0, 0, 0}, {10, 20, 0}, {0, 35, 0}, {0, 25, 0}, {0, 0, 0},
-                                            {15, 10, 0}, {0, 40, 0}, {0, 0, 60}, {40, 50, 0}, {0, 0, 0}};
+    /* each instrument: delay, reverb, lo-fi, drive sends */
+    static const uint8_t S[NINST][NSEND] = {{0, 0, 0, 0}, {0, 0, 0, 0}, {10, 20, 0, 0}, {0, 35, 0, 0}, {0, 25, 0, 0},
+                                            {0, 0, 0, 0}, {15, 10, 0, 0}, {0, 40, 0, 0}, {0, 0, 60, 0}, {40, 50, 0, 0},
+                                            {0, 0, 0, 0}};
     static const uint8_t D[NINST] = {0, 80, 0, 0, 0, 30, 30, 0, 0, 0, 100};
     uint32_t i, j;
     for (i = 0; i < NGLO; i++)
@@ -213,6 +215,9 @@ void fx_master(float *mix, float *side, uint32_t n)
     float c_drive = u7(glo_param[G_COMP][2]), c_out = 1.4f * u7(glo_param[G_COMP][3]);
     float sc_k = fm_expf(-1.0f / (rexp(0.05f, 0.8f, u7(glo_param[G_SC][1])) * SR / 4.0f));
     float throw_amt = 0.0f, fb_extra = 0.0f;
+    float dr_g = 1.0f + 20.0f * u7(glo_param[G_DRIVE][0]) * u7(glo_param[G_DRIVE][0]), dr_off = fm_tanhf(0.3f);
+    float dr_tone = 0.08f + 0.9f * u7(glo_param[G_DRIVE][1]), dr_lvl = 1.2f * u7(glo_param[G_DRIVE][3]);
+    static float dr_lp;
     float s_want = 2.0f * u7(glo_param[G_MIX][3]);   /* WIDTH */
     static float s_gain = 1.0f;
     uint32_t k, row;
@@ -313,6 +318,15 @@ void fx_master(float *mix, float *side, uint32_t n)
             wow_ph -= (float)(int)wow_ph;
             wl = lofi_wow[rd] + l_hiss * noise() * (fm_fabsf(l) > 1e-4f ? 1.0f : 0.0f);
             x += wl;
+        }
+        /* DRIVE: its send through a biased tanh, a tone (a low-pass) after it */
+        {
+            float dv = bus[S_DRIVE][k];
+            if (dv != 0.0f || dr_lp > 1e-6f || dr_lp < -1e-6f) {
+                dr_lp += dr_tone * (fm_tanhf(dv * dr_g + 0.3f) - dr_off - dr_lp);
+                dr_lp = fm_flush(dr_lp);
+                x += dr_lp * dr_lvl;
+            }
         }
         /* Performance FX: the filter row */
         if (pf->fx) {

@@ -1,14 +1,17 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 tutelws */
-/* PO-77's effects: the global ones on GLO (DELAY, REVERB, LO-FI on sends; COMP / DRIVE and SIDECHAIN on the master)
+/* PO-77's effects: the global ones on GLO (DELAY, REVERB, LO-FI, DRIVE on sends; COMP / DRIVE and SIDECHAIN on the master)
  * and the Performance FX on the white keys (docs/design/block-3-performance-fx.md). Audio interrupt, except the
  * parameters the main loop writes. */
 #pragma once
 #include <stdint.h>
 #include "drum.h"
 
-enum { G_DELAY, G_REVERB, G_LOFI, G_COMP, G_SC, G_MIX, NGLO };   /* (MIX shown first: glo_order) */
-enum { S_DELAY, S_REVERB, S_LOFI, NSEND };
+enum { G_DELAY, G_REVERB, G_LOFI, G_COMP, G_SC, G_MIX, G_DRIVE, NGLO };   /* (MIX shown first: glo_order) */
+enum { S_DELAY, S_REVERB, S_LOFI, S_DRIVE, NSEND };
+#define NGLO_V5 6                      /* (the pages saved by version 5 and before: no DRIVE) */
+/* a GLO page's send (DELAY, REVERB, LO-FI, DRIVE), or -1 */
+static inline int glo_send(uint32_t g) { return g <= G_LOFI ? (int)g : g == G_DRIVE ? (int)S_DRIVE : -1; }
 extern volatile uint8_t glo_param[NGLO][4];
 extern volatile uint8_t drum_send[NINST][NSEND];   /* each instrument's sends, 0..127 */
 extern volatile uint8_t drum_duck[NINST];          /* how much the kick's sidechain ducks each, 0..127 */

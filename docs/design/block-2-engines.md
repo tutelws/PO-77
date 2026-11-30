@@ -59,8 +59,9 @@ Pages in turn with GLO taps (GLO from elsewhere opens on MIX):
 1. DELAY (BBD style): Time · Feedback · Tone · Wow — send
 2. REVERB: Size · Decay · Damp · Pre-delay — send
 3. LO-FI (TE style): Bits · Rate · Wow/Flutter · Hiss — send
-4. COMP / DRIVE (master): Amount · Release · Drive · Output
-5. SIDECHAIN: Amount · Release · Shape; the source is always the Kick (1); hold a black key + SELECT — how much that instrument "pumps".
+4. COMP / DRIVE (master, after DRIVE): Amount · Release · Drive · Output
+5. DRIVE (0.23): Amount · Tone · (none) · Level — a send: each instrument's DRIVE send (K4 on HOME / SEQ, lockable per step) through a biased tanh, a low-pass after it, returned at Level. Shown after LO-FI.
+6. SIDECHAIN: Amount · Release · Shape; the source is always the Kick (1); hold a black key + SELECT — how much that instrument "pumps".
 Sends: on an effect's page, SELECT (the chosen instrument's, or the black keys held); on HOME / SEQ, K1–K3 as a lane over the steps, lockable per step (block 0).
 
 ## Stereo (version 2)

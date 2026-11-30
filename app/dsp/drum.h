@@ -37,7 +37,7 @@ extern const uint8_t drum_engine[NINST];
 extern const uint8_t drum_def_vel[NINST];   /* the input velocities' defaults */
 extern volatile uint8_t drum_in_vel[NINST];  /* IN VEL (K4 on HOME / SEQ): a key's velocity, baked into what is entered;
                                               * a step with none (0) plays at it */
-#define NSENDP 3u                      /* a step can lock the instrument's sends too: DELAY, REVERB, LO-FI */
+#define NSENDP 4u                      /* a step can lock the instrument's sends too: DELAY, REVERB, LO-FI, DRIVE */
 #define P_SEND0 NPARAM                 /* (their lock numbers: P_SEND0 + S_DELAY ..) */
 #define NLOCKP (NPARAM + NSENDP)
 
