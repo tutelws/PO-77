@@ -90,12 +90,10 @@ static void cy_status(int32_t y)
     int_text(song.bpm, n);
     text_cat(t, n);
     text_cat(t, " BPM");
-    if (song.swing != 50u) {
-        text_cat(t, " // SW ");
-        int_text(song.swing, n);
-        text_cat(t, n);
-        text_cat(t, "%");
-    }
+    text_cat(t, " // SW ");            /* (the swing always) */
+    int_text(song.swing, n);
+    text_cat(t, n);
+    text_cat(t, "%");
     cv_text(8, y + 3, &FONT_XS, t, play.playing ? CY_RED : CY_RED_D);
     if (ui.rec) {
         cv_rect(198, y + 3, 36, 14, CY_YELLOW);

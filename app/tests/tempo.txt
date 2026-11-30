@@ -18,14 +18,19 @@ expect swing 52
 shot locked.png
 tap REC
 wait 20
-# GLO's MIX: SELECT is the level there, so ALGORITHM's swing is off too
+# GLO's MIX: both free (the level is K1's): the tempo and the swing
 tap GLO
 wait 20
 turn ALGO 2
 wait 20
-expect swing 52
-# COMP / DRIVE: neither has a job: both back
+expect swing 54
+# DELAY: SELECT is the send there, so ALGORITHM's swing is off too
 tap GLO
+wait 20
+turn ALGO 2
+wait 20
+expect swing 54
+# COMP / DRIVE: neither has a job: both back
 tap GLO
 tap GLO
 tap GLO
@@ -36,4 +41,4 @@ turn SELECT 1
 turn ALGO 1
 wait 20
 expect bpm 123
-expect swing 53
+expect swing 55

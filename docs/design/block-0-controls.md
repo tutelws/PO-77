@@ -36,7 +36,7 @@ The black keys choose and play an instrument from any menu but ARP.
 
 ## 0.4 Encoders
 - **MASTER** — volume, always (dialogs included).
-- **SELECT** — BPM, and **ALGORITHM** swing, only when neither has another job on the screen one is on (they go together: SELECT is the level on MIX, so ALGORITHM is not the swing there either) and never with REC; turned where they are locked, the header says "BPM LOCKED" / "SWING LOCKED" (": REC" with REC), blinking. SELECT's other jobs: with ARP + REC, stopped: the cursor; in the browser, the projects; on a GLO page with sends, the chosen instrument's send (or those held); on MIX, its level.
+- **SELECT** — BPM, and **ALGORITHM** swing, only when neither has another job on the screen one is on (they go together: SELECT is a send on GLO's DELAY page, so ALGORITHM is not the swing there either) and never with REC; turned where they are locked, the header says "BPM LOCKED" / "SWING LOCKED" (": REC" with REC), blinking. SELECT's other jobs: with ARP + REC, stopped: the cursor; in the browser, the projects; on a GLO page with sends, the chosen instrument's send (or those held). HOME, SEQ and MIX show the BPM and the swing (always, 50 % too).
 - **ALGORITHM** — swing (as BPM, above); with ARP + REC, stopped: the eraser; on PERF FX SEQ, the block muted.
 - **PRESET** — kits (right: the library, auditioned; back: the current one; left: "Create new KIT?"; a changed kit: save it? → overwrite?).
 - **The 4 right knobs** — the current page's parameters. On HOME and SEQ they never take one off the screen:

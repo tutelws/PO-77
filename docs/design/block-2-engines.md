@@ -55,7 +55,7 @@ Pitch: the Tune knob sets the base; ARP and a step's pitch transpose from it.
 
 ## 2.8 GLO
 Pages in turn with GLO taps (GLO from elsewhere opens on MIX):
-0. MIX: the chosen instrument's Level (also SELECT; 100 % = as it is) · Pan · (none) · Width (the master's stereo width; 0 mono). Below, all eleven: a level bar each, its place. (The chorus is the instrument's, on its FX page, lockable per step.)
+0. MIX: the chosen instrument's Level (100 % = as it is; the black keys held: theirs) · Pan · (none) · Width (the master's stereo width; 0 mono). Below, all eleven: a level bar each, its place; under them the pattern, BPM and swing, as on HOME (SELECT and ALGORITHM are the tempo and the swing here). (The chorus is the instrument's, on its FX page, lockable per step.)
 1. DELAY (BBD style): Time · Feedback · Tone · Wow — send
 2. REVERB: Size · Decay · Damp · Pre-delay — send
 3. LO-FI (TE style): Bits · Rate · Wow/Flutter · Hiss — send

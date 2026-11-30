@@ -1,4 +1,4 @@
-# GLO opens on MIX: the chosen instrument's level (SELECT or K1), pan (K2), WIDTH (K4)
+# GLO opens on MIX: the chosen instrument's level (K1), pan (K2), WIDTH (K4); SELECT the tempo there
 wait 700
 tapkey b5
 tap GLO
@@ -6,10 +6,11 @@ wait 30
 expect screen 3
 expect glopage 5
 expect level5 100
-turn K1 -10 200
+turn K1 -6 200
 turn SELECT 4 200
 wait 30
 expect level5 94
+expect bpm 124
 turn K2 20 200
 wait 30
 expect pan5 76

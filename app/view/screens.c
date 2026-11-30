@@ -603,7 +603,7 @@ static void inst_meters(int32_t y, const uint8_t *v, int pans)   /* the eleven, 
 
 static void draw_mix(void)             /* MIX: the chosen instrument's level and pan; WIDTH; all eleven below */
 {
-    char t[24];
+    char t[48];
     uint8_t v[NINST];
     uint32_t i;
     cv_begin(240, 144, C_BG);
@@ -618,7 +618,18 @@ static void draw_mix(void)             /* MIX: the chosen instrument's level and
         v[i] = drum_level[i];
     inst_meters(68, v, 1);
     cv_blit(0, 34);
-    foot(186, "K1 / SELECT: LEVEL   K2: PAN   K4: WIDTH", "BLACK: INSTRUMENT   GLO: NEXT PAGE");
+    {                                  /* the tempo and the swing (SELECT, ALGORITHM), as on HOME */
+        char n[8];
+        status_text(t);
+        text_cat(t, "   ");
+        int_text(song.bpm, n);
+        text_cat(t, n);
+        text_cat(t, " BPM   ");
+        int_text(song.swing, n);
+        text_cat(t, n);
+        text_cat(t, "% SW");
+    }
+    foot(186, t, "K1: LEVEL   K2: PAN   K4: WIDTH");
 }
 
 static void draw_glo(void)

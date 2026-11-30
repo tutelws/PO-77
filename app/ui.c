@@ -1214,7 +1214,8 @@ static int sel_algo_busy(uint32_t btn)
 {
     return ui.rec || arp_entry() || (btn & (1u << B_SEQ | 1u << B_HOME)) ||
            (ui.screen == SCR_PFX && !(btn >> B_EDIT & 1u)) || ui.screen == SCR_VEL || ui.screen == SCR_BROWSE ||
-           ui.screen == SCR_LFO || (ui.screen == SCR_GLO && ui.glo_page != G_COMP) || on_step_edit();
+           ui.screen == SCR_LFO || (ui.screen == SCR_GLO && ui.glo_page != G_COMP && ui.glo_page != G_MIX) ||
+           on_step_edit();
 }
 
 static void seq_unpick(void)           /* SEQ tapped in SEQ mode: no step chosen, no instruments: knobs on the whole */
@@ -1608,14 +1609,13 @@ static void input(void)
             int idx[NLFO], n = lfo_list(idx);
             ui.lfo_sel = (uint8_t)clamp(ui.lfo_sel + d, 0, n > 0 ? n - 1 : 0);
             ui.redraw_page = 1;
-        } else if (ui.screen == SCR_GLO && ui.glo_page != G_COMP) {   /* the send (MIX: the level): the chosen
-                                                                         * instrument's, or those held */
+        } else if (ui.screen == SCR_GLO && ui.glo_page != G_COMP && ui.glo_page != G_MIX) {   /* the send: the
+                                                                         * chosen instrument's, or those held */
             if (!held)
                 held = 1u << ui.inst;
             for (i = 0; i < NINST; i++)
                 if (held >> i & 1u) {
-                    volatile uint8_t *v = ui.glo_page == G_SC ? &drum_duck[i] :
-                                          ui.glo_page == G_MIX ? &drum_level[i] : &drum_send[i][glo_send(ui.glo_page)];
+                    volatile uint8_t *v = ui.glo_page == G_SC ? &drum_duck[i] : &drum_send[i][glo_send(ui.glo_page)];
                     *v = (uint8_t)clamp(*v + f, 0, 127);
                 }
             ui.redraw_page = 1;
@@ -1670,10 +1670,19 @@ static void input(void)
             continue;
         }
         if (ui.screen == SCR_GLO) {
-            if (ui.glo_page == G_MIX && k < 3u) {   /* MIX: the chosen instrument's level, pan (K3: none) */
-                volatile uint8_t *v = k == 0u ? &drum_level[ui.inst] : &drum_pan[ui.inst];
-                if (k < 2u)
-                    *v = (uint8_t)clamp(*v + f, 0, 127);
+            if (ui.glo_page == G_MIX && k < 3u) {   /* MIX: the chosen instrument's level, pan (K3: none); the
+                                                      * black keys held: theirs */
+                uint32_t held = 0, j;
+                for (j = 0; j < NINST; j++)
+                    if (keys >> BLACK[j] & 1u)
+                        held |= 1u << j;
+                if (!held)
+                    held = 1u << ui.inst;
+                for (j = 0; j < NINST && k < 2u; j++)
+                    if (held >> j & 1u) {
+                        volatile uint8_t *v = k == 0u ? &drum_level[j] : &drum_pan[j];
+                        *v = (uint8_t)clamp(*v + f, 0, 127);
+                    }
             } else {
                 glo_param[ui.glo_page][k] = (uint8_t)clamp(glo_param[ui.glo_page][k] + f, 0, 127);
             }

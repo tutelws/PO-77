@@ -297,11 +297,9 @@ static void def_status(int32_t y)
     int_text(song.bpm, t);
     text_cat(t, " BPM");
     x = cv_text(x + 14, y + 3, &FONT_XS, t, C_GRAY);
-    if (song.swing != 50u && seq_shown() == play.pat) {
-        int_text(song.swing, t);
-        text_cat(t, "% SW");
-        cv_text(x + 10, y + 3, &FONT_XS, t, C_DIM);
-    }
+    int_text(song.swing, t);           /* (the swing always, beside the tempo) */
+    text_cat(t, "% SW");
+    cv_text(x + 10, y + 3, &FONT_XS, t, C_GRAY);
     if (ui.rec) {
         disc(196, y + 10, 4, TH->rec);
         cv_text(204, y + 3, &FONT_XS, "REC", TH->rec);
