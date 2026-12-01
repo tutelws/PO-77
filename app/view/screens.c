@@ -47,9 +47,9 @@ static int hold_hint(hint_t *h)
         h->l2 = ui.sel_step >= 0 ? "LET GO: STEP EDIT" : ui.screen == SCR_PFX ? "LET GO: BACK" : "LET GO: THE FX STEPS";
         h->c = KNOB_RGB[1];
         h->id = 3;
-    } else if ((b >> B_LFO & 1u) && !ui.lfo_used && lfo_ok()) {
+    } else if ((b >> B_LFO & 1u) && !ui.lfo_used && lfo_vel_ok()) {
         h->name = "LFO";
-        h->l1 = "TURN A KNOB TO ADD AN LFO TO IT";
+        h->l1 = lfo_ok() ? "A KNOB: AN LFO ON IT   SELECT: ON VELOCITY" : "SELECT: AN LFO ON THE VELOCITY";
         h->l2 = "LET GO: THE LFO PAGE";
         h->c = KNOB_RGB[1];
         h->id = 4;
@@ -920,7 +920,7 @@ static void draw_lfo(void)
         card(1, "SHAPE", SHAPE[l->shape], (uint32_t)l->shape * 127u / (NSHAPE - 1u), 0);
         pct_text(l->depth, t);
         card(2, "DEPTH", t, l->depth, 0);
-        card(3, "TARGET", pi.name, (uint32_t)l->param * 127u / 11u, 0);
+        card(3, "TARGET", l->param == P_VELMOD ? "VEL" : pi.name, (uint32_t)(l->param > 11u ? 11u : l->param) * 127u / 11u, 0);
         for (x = 0; x <= 110; x++) {   /* the shape */
             float w = lfo_wave(l->shape, (float)x / 110.0f, (uint32_t)x / 14u);
             int32_t y = 80 - (int32_t)(w * 16.0f);
@@ -950,7 +950,7 @@ static void draw_lfo(void)
         }
     }
     cv_blit(0, 34);
-    foot(186, "ALGO: CHOOSE   K1-K4: EDIT", "OCT-: DELETE   LFO HELD + KNOB: ADD");
+    foot(186, "ALGO: CHOOSE   K1-K4: EDIT", "OCT-: DELETE   LFO HELD + KNOB OR SELECT: ADD");
 }
 
 /* ---------------------------------------------------------- VELOCITY --- */

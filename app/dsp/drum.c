@@ -122,6 +122,7 @@ volatile uint16_t drum_lock_mask[NINST];
 volatile uint8_t drum_lock_val[NINST][NLOCKP];
 volatile uint8_t drum_in_vel[NINST];
 volatile int16_t drum_mod[NINST][NPARAM];
+volatile int16_t drum_vmod[NINST];
 
 void drum_default_inst(uint32_t inst)
 {
@@ -204,6 +205,13 @@ float filt_hz(uint32_t v)
 void drum_pinfo(uint32_t inst, uint32_t p, const uint8_t *pv, pinfo_t *o)
 {
     const engine_t *e = ENG[inst];
+    if (p >= NPARAM) {                 /* (P_VELMOD: an LFO's target) */
+        o->name = "VELOCITY";
+        o->kind = K_PCT;
+        o->val = 0.0f;
+        o->text = 0;
+        return;
+    }
     o->name = e->names[p];
     o->kind = K_PCT;
     o->val = (float)pv[p];
@@ -336,6 +344,8 @@ void drum_trigger(uint32_t inst, float vel, float semis)
 {
     if (inst >= NINST || !ENG[inst])
         return;
+    if (drum_vmod[inst])               /* an LFO on the velocity */
+        vel = fm_clampf(vel + (float)drum_vmod[inst] * (1.0f / 127.0f), 0.02f, 1.0f);
     decode(inst, &ctl[inst]);
     hit_start(inst, vel, semis, &ctl[inst]);
     fx_hit(inst, vel);

@@ -107,6 +107,11 @@ int model_of(uint32_t v);
 static inline uint32_t algo_index(uint32_t v) { return v * 9u / 128u; }
 static inline uint32_t algo_value(uint32_t idx) { return (idx * 128u + 64u) / 9u; }
 int drum_has_algo(uint32_t inst);
+
+/* an LFO's target past the twelve: the velocity (every hit of the instrument, the keys' and the steps'); the LFOs'
+ * sum on it, -127 .. 127 (lfo.c), added to each hit's velocity as it starts */
+#define P_VELMOD NPARAM
+extern volatile int16_t drum_vmod[NINST];
 /* its names for the ENGINE page, at ALGO's value v: the three algorithms, and the three modes of v's (0: none) */
 int drum_algo_names(uint32_t inst, uint32_t v, const char *const **algos, const char *const **modes);
 float filt_hz(uint32_t v);

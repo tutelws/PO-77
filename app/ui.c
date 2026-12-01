@@ -601,6 +601,7 @@ static void lfo_turn(uint32_t param, int32_t d)
             pv[j] = drum_param[ui.inst][j];
         drum_pinfo(ui.inst, param, pv, &pi);
         say_int(pi.name, l->depth * 100 / 127, "% LFO");
+        ui.lfo_used = 1;
     }
     ui.redraw_page = 1;
 }
@@ -621,7 +622,11 @@ static void lfo_knob(uint32_t k, int32_t d, int32_t f)   /* (f: d at the knob's 
         break;
     case 1: l->shape = (uint8_t)clamp(l->shape + (d > 0 ? 1 : -1), 0, NSHAPE - 1); break;
     case 2: l->depth = (uint8_t)clamp(l->depth + f, 0, 127); break;
-    default: l->param = (uint8_t)clamp(l->param + (d > 0 ? 1 : -1), 0, P_FILTER + 2); break;
+    default:                           /* the target: the parameters to DRIVE, then the velocity */
+        l->param = (uint8_t)(l->param == P_VELMOD ? (d > 0 ? P_VELMOD : P_FILTER + 2) :
+                             d > 0 && l->param >= P_FILTER + 2 ? P_VELMOD :
+                             clamp(l->param + (d > 0 ? 1 : -1), 0, P_FILTER + 2));
+        break;
     }
     ui.redraw_page = 1;
 }
@@ -1390,6 +1395,11 @@ static int lfo_ok(void)                /* LFO held + a knob: an LFO on it (only 
     return ui.screen == SCR_PAGE && ui.page != PG_STEP;
 }
 
+static int lfo_vel_ok(void)            /* LFO held + SELECT: an LFO on the velocity (wherever SELECT is the velocity) */
+{
+    return lfo_ok() || ui.screen == SCR_HOME || ui.screen == SCR_SEQ || ui.screen == SCR_LFO;
+}
+
 static void listen_step(uint32_t pat, uint32_t s)   /* a white key without REC: the step heard, nothing changed */
 {
     seq_audition = (uint16_t)((pat << 4 | s) + 1u);
@@ -1737,6 +1747,16 @@ static void input(void)
             uint8_t ids[NSLOT + 1];
             ui.br_proj = (uint8_t)clamp(ui.br_proj + d, 0, br_projects(ids));
             ui.redraw_page = 1;
+        } else if ((btn >> B_LFO & 1u) && lfo_vel_ok() && !ui.arp) {   /* LFO held + SELECT: an LFO on the
+                                         * velocity (the instrument's, or the step held's) */
+            ui.lfo_used = 1;
+            lfo_turn(P_VELMOD, f);
+            if (ui.screen == SCR_LFO) {    /* (its page: the new one chosen) */
+                int idx[NLFO], n = lfo_list(idx), j;
+                for (j = 0; j < n; j++)
+                    if (song.lfo[idx[j]].param == P_VELMOD && song.lfo[idx[j]].inst == ui.inst)
+                        ui.lfo_sel = (uint8_t)j;
+            }
         } else if (ui.screen == SCR_GLO && ui.glo_page != G_COMP && ui.glo_page != G_MIX) {   /* the send: the
                                                                          * chosen instrument's, or those held */
             if (!held)

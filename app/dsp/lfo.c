@@ -36,15 +36,17 @@ float lfo_wave(uint32_t shape, float ph, uint32_t seed)
 
 void lfo_block(uint32_t frames)
 {
-    float acc[NINST][NPARAM];
+    float acc[NINST][NPARAM], vacc[NINST];
     uint32_t i, j;
-    for (i = 0; i < NINST; i++)
+    for (i = 0; i < NINST; i++) {
+        vacc[i] = 0.0f;
         for (j = 0; j < NPARAM; j++)
             acc[i][j] = 0.0f;
+    }
     for (i = 0; i < NLFO; i++) {
         const lfo_t *l = &song.lfo[i];
         float hz, w;
-        if (!l->on || l->inst >= NINST || l->param >= NPARAM)
+        if (!l->on || l->inst >= NINST || l->param > P_VELMOD)
             continue;
         hz = lfo_rate_hz(l->rate);
         if (l->step != LFO_ALL || l->shape == SH_ENV) {   /* from the hit: a step's LFO, or the envelope shape */
@@ -76,8 +78,13 @@ void lfo_block(uint32_t frames)
         }
         w = l->shape == SH_SH ? lfo_wave(SH_SH, 0.0f, hold_seed[i] + i * 7919u) : lfo_wave(l->shape, phase[i], 0);
         hold_v[i] = w;
-        acc[l->inst][l->param] += w * (float)l->depth;
+        if (l->param == P_VELMOD)
+            vacc[l->inst] += w * (float)l->depth;
+        else
+            acc[l->inst][l->param] += w * (float)l->depth;
     }
+    for (i = 0; i < NINST; i++)
+        drum_vmod[i] = (int16_t)(vacc[i] > 127.0f ? 127 : vacc[i] < -127.0f ? -127 : (int32_t)vacc[i]);
     for (i = 0; i < NINST; i++)
         for (j = 0; j < NPARAM; j++) {
             float a = acc[i][j];
