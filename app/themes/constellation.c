@@ -39,12 +39,138 @@ static void cn_star(const look_t *l, int32_t x, int32_t y, int32_t r, uint16_t c
     }
 }
 
+/* the stage (0.42.7): every instrument a figure in the sky as it plays, as CYBER's stage is in its look. The kick a
+ * star bursting in rings, the 808 a slow halo, the toms falling stars, the clap glints in a row, the snare a scatter
+ * of streaks, the hats stars riding the kick's ring, the cymbal a comet, LO-FI stars breaking into squares, the
+ * riser stars climbing, the bass a wave of stars along the floor */
+#define CN_CX 120
+#define CN_CY 112
+static void cn_stage(uint32_t now)
+{
+    float e, n, v, kl = loud(I_KICK, 0.16f);
+    uint32_t k, seed;
+    int32_t ring0 = 30;
+    e = loud(I_808, 0.6f);                     /* 808: a slow halo */
+    if (e > 0.03f) {
+        int32_t r = (int32_t)(46.0f + 40.0f * e);
+        ellipse(CN_CX, CN_CY, r * 3 / 2, r * 2 / 3, mix_rgb(GROUP_RGB[I_808], C_BG, 0.2f + 0.6f * e));
+    }
+    {                                          /* KICK: a star bursting in rings */
+        float t = since_s(I_KICK), kv = ui.hit_v[I_KICK];
+        for (k = 0; k < 3u; k++) {
+            float rr = (t - 0.05f * (float)k) * 200.0f * (0.6f + 0.5f * kv);
+            if (rr > 2.0f && rr < 150.0f) {
+                ellipse(CN_CX, CN_CY, (int32_t)rr, (int32_t)(rr * 0.55f),
+                        mix_rgb(GROUP_RGB[I_KICK], C_BG, fm_maxf(0.1f, 1.0f - rr / 150.0f)));
+                if (k == 0u)
+                    ring0 = (int32_t)rr;
+            }
+        }
+        if (kl > 0.05f) {
+            int32_t g = 2 + (int32_t)(10.0f * kl);
+            disc(CN_CX, CN_CY, 1 + (int32_t)(3.0f * kl), mix_rgb(C_FG, C_BG, 0.4f + 0.6f * kl));
+            cv_rect(CN_CX - g, CN_CY, 2 * g + 1, 1, mix_rgb(C_FG, C_BG, kl));
+            cv_rect(CN_CX, CN_CY - g, 1, 2 * g + 1, mix_rgb(C_FG, C_BG, kl));
+        }
+    }
+    for (k = 0; k < 2u; k++) {                 /* the hats: stars riding the kick's ring */
+        float he = loud(I_CH + k, k ? 0.3f : 0.08f), rr = (float)ring0;
+        uint32_t s, cnt = k ? 7u : 4u;
+        if (he < 0.06f)
+            continue;
+        for (s = 0; s < cnt; s++) {
+            float an = (float)s * 6.2831853f / (float)cnt + (float)(now % 100000u) * 0.002f * (float)(1u + k);
+            int32_t x = CN_CX + (int32_t)(rr * fm_cosf(an)), y = CN_CY + (int32_t)(rr * 0.55f * fm_sinf(an));
+            disc(x, y, 1 + (int32_t)(2.0f * he), mix_rgb(GROUP_RGB[I_CH + k], C_BG, 0.3f + 0.7f * he));
+        }
+    }
+    n = since_s(I_TOM);                        /* TOM: falling stars with trails */
+    v = ui.hit_v[I_TOM];
+    if (n < 0.7f) {
+        for (k = 0; k < 2u; k++) {
+            int32_t x = 70 + (int32_t)k * 100 - (int32_t)(n * 40.0f), y = 52 + (int32_t)(n * 170.0f);
+            uint16_t c = mix_rgb(GROUP_RGB[I_TOM], C_BG, v * env_of(n, 0.4f) + 0.15f);
+            cv_line(x, y, x + 10, y - 26, c);
+            disc(x, y, 1 + (int32_t)(2.0f * v), c);
+        }
+    }
+    n = since_s(I_CYM);                        /* CYMBAL: a comet across */
+    if (n < 1.6f) {
+        float vv = ui.hit_v[I_CYM] * env_of(n, 0.8f);
+        int32_t x = 10 + (int32_t)(n * 140.0f), y = 70 + (int32_t)(n * 20.0f);
+        uint16_t c = mix_rgb(GROUP_RGB[I_CYM], C_BG, 0.15f + 0.85f * vv);
+        cv_line(x - 46, y - 8, x, y, c);
+        cv_line(x - 30, y - 2, x, y, c);
+        disc(x, y, 2, mix_rgb(C_FG, C_BG, 0.2f + 0.8f * vv));
+    }
+    n = since_s(I_RISER);                      /* RISER: stars climbing, more as it rises */
+    {
+        float len = 0.2f + (float)drum_param[I_RISER][P_DECAY] * 0.03f, t = n / len;
+        if (t < 1.0f) {
+            seed = 0x77u;
+            for (k = 0; k < (uint32_t)(10.0f + 30.0f * t); k++) {
+                int32_t x = (int32_t)(rnd_next(&seed) % 240u), y0 = 176 - (int32_t)(rnd_next(&seed) % 60u);
+                int32_t y = y0 - (int32_t)(120.0f * t * (0.5f + (float)(k % 5u) * 0.15f));
+                if (y > 50)
+                    cv_pset(x, y, mix_rgb(GROUP_RGB[I_RISER], C_BG, 0.3f + 0.7f * t));
+            }
+        }
+    }
+    e = loud(I_BASS, 0.4f);                    /* BASS: a wave of stars along the floor */
+    if (e > 0.03f) {
+        int32_t x, px = 0, py = 0;
+        float f = (float)(now % 100000u) * 0.004f;
+        for (x = 0; x <= 240; x += 12) {
+            int32_t y = 168 + (int32_t)(e * 10.0f * fm_sinf((float)x * 0.05f + f));
+            uint16_t c = mix_rgb(GROUP_RGB[I_BASS], C_BG, 0.2f + 0.8f * e);
+            if (x)
+                cv_line(px, py, x, y, mix_rgb(GROUP_RGB[I_BASS], C_BG, 0.1f + 0.4f * e));
+            disc(x, y, 1, c);
+            px = x;
+            py = y;
+        }
+    }
+    n = since_s(I_CLAP);                       /* CLAP: glints in a row */
+    v = ui.hit_v[I_CLAP];
+    if (n < 0.25f) {
+        for (k = 0; k < 4u; k++) {
+            float d = n - 0.025f * (float)k, g;
+            int32_t x = 36 + (int32_t)k * 56, y = 70 + (int32_t)((k * 37u) % 3u) * 6, r;
+            if (d < 0.0f)
+                continue;
+            g = v * env_of(d, 0.07f);
+            r = 2 + (int32_t)(12.0f * g);
+            cv_rect(x - r, y, 2 * r + 1, 1, mix_rgb(GROUP_RGB[I_CLAP], C_BG, g));
+            cv_rect(x, y - r, 1, 2 * r + 1, mix_rgb(GROUP_RGB[I_CLAP], C_BG, g));
+        }
+    }
+    n = since_s(I_SNARE);                      /* SNARE: a scatter of streaks */
+    v = ui.hit_v[I_SNARE];
+    e = v * env_of(n, 0.1f);
+    if (e > 0.06f) {
+        seed = (uint32_t)(n * 24.0f) + 13u;
+        for (k = 0; k < (uint32_t)(50.0f * e); k++) {
+            int32_t x = (int32_t)(rnd_next(&seed) % 232u), y = 52 + (int32_t)(rnd_next(&seed) % 120u);
+            cv_line(x, y, x + 4, y + 2, mix_rgb(GROUP_RGB[I_SNARE], C_BG, 0.25f + 0.75f * e));
+        }
+    }
+    e = loud(I_TRASH, 0.15f);                  /* LO-FI: stars breaking into squares */
+    if (e > 0.05f) {
+        seed = now / 60u * 3u;
+        for (k = 0; k < (uint32_t)(24.0f * e); k++) {
+            int32_t x = (int32_t)(rnd_next(&seed) % 240u) / 6 * 6, y = 52 + (int32_t)(rnd_next(&seed) % 120u) / 6 * 6;
+            cv_rect(x, y, 4, 4, mix_rgb(GROUP_RGB[I_TRASH], C_BG, 0.3f + 0.7f * e));
+        }
+    }
+}
+
 static void cn_home(const look_t *l, uint32_t now)
 {
     uint32_t i;
     float kick = loud(I_KICK, 0.25f);
     home_chrome();
     cn_sky(now, 1.0f - 0.5f * kick);
+    cn_stage(now);
     for (i = 0; i + 1u < NINST; i++)    /* the figures: a line between the stars of a group */
         if (GROUP_RGB[i] == GROUP_RGB[i + 1u]) {
             uint32_t a = l->shuffle ? (i + now / 180u) % NINST : i, b = l->shuffle ? (i + 1u + now / 180u) % NINST : i + 1u;

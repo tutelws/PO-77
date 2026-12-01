@@ -20,7 +20,7 @@ static void ll_home(const look_t *l, uint32_t now)
     static const char *const SAY[6] = {"ARE YOU STILL THERE", "THE ROOM IS LISTENING", "NOTHING IS PLAYING. YET.",
                                        "IT HUMS WHEN YOU LEAVE", "KEEP THE LIGHTS ON", "WHO TURNED IT DOWN"};
     uint32_t i, seed = now / 70u, t = now % 100000u;
-    float room = ui.glow[I_KICK] * 0.55f + ui.glow[I_808] * 0.25f, sw = fm_maxf(ui.glow[I_CLAP], ui.glow[I_SNARE]);
+    float room = ui.glow[I_KICK] * 0.8f + ui.glow[I_808] * 0.4f, sw = fm_maxf(ui.glow[I_CLAP], ui.glow[I_SNARE]);
     int idle = !play.playing;
     for (i = 0; i < NINST; i++)
         idle &= ui.glow[i] < 0.02f;
@@ -39,14 +39,21 @@ static void ll_home(const look_t *l, uint32_t now)
         float g = i == 2u ? ui.glow[I_TOM] : i == 0u ? ui.glow[I_KICK] * 0.6f : ui.glow[I_808] * 0.6f;
         int32_t x = 60 + (int32_t)i * 60, ly = 76 + (int32_t)(3.0f * g * fm_sinf((float)t * 0.01f + (float)i));
         cv_line(x, 50, x, ly - 6, C_LINE);
-        disc(x, ly, 5, scale_rgb(LL_WARM, 0.15f + 0.85f * g));
-        if (g > 0.05f)
-            ring(x, ly, 8 + (int32_t)(g * 10.0f), scale_rgb(RGB(255, 180, 90), g * 0.6f));
+        disc(x, ly, 5 + (int32_t)(3.0f * g), scale_rgb(LL_WARM, 0.15f + 0.85f * g));
+        if (g > 0.05f) {               /* (0.42.7: the light thrown down from it, a cone, and its glow) */
+            int32_t k2;
+            ring(x, ly, 8 + (int32_t)(g * 14.0f), scale_rgb(RGB(255, 180, 90), g * 0.7f));
+            ring(x, ly, 14 + (int32_t)(g * 22.0f), scale_rgb(RGB(255, 180, 90), g * 0.35f));
+            for (k2 = -2; k2 <= 2; k2++)
+                cv_line(x, ly + 6, x + k2 * (10 + (int32_t)(g * 14.0f)), 186, scale_rgb(LL_WARM, g * 0.25f));
+        }
     }
     {                                  /* the hats: a tube that flickers */
         float g = fm_maxf(ui.glow[I_CH], ui.glow[I_OH]);
         uint32_t flick = (seed * 2654435761u) >> 30;
         cv_rect(70, 58, 100, 3, scale_rgb(LL_TUBE, (g > 0.05f && flick) ? g : 0.06f));
+        if (g > 0.05f && flick)        /* (its light on the wall under it) */
+            cv_rect(60, 62, 120, 10, scale_rgb(LL_TUBE, g * 0.12f));
     }
     {                                  /* the cymbals and the lo-fi one: dust settling, or breaking into pixels */
         float g = fm_maxf(ui.glow[I_CYM], ui.glow[I_TRASH]);
@@ -64,14 +71,17 @@ static void ll_home(const look_t *l, uint32_t now)
     }
     {                                  /* the riser: a light coming out of the depth */
         float g = ui.glow[I_RISER];
-        if (g > 0.02f)
-            disc(120, 120, 2 + (int32_t)((1.0f - g) * 30.0f), scale_rgb(RGB(255, 120, 150), g * 0.7f));
+        if (g > 0.02f) {
+            int32_t r = 2 + (int32_t)((1.0f - g) * 36.0f);
+            disc(120, 120, r, scale_rgb(RGB(255, 120, 150), g * 0.7f));
+            ring(120, 120, r + 6, scale_rgb(RGB(255, 120, 150), g * 0.35f));
+        }
     }
     {                                  /* the bass: the floor moves */
         float g = ui.glow[I_BASS];
         int32_t x, py = 0;
         for (x = 0; x < 240; x += 4) {
-            int32_t fy = 164 + (int32_t)(g * 6.0f * fm_sinf((float)x * 0.06f + (float)t * 0.01f));
+            int32_t fy = 164 + (int32_t)(g * 12.0f * fm_sinf((float)x * 0.06f + (float)t * 0.01f));
             if (x)
                 cv_line(x - 4, py, x, fy, scale_rgb(RGB(170, 150, 220), 0.2f + 0.8f * g));
             py = fy;
