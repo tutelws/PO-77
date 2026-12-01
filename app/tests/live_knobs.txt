@@ -1,0 +1,39 @@
+# the knobs as they sound now: playing, an LFO and the automation move the cards and the pictures; the header's
+# VELOCITY written out
+wait 700
+tap REC
+tapkey w0
+tapkey w4
+tapkey w8
+tapkey w12
+tap REC
+tap SEL
+wait 30
+press LFO
+turn K2 40
+release LFO
+wait 30
+tap PLAY
+wait 700
+shot live_lfo.png
+tap PLAY
+tap ENV
+wait 60
+tap SEL
+wait 60
+shot live_stop.png
+tap HOME
+press HOME
+turn SELECT 2
+release HOME
+tapkey b4
+tapkey b4
+tap OCT-
+tap SEQ
+press SEQ
+tapkey b4
+release SEQ
+tap HOME
+tap SEL
+wait 2500
+shot live_cyber.png

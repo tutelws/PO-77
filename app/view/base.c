@@ -240,7 +240,7 @@ static int32_t head_vel(int32_t x, int32_t y, uint16_t lc, uint16_t vc)
 {
     char t[8];
     int_text(drum_in_vel[ui.inst], t);
-    x = cv_text(x, y, &FONT_XS, "V", lc);
+    x = cv_text(x, y, &FONT_XS, "VELOCITY", lc);   /* (written out: "V 71" read as a version) */
     return cv_text(x + 3, y, &FONT_XS, t, vc);
 }
 

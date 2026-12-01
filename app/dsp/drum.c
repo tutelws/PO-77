@@ -4,6 +4,7 @@
  * engine), the mix. The engines are sound/engines/ (the contract: sound/engine.h), which plays in which slot is the
  * sound pack's (sound/packs/; build.sh PO77_SOUND picks one). Single-precision floats only (the FM-1's FPU). */
 #include "drum.h"
+#include "plat.h"
 #include "fastmath.h"
 #include "seq.h"
 #include "fx.h"

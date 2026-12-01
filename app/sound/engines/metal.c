@@ -98,18 +98,94 @@ static float metal_env(const voice_t *v, const metal_ctl_t *c, float t)
     return x > 1.6f ? 0.0f : fm_expf(-6.9f * x);
 }
 
+/* the per-sample part: from RAM (PLAT_RAM_CODE), out of the way of the XIP cache's misses: on the FM-1 the CYMBAL and
+ * LO-FI cost most of the CPU here otherwise (0.42.5, seen on the device: 39 % muted, 98 % playing). It calls
+ * nothing (the ring's sine written out) */
+typedef struct {
+    float inc[6], n_mix, e, de, lvl, ring_inc, ring, bits_q, bp1, bp2, bp3;
+    uint32_t rate;
+    int trash;
+} metal_run_t;
+
+static inline __attribute__((always_inline)) float metal_sin(float ph)   /* fm_sin_turns, inline for RAM code */
+{
+    float x = ph - (float)(int32_t)(ph + 0.5f);   /* (ph >= 0: [-0.5, 0.5), as fm_sin_turns) */
+    return fm_sin_pi(x * FM_TWO_PI);
+}
+
+PLAT_RAM_CODE static void metal_run(voice_t *v, const metal_run_t *r, float *buf)
+{
+    float ph[6], z1 = v->z1, z2 = v->z2, z3 = v->z3, fade = v->fade, fs = v->fade_step, e = r->e, hold = v->hold;
+    float ping = v->ping_ph;
+    uint32_t k, j, rnd = v->rnd, cnt = v->cnt;
+    for (j = 0; j < 6u; j++)
+        ph[j] = v->ph[j];
+    for (k = 0; k < CB; k++) {
+        float sq = 0.0f, y, n, v3, v1, v2, bp;
+        rnd = rnd * 1664525u + 1013904223u;    /* (noise(), inline) */
+        n = (float)(int32_t)rnd * (1.0f / 2147483648.0f);
+        for (j = 0; j < 6u; j++) {
+            ph[j] += r->inc[j];        /* (inc < 1: one subtraction wraps it) */
+            if (ph[j] >= 1.0f)
+                ph[j] -= 1.0f;
+            sq += ph[j] < 0.5f ? 1.0f : -1.0f;
+        }
+        y = sq * (1.0f / 6.0f) * (1.0f - r->n_mix) + n * r->n_mix;
+        v3 = y - z2;                   /* (svf(), inline: COLOR's band-pass) */
+        v1 = r->bp1 * z1 + r->bp2 * v3;
+        v2 = z2 + r->bp2 * z1 + r->bp3 * v3;
+        z1 = 2.0f * v1 - z1;
+        z2 = 2.0f * v2 - z2;
+        bp = v1;
+        y = bp - z3;                   /* and a high-pass under it */
+        z3 += 0.08f * (bp - z3);
+        if (r->trash) {
+            if (++cnt >= r->rate) {    /* the rate: a sample held for so many */
+                cnt = 0;
+                hold = (float)(int)(y * r->bits_q) / r->bits_q;
+            }
+            y = hold;
+            if (r->ring > 0.0f) {      /* (RING off: no sine) */
+                ping += r->ring_inc;
+                if (ping >= 1.0f)
+                    ping -= 1.0f;
+                y *= 1.0f - r->ring + r->ring * metal_sin(ping);
+            }
+        }
+        buf[k] += y * 2.5f * e * r->lvl * fade;
+        e += r->de;
+        fade -= fs;
+        if (fade < 0.0f)
+            fade = 0.0f;
+    }
+    for (j = 0; j < 6u; j++)
+        v->ph[j] = ph[j];
+    v->z1 = z1;
+    v->z2 = z2;
+    v->z3 = z3;
+    v->fade = fade;
+    v->hold = hold;
+    v->ping_ph = ping;
+    v->rnd = rnd;
+    v->cnt = cnt;
+}
+
 static void metal_block(voice_t *v, const ctl_t *cc, float *buf)
 {
     const metal_ctl_t *c = ENG_CTL(const metal_ctl_t, cc);
-    float t1 = (float)(v->t + CB) / SR, e1, de, e = v->amp, lvl = v->vel * (0.3f + 0.7f * v->vel), inc[6], bp, pitch = 1.0f;
-    float n_mix = c->noise, ring_inc = 0.0f;
-    uint32_t k, j;
+    float t1 = (float)(v->t + CB) / SR, e1, pitch = 1.0f;
+    metal_run_t r;
+    uint32_t j;
     int trash = c->trash;
+    r.e = v->amp;
+    r.lvl = v->vel * (0.3f + 0.7f * v->vel);
+    r.n_mix = c->noise;
+    r.ring_inc = 0.0f;
     e1 = metal_env(v, c, t1);
     if (trash) {
         pitch = v->chaos_f * fm_exp2f(-c->drop * 3.0f * (1.0f - fm_expf(-t1 / 0.2f)));
         if (v->alt)
-            n_mix = 0.9f;
+            r.n_mix = 0.9f;
         if (c->stutter > 0.0f && t1 > 0.03f) {   /* chopped into a stutter */
             float period = 0.09f * (1.0f - c->stutter) + 0.012f;
             if (((uint32_t)(t1 / period)) & 1u)
@@ -117,42 +193,19 @@ static void metal_block(voice_t *v, const ctl_t *cc, float *buf)
         }
         if (c->gate_s > 0.0f && t1 > c->gate_s)
             e1 = 0.0f;
-        ring_inc = v->chaos_r / SR;
+        r.ring_inc = v->chaos_r / SR;
     }
-    de = (e1 - e) * (1.0f / CB);
+    r.de = (e1 - r.e) * (1.0f / CB);
     for (j = 0; j < 6u; j++)           /* METAL spreads the ratios apart, toward a bell */
-        inc[j] = METAL_HZ[j] * c->scale * pitch * (1.0f + c->metal * 0.5f * (float)j / 5.0f * (float)j / 5.0f) / SR;
-    for (k = 0; k < CB; k++) {
-        float sq = 0.0f, y, n = noise(v);
-        for (j = 0; j < 6u; j++) {
-            v->ph[j] += inc[j];        /* (inc < 1: one subtraction wraps it, no conversion) */
-            if (v->ph[j] >= 1.0f)
-                v->ph[j] -= 1.0f;
-            sq += v->ph[j] < 0.5f ? 1.0f : -1.0f;
-        }
-        y = sq * (1.0f / 6.0f) * (1.0f - n_mix) + n * n_mix;
-        (void)svf(y, &v->z1, &v->z2, c->bp1, c->bp2, c->bp3, &bp);
-        y = bp - v->z3;                /* and a high-pass under it */
-        v->z3 += 0.08f * (bp - v->z3);
-        if (trash) {
-            if (++v->cnt >= (uint32_t)c->rate_n) {   /* the rate: a sample held for so many */
-                v->cnt = 0;
-                v->hold = (float)(int)(y * c->bits_q) / c->bits_q;
-            }
-            y = v->hold;
-            if (c->ring > 0.0f) {      /* (RING off: no sine) */
-                v->ping_ph += ring_inc;
-                if (v->ping_ph >= 1.0f)
-                    v->ping_ph -= 1.0f;
-                y *= 1.0f - c->ring + c->ring * fm_sin_turns(v->ping_ph);
-            }
-        }
-        buf[k] += y * 2.5f * e * lvl * v->fade;
-        e += de;
-        v->fade -= v->fade_step;
-        if (v->fade < 0.0f)
-            v->fade = 0.0f;
-    }
+        r.inc[j] = METAL_HZ[j] * c->scale * pitch * (1.0f + c->metal * 0.5f * (float)j / 5.0f * (float)j / 5.0f) / SR;
+    r.trash = trash;
+    r.ring = trash ? c->ring : 0.0f;
+    r.bits_q = c->bits_q;
+    r.rate = trash ? (uint32_t)c->rate_n : 1u;
+    r.bp1 = c->bp1;
+    r.bp2 = c->bp2;
+    r.bp3 = c->bp3;
+    PLAT_FAR(metal_run)(v, &r, buf);
     v->t += CB;
     v->amp = e1;
     if (v->fade <= 0.0f || ((float)v->t > c->att_n + c->hold_n + c->decay_s * 1.6f * SR) ||

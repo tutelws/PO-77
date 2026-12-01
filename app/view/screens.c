@@ -268,8 +268,31 @@ static void inst_codes(int32_t y, int step)
     }
 }
 
+/* a knob's value as it sounds now (0.42.5): playing, its automation (a lock from the step) and its LFOs on top of
+ * the knob; stopped, the knob and its LFOs. Sends: P_SEND0 + j (no LFOs there) */
+static uint32_t live_val(uint32_t inst, uint32_t p);
+static uint32_t live_sig(uint32_t inst, uint32_t p0, uint32_t n)   /* (a change in n of them: a redraw) */
+{
+    uint32_t h = inst * 131u, k;
+    for (k = 0; k < n; k++)
+        h = h * 131u + live_val(inst, p0 + k);
+    return h;
+}
+
+static uint32_t live_val(uint32_t inst, uint32_t p)
+{
+    int32_t v;
+    if (play.playing && (drum_lock_mask[inst] >> p & 1u))
+        v = drum_lock_val[inst][p];
+    else
+        v = p >= P_SEND0 ? drum_send[inst][p - P_SEND0] : drum_param[inst][p];
+    if (p < NPARAM)
+        v += drum_mod[inst][p];
+    return (uint32_t)(v < 0 ? 0 : v > 127 ? 127 : v);
+}
+
 /* HOME / SEQ: the four knobs as small bars, in their colours: the sends of the chosen instrument (of the step held,
- * when one is) */
+ * when one is), as they sound now */
 static void knob_minis(int32_t y)
 {
     static const char *const L[NSEND + 1] = {"VEL", "DLY", "REV", "LOF", "DRV"};
@@ -281,7 +304,8 @@ static void knob_minis(int32_t y)
             const step_t *n = ui.sel_step >= 0 ? &shown()->n[ui.sel_step][ui.inst] : 0;
             v = n && (n->flags & N_ON) && n->vel ? n->vel : drum_in_vel[ui.inst];
         } else {
-            v = ui.sel_step >= 0 ? send_at(shown(), (uint32_t)ui.sel_step, ui.inst, j - 1u) : drum_send[ui.inst][j - 1u];
+            v = ui.sel_step >= 0 ? send_at(shown(), (uint32_t)ui.sel_step, ui.inst, j - 1u)
+                                 : (int32_t)live_val(ui.inst, P_SEND0 + j - 1u);
         }
         {
             int32_t lx = cv_text(x, y, &FONT_T, L[j], c) + 3, w = x + 42 - lx;
@@ -610,8 +634,16 @@ static void draw_page(void)
     uint32_t k, inst = lead_inst();
     uint8_t pv[NPARAM];
     int locks = ui.sel_step >= 0;
-    for (k = 0; k < NPARAM; k++)
+    uint32_t moved_by = 0;             /* (the knobs whose sound is moved now: automation, an LFO) */
+    for (k = 0; k < NPARAM; k++) {
         pv[k] = (uint8_t)param_now(inst, k);
+        if (!locks) {                  /* no step chosen: as they sound now, the knobs and pictures moving with it */
+            uint32_t v = live_val(inst, k);
+            if (v != pv[k])
+                moved_by |= 1u << k;
+            pv[k] = (uint8_t)v;
+        }
+    }
     cv_begin(240, 144, C_BG);
     if (ui.page == PG_STEP) {
         draw_step_edit();
@@ -629,7 +661,8 @@ static void draw_page(void)
             pinfo_t pi;
             drum_pinfo(inst, p, pv, &pi);
             pinfo_text(&pi, pv[p], t);
-            card((int32_t)k, pi.name, t, pv[p], locks && seq_lock_get(shown(), (uint32_t)ui.sel_step, inst, p) >= 0);
+            card((int32_t)k, pi.name, t, pv[p], (locks && seq_lock_get(shown(), (uint32_t)ui.sel_step, inst, p) >= 0) ||
+                                                (moved_by >> p & 1u));
         }
         if (ui.page == PG_FX) {
             TH_DO(panel, 2, 62, 236, 80, "");
@@ -1508,8 +1541,13 @@ void app_frame(void)
                 ui.glow[i] = ui.glow[i] < 0.02f ? 0.0f :
                              ui.glow[i] * (pfx_active(ROW_CHAOS)->fx == PK_TAPESTOP ? 0.95f : TH->fade);
         }
-        if (ui.redraw)
-            home_foot();
+        {                              /* the sends as they sound now (automation): the small bars follow */
+            static uint32_t sig;
+            uint32_t sg = live_sig(ui.inst, P_SEND0, NSEND);
+            if (ui.redraw || sg != sig)
+                home_foot();
+            sig = sg;
+        }
     } else if (scr == SCR_SEQ) {
         if (ui.redraw)
             header("SEQ", KNOB_RGB[0]);
@@ -1577,8 +1615,14 @@ void app_frame(void)
         if (ui.redraw || ui.redraw_page || moved)
             bottom_dots();
     } else {
+        static uint32_t sig;
+        uint32_t sg = ui.page < PG_STEP && ui.sel_step < 0 ? live_sig(lead_inst(), 0, NPARAM) : 0u;
         int tick = page_anim() && now - ui.anim_at >= 40u &&
                    (ui.page == PG_FX || now - ui.hit_ms[lead_inst()] < 4000u || TH->idle_ms);
+        if (sg != sig && now - ui.anim_at >= 40u) {   /* (automation, an LFO: the knobs follow) */
+            tick = 1;
+            sig = sg;
+        }
         if (ui.redraw) {
             char t[24];
             t[0] = 0;

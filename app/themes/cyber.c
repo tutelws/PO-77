@@ -55,21 +55,25 @@ static void cy_header(const char *right, uint16_t rc)
         cv_text(x + 8, 6, &FONT_B, ui.msg[1], dim ? CY_RED_D : CY_YELLOW);
     } else {
         int32_t x, w, end;
-        int muted = shown()->mute >> ui.inst & 1u, home = right[0] == 'H' && right[1] == 'O' && right[2] == 'M' &&
+        int muted = shown()->mute >> ui.inst & 1u, muted_word = 1, home = right[0] == 'H' && right[1] == 'O' && right[2] == 'M' &&
                                                          right[3] == 'E' && !right[4];
         t[0] = '0';                    /* "05" */
         int_text(ui.inst + 1, ui.inst < 9u ? t + 1 : t);
         {
             char v[8];
             int_text(drum_in_vel[ui.inst], v);
-            w = 18 + text_w(&FONT_B, t) + text_w(&FONT_B, INST_NAME[ui.inst]) + 8 + text_w(&FONT_XS, "V") + 3 +
-                text_w(&FONT_XS, v) + (muted ? 8 + text_w(&FONT_T, "MUTED") : 0);
+            w = 18 + text_w(&FONT_B, t) + text_w(&FONT_B, INST_NAME[ui.inst]) + 8 + text_w(&FONT_XS, "VELOCITY") + 3 +
+                text_w(&FONT_XS, v);
+            if (muted && w + 8 + text_w(&FONT_T, "MUTED") + 14 <= 238)
+                w += 8 + text_w(&FONT_T, "MUTED");
+            else
+                muted_word = 0;        /* (no room: the name red says it) */
         }
         chamfer(2, 3, w + 12, 24, 6, mix_rgb(CY_CYAN, C_BG, 0.12f), muted ? CY_RED_D : CY_CYAN);
         x = cv_text(9, 6, &FONT_B, t, CY_CYAN_D);
         x = cv_text(x + 4, 6, &FONT_B, INST_NAME[ui.inst], muted ? CY_RED_D : CY_CYAN);
         x = head_vel(x + 8, 9, CY_CYAN_D, CY_YELLOW);   /* (the velocity, in the tab after the name) */
-        if (muted)                     /* (inside the tab, after the name) */
+        if (muted && muted_word)       /* (inside the tab, after the name) */
             cv_text(x + 8, 10, &FONT_T, "MUTED", CY_YELLOW);
         end = w + 14 + 8;
         rc = rc == C_GRAY ? CY_RED : rc;
