@@ -1,0 +1,16 @@
+# EDIT tapped on STEP EDIT: the effects' steps (PERF FX SEQ), as from any other screen; tapped there: back
+wait 700
+tap REC
+tapkey w3
+tap REC
+key w3 down
+tap EDIT
+key w3 up
+wait 30
+expect screen 1
+tap EDIT
+wait 30
+expect screen 4
+tap EDIT
+wait 30
+expect screen 1

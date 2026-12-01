@@ -2088,8 +2088,8 @@ static void input(void)
         pfx_all_off();
         if (!ui.edit_used) {           /* tapped, no effect played: with a step held, STEP EDIT; else, from anywhere,
                                         * the effects' steps (PERF FX SEQ), and from there back where one was */
-            if (ui.sel_step >= 0)
-                show_page(PG_STEP);
+            if (ui.sel_step >= 0 && !on_step_edit())
+                show_page(PG_STEP);    /* (on STEP EDIT itself: the effects' steps, as from anywhere else) */
             else if (ui.screen == SCR_PFX) {
                 ui.screen = ui.pfx_from;
                 ui.redraw = 1;
