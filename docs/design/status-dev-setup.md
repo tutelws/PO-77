@@ -28,6 +28,7 @@ Updated: 2026-11-28.
 - 0.42.10 (2026-12-01): ARP + REC step entry (the cursor, ties, the eraser) on the SEQ screen only.
 - 0.42.11 (2026-12-01): Performance FX to the nearest step (first half: that step, at once; second half: the next).
 - 0.42.12 (2026-12-01): EDIT tapped on STEP EDIT opens PERF FX SEQ; on PERF FX SEQ a step held + EDIT opens no STEP EDIT.
+- 0.43.0 (2026-12-01): new Performance FX set (after the PO-12, SP-404 MFX, MPC pad FX): COLOR LO-FI, DRIVE, ISOLATOR, TAPE; FILTER LP, HP, SWEEP (4 modes), RESONATOR; ROLL ROLL, ROLL 3, STUTTER, REVERSE; CHAOS SHUFFLE, SCATTER, TAPE STOP, ECHO (the PO-12 delay: the last moment repeated at once, degrading). Older projects' recorded effects move to the nearest. PERF FX SEQ: EDIT with a step down never opens STEP EDIT or leaves the screen. Packed SRAM layout (29 KB free).
 - The device build checked in the cloud sandbox again (2026-12-01): the toolchain's tarball unpacks to `~/.jieli/jieli-linux-toolchains-20260730.1` (link it as `~/.jieli/toolchain`); `git submodule update --init --recursive` for base/bsp.
 
 ### Decided without the user (change if wanted)
