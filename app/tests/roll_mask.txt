@@ -1,0 +1,23 @@
+# ROLL on an empty step rolls the instruments of the last step with hits, not every one that ever hit
+# (kick: the key, its entry, step 1 = 3, never rolled; the snare, on the last step with hits, rolled)
+wait 700
+tap REC
+tapkey b0
+wait 30
+tapkey w0
+tapkey b4
+wait 30
+tapkey w1
+tap REC
+wait 30
+tap PLAY
+wait 600
+press EDIT
+key w8 down
+wait 1000
+key w8 up
+release EDIT
+tap PLAY
+wait 30
+expect hits0 3
+expect hits4 34

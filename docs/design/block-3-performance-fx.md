@@ -13,7 +13,7 @@ Status: agreed 2026-11-26.
 - EDIT + REC: effects are recorded onto the steps. Recording over a step replaces the block's effect there entirely.
 - Without REC — a pure jam, nothing is saved or changed.
 - Tap EDIT — the "PERFORMANCE FX SEQ" screen: the four blocks (COLOR, FILTER, ROLL, CHAOS). SELECT chooses a block; it opens (in a moment, the others closing to a lane each) into a lane for each of its four effects, by name, its steps lit where that effect is. A closed block shows its effects in one lane, each its own shade.
-- One effect a block a step: recording another in the block replaces it. A white key deletes the chosen block's effect from the step (UNDO brings it back). ALGORITHM mutes the whole block in this pattern (grey; nothing of it plays), or unmutes it. The white keys' lights show the chosen block's steps.
+- One effect a block a step: recording another in the block replaces it. A white key deletes the chosen block's effect from the step as it is let go (UNDO brings it back); quick taps that overlap each count (0.42.3). ALGORITHM mutes the whole block in this pattern (grey; nothing of it plays), or unmutes it. The white keys' lights show the chosen block's steps.
 - No per-step mute any more (0.18): a step's effect is there or deleted; a whole block is muted or not. A step muted in an earlier version is dropped when the project loads (it was silent).
 
 ## 3.3 Effects (white keys)
@@ -49,7 +49,8 @@ Status: agreed 2026-11-26.
 
 ## 3.4 Rolls (CyDrums Dash style)
 - ROLL synthesizes the hits again (it does not repeat audio), so level and pitch change within the roll.
-- It retriggers the instruments that hit on the current step (on an empty step, the last ones that sounded).
+- It retriggers the instruments that hit on the current step (on an empty step, those of the last step with hits — 0.42.3: before, every instrument that had hit since the start, so a long roll rolled them all, long cymbals included).
+- The ramps (velocity, pitch) are bounded (±1, ±24 semitones) and a recorded roll's start again with each pass of the pattern (0.42.3: a roll recorded on every step ran them away, pass after pass).
 - Held across several steps, the ramps carry on across them.
 - The roll in STEP EDIT (0–16) is the same set by hand; a roll recorded live is edited in STEP EDIT.
 - REPEAT 8/6 use an audio buffer in RAM (~22 KB for 1/8 at 120 BPM).

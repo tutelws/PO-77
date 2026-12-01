@@ -125,8 +125,9 @@ static void metal_block(voice_t *v, const ctl_t *cc, float *buf)
     for (k = 0; k < CB; k++) {
         float sq = 0.0f, y, n = noise(v);
         for (j = 0; j < 6u; j++) {
-            v->ph[j] += inc[j];
-            v->ph[j] -= (float)(int)v->ph[j];
+            v->ph[j] += inc[j];        /* (inc < 1: one subtraction wraps it, no conversion) */
+            if (v->ph[j] >= 1.0f)
+                v->ph[j] -= 1.0f;
             sq += v->ph[j] < 0.5f ? 1.0f : -1.0f;
         }
         y = sq * (1.0f / 6.0f) * (1.0f - n_mix) + n * n_mix;
@@ -139,9 +140,12 @@ static void metal_block(voice_t *v, const ctl_t *cc, float *buf)
                 v->hold = (float)(int)(y * c->bits_q) / c->bits_q;
             }
             y = v->hold;
-            v->ping_ph += ring_inc;
-            v->ping_ph -= (float)(int)v->ping_ph;
-            y *= 1.0f - c->ring + c->ring * fm_sin_turns(v->ping_ph);
+            if (c->ring > 0.0f) {      /* (RING off: no sine) */
+                v->ping_ph += ring_inc;
+                if (v->ping_ph >= 1.0f)
+                    v->ping_ph -= 1.0f;
+                y *= 1.0f - c->ring + c->ring * fm_sin_turns(v->ping_ph);
+            }
         }
         buf[k] += y * 2.5f * e * lvl * v->fade;
         e += de;

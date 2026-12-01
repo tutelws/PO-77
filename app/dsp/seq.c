@@ -23,7 +23,9 @@ typedef struct {
     float vel_step, semis_step, accel; /* the Performance roll's ramps (CyDrums Dash) */
 } roll_t;
 static roll_t rolls[NINST];
-static uint16_t last_mask;             /* the instruments that hit last: a roll on an empty step rolls them */
+static uint16_t last_mask;             /* the instruments that hit last (on the last step with hits): a roll on an
+                                        * empty step rolls them */
+static uint16_t last_key = 0xFFFFu;    /* (that step: pattern << 4 | step) */
 static uint8_t src_step;               /* SHUFFLE: the step whose hits play now */
 static uint32_t rnd = 0x13579BDu;
 static float ramp_vel, ramp_semis;     /* the roll's ramps, from the moment it is held */
@@ -191,6 +193,9 @@ void seq_set_chain(const uint8_t *pats, uint32_t n)
         pend_chain[i] = pats[i];
     pend_len = (uint8_t)n;
     pend = 1;
+    if (pats[0] != play.pat)           /* playing: the new order from the pattern's end, its first shown and edited
+                                        * at once (on every screen); then the keys follow the play again */
+        seq_edit = (int8_t)pats[0];
 }
 
 /* the pattern after the playing one */
@@ -282,6 +287,10 @@ static void fire(uint32_t pat, uint32_t step, uint32_t inst, float len)
     }
     lfo_step_on[inst] = (uint16_t)((pat << 4 | step) + 1u);
     drum_trigger(inst, vel, (float)n->pitch);
+    if ((uint16_t)(pat << 4 | step) != last_key) {   /* (a new step's hits: those of the one before go) */
+        last_key = (uint16_t)(pat << 4 | step);
+        last_mask = 0;
+    }
     last_mask |= (uint16_t)(1u << inst);
     if (n->roll > 1u) {
         rolls[inst].left = (uint8_t)(n->roll - 1u);
@@ -311,8 +320,8 @@ static void perf_roll(uint32_t inst, float vel, float semis, float len)
     q->accel = 1.0f + ((float)r->v[3] - 64.0f) * (0.08f / 64.0f);  /* ACCEL: hits closing up or opening */
     q->vel = vel + ramp_vel;
     q->semis = semis + ramp_semis;
-    ramp_vel += q->vel_step * (float)cnt;
-    ramp_semis += q->semis_step * (float)cnt;
+    ramp_vel = fm_clampf(ramp_vel + q->vel_step * (float)cnt, -1.0f, 1.0f);   /* (bounded: a long hold, or a roll */
+    ramp_semis = fm_clampf(ramp_semis + q->semis_step * (float)cnt, -24.0f, 24.0f);   /* recorded on every step) */
 }
 
 static void load_step_fx(void)         /* the playing step's recorded Performance FX */
@@ -362,6 +371,8 @@ static void fire_window(float from, float n, float len)
         }
     }
     rolling = r->fx == PK_ROLL || r->fx == PK_ROLL3;
+    if (from == 0.0f && play.step == 0u && !pfx_live[ROW_ROLL].fx)
+        roll_was = 0;                  /* (a recorded roll's ramps start again with each pass: they never run away) */
     if (rolling != roll_was) {
         roll_was = (uint8_t)rolling;
         ramp_vel = ramp_semis = 0.0f;
@@ -415,6 +426,7 @@ static void next_step(void)
         song.chain_len = pend_len;
         pend = 0;
         play.chain_i = 0;
+        seq_edit = -1;
     } else if (++play.chain_i >= song.chain_len) {
         play.chain_i = 0;
     }

@@ -1011,6 +1011,66 @@ static void draw_lfo(void)
     foot(186, "ALGO: CHOOSE   K1-K4: EDIT", "OCT-: DELETE   LFO HELD + KNOB OR SELECT: ADD");
 }
 
+/* ------------------------------------------------------- AUTOMATION --- */
+static const char *auto_name(uint32_t prm)   /* a lane's name: the knob's, or the send's */
+{
+    uint8_t pv[NPARAM];
+    pinfo_t pi;
+    uint32_t i;
+    if (prm >= P_SEND0)
+        return SEND_NAME[(prm - P_SEND0) % NSEND];
+    for (i = 0; i < NPARAM; i++)
+        pv[i] = drum_param[ui.inst][i];
+    drum_pinfo(ui.inst, prm, pv, &pi);
+    return pi.name;
+}
+
+static void draw_auto(void)
+{
+    const pattern_t *p = shown();
+    uint8_t prm[NLOCKP];
+    int n = auto_list(prm), sel = ui.auto_sel < n ? ui.auto_sel : n - 1, i, first;
+    char t[24], u[8];
+    cv_begin(240, 144, C_BG);
+    if (!n) {
+        cv_text(10, 34, &FONT_B, "NO AUTOMATION YET", C_GRAY);
+        cv_text(10, 64, &FONT_XS, "REC + PLAY: TURN ANY KNOB OF THE", C_DIM);
+        cv_text(10, 80, &FONT_XS, "INSTRUMENT (ENGINE / ENV / FX, SENDS):", C_DIM);
+        cv_text(10, 96, &FONT_XS, "IT IS WRITTEN ON THE STEPS AS THEY PLAY", C_DIM);
+    } else {
+        uint32_t a = prm[sel], s, base = a >= P_SEND0 ? drum_send[ui.inst][a - P_SEND0] : drum_param[ui.inst][a];
+        uint16_t c = a >= P_SEND0 ? KNOB_RGB[(a - P_SEND0) & 3u] : KNOB_RGB[(a / 4u) & 3u];
+        int32_t by = 66 - (int32_t)(base * 56u / 127u);
+        for (s = 0; s < NSTEP; s++) {  /* the lane: each step's value, the kit's as a line */
+            int32_t x = 8 + (int32_t)s * 14, v = seq_lock_get(p, s, ui.inst, a);
+            if (v >= 0) {
+                int32_t h = 2 + v * 54 / 127;
+                cv_rect(x, 66 - h, 11, h, c);
+            } else {
+                cv_rect(x, by, 11, 1, s % 4u ? C_LINE : C_DIM);
+            }
+            if (play.playing && s == play.step)
+                cv_rect(x, 69, 11, 2, C_HIT);
+        }
+        first = sel > 3 ? sel - 3 : 0; /* the list */
+        for (i = first; i < n && i < first + 4; i++) {
+            int32_t y = 78 + (i - first) * 16, cnt = 0;
+            for (s = 0; s < NSTEP; s++)
+                cnt += seq_lock_get(p, s, ui.inst, prm[i]) >= 0;
+            cv_text(16, y, &FONT_XS, auto_name(prm[i]), i == sel ? C_FG : C_GRAY);
+            t[0] = 0;
+            int_text(cnt, u);
+            text_cat(t, u);
+            text_cat(t, cnt == 1 ? " STEP" : " STEPS");
+            cv_text(150, y, &FONT_XS, t, i == sel ? c : C_DIM);
+            if (i == sel)
+                cv_rect(8, y + 2, 3, 10, C_ON);
+        }
+    }
+    cv_blit(0, 34);
+    foot(186, "SELECT: CHOOSE   OCT-: DELETE", "BLACK KEY + EDIT: BACK");
+}
+
 /* ---------------------------------------------------------- VELOCITY --- */
 static void draw_vel(void)
 {
@@ -1279,6 +1339,13 @@ void app_frame(void)
             header("HUMANIZE", KNOB_RGB[3]);
         if (ui.redraw || ui.redraw_page || moved)
             draw_vel();
+        if (ui.redraw || ui.redraw_page || moved)
+            bottom_dots();
+    } else if (scr == SCR_AUTO) {
+        if (ui.redraw)
+            header("AUTOMATION", KNOB_RGB[0]);
+        if (ui.redraw || ui.redraw_page || moved)
+            draw_auto();
         if (ui.redraw || ui.redraw_page || moved)
             bottom_dots();
     } else if (scr == SCR_LFO) {

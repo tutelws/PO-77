@@ -21,7 +21,7 @@ static uint32_t theme_step(uint32_t id, int d);
 static const char *theme_name(uint32_t id);
 
 /* ----------------------------------------------------------------- state --- */
-enum { SCR_HOME, SCR_PAGE, SCR_SEQ, SCR_GLO, SCR_PFX, SCR_LFO, SCR_BROWSE, SCR_VEL, SCR_KITS };
+enum { SCR_HOME, SCR_PAGE, SCR_SEQ, SCR_GLO, SCR_PFX, SCR_LFO, SCR_BROWSE, SCR_VEL, SCR_KITS, SCR_AUTO };
 static struct {
     uint8_t inst;                      /* the instrument chosen (lit on its black key) */
     uint8_t screen, page;
@@ -38,7 +38,10 @@ static struct {
     uint8_t step_used;
     uint8_t pfx_from;                  /* the screen PERF FX SEQ was opened from */
     uint8_t lane;                      /* HOME / SEQ: the send whose lane is shown, until when */
-    uint8_t rec_send, rec_val, rec_pat, rec_step;   /* REC + PLAY: a send being recorded (its value, where last written) */
+    uint8_t rec_prm, rec_inst, rec_val, rec_pat, rec_step;   /* REC + PLAY: a knob being recorded (automation: its
+                                        * lock number, P_SEND0 + j a send's; its instrument, its value, where last
+                                        * written) */
+    uint8_t auto_sel, auto_from;       /* AUTOMATION: the one chosen; the screen it was opened from */
     uint32_t rec_until;
     uint32_t lane_until;
     uint8_t pfx_row;                   /* PERF FX SEQ: the row SELECT chose (its steps muted on the white keys) */
@@ -59,7 +62,8 @@ static struct {
     int8_t tie_inst, tie_key;          /* REC + PLAY: a BASS note held, being recorded (its key), and where its hit
                                         * and its last tie are */
     uint8_t tie_hp, tie_hs, tie_pat, tie_step;
-    int8_t pfx_del;                    /* PERF FX SEQ: the step whose effect goes as its key is let go */
+    uint16_t pfx_del;                  /* PERF FX SEQ: the steps whose effect goes as their key is let go (any number
+                                        * at once: taps overlap when played quickly) */
     uint8_t kit_from, lfo_from;        /* (the screens under the kits' list and the LFO page) */
     uint32_t btn_at[32];               /* when each button was pressed (the hold hints) */                  /* PRESET: the screen under the kits' list */
     int8_t kit_src;                    /* the library kit the current one came from (-1 none) */
@@ -112,7 +116,7 @@ void app_init(void)
     ui.arp_key = -1;
     ui.sel_step = -1;
     ui.hold_step = -1;
-    ui.pfx_del = -1;
+    ui.pfx_del = 0;
     ui.tie_inst = -1;
     ui.ent_step = -1;
 }
@@ -702,6 +706,54 @@ static void lfo_delete(void)
     app_say("LFO", "DELETED");
 }
 
+/* ------------------------------------------------------------ AUTOMATION --- */
+/* A black key held + EDIT: the instrument's automation in the pattern shown, a parameter at a time (each a lane of
+ * its values on the steps: recorded with REC + PLAY, or set on a held step: the same locks). SELECT chooses one,
+ * OCT- deletes it (UNDO brings it back) */
+static int auto_list(uint8_t *prm)     /* the instrument's parameters with steps of their own, in the knobs' order */
+{
+    const pattern_t *p = shown();
+    uint32_t used = 0, i;
+    int n = 0;
+    for (i = 0; i < p->nlock; i++)
+        if (p->lock[i].inst == ui.inst && p->lock[i].param < NLOCKP)
+            used |= 1u << p->lock[i].param;
+    for (i = 0; i < NLOCKP; i++)
+        if (used >> i & 1u)
+            prm[n++] = (uint8_t)i;
+    return n;
+}
+
+static void auto_open(void)
+{
+    if (ui.screen == SCR_AUTO) {       /* (again: back where it was opened) */
+        ui.screen = ui.auto_from;
+    } else {
+        ui.auto_from = ui.screen == SCR_PAGE && ui.page == PG_STEP ? SCR_HOME : ui.screen;
+        ui.screen = SCR_AUTO;
+        ui.auto_sel = 0;
+    }
+    ui.redraw = 1;
+}
+
+static void auto_delete(void)
+{
+    uint8_t prm[NLOCKP];
+    int n = auto_list(prm);
+    uint32_t s;
+    if (!n)
+        return;
+    if (ui.auto_sel >= n)
+        ui.auto_sel = (uint8_t)(n - 1);
+    undo_push(seq_shown());
+    for (s = 0; s < NSTEP; s++)
+        seq_lock_del(shown(), s, ui.inst, prm[ui.auto_sel]);
+    if (ui.auto_sel)
+        ui.auto_sel--;
+    app_say("AUTOMATION", "DELETED");
+    ui.redraw_page = 1;
+}
+
 /* --------------------------------------------------- parameters on knobs --- */
 static int param_now(uint32_t inst, uint32_t p)   /* the value a knob shows: the step's lock, else the kit's */
 {
@@ -793,17 +845,36 @@ static int send_heard(const pattern_t *p, uint32_t s, uint32_t inst, uint32_t j)
     return drum_send[inst][j];
 }
 
-#define REC_TOUCH 300u                 /* REC + PLAY: a send turned this recently is still being recorded */
-static void rec_send_write(void)       /* the recorded send's value onto the step playing (and heard now) */
+#define REC_TOUCH 300u                 /* REC + PLAY: a knob turned this recently is still being recorded */
+static void rec_send_write(void)       /* the knob being recorded onto the step playing (and heard now): a send on any
+                                        * step; an instrument's parameter on a step it hits (a lock acts from its hit) */
 {
     pattern_t *p = &song.pat[play.pat];
-    uint32_t prm = P_SEND0 + ui.rec_send;
-    if (seq_lock_set(p, play.step, ui.inst, prm, ui.rec_val))
+    uint32_t prm = ui.rec_prm, inst = ui.rec_inst;
+    if ((prm >= P_SEND0 || (p->n[play.step][inst].flags & N_ON)) &&
+        seq_lock_set(p, play.step, inst, prm, ui.rec_val))
         app_say("LOCKS", "FULL");
-    drum_lock_val[ui.inst][prm] = ui.rec_val;
-    drum_lock_mask[ui.inst] |= (uint16_t)(1u << prm);
+    drum_lock_val[inst][prm] = ui.rec_val;
+    drum_lock_mask[inst] |= (uint16_t)(1u << prm);
     ui.rec_pat = play.pat;
     ui.rec_step = play.step;
+}
+
+/* REC + PLAY, no step chosen: a knob turned is recorded (automation), onto the steps the play passes while it is
+ * turned; a stroke is one UNDO. v0: the value heard when the stroke starts */
+static int auto_rec(void) { return ui.rec && play.playing && !ui.arp && ui.sel_step < 0; }
+static int rec_stroke(uint32_t inst, uint32_t prm, int32_t v0)
+{
+    uint32_t now = plat_ms();
+    int fresh = now >= ui.rec_until || ui.rec_prm != prm || ui.rec_inst != inst;
+    if (fresh) {
+        undo_push(play.pat);
+        ui.rec_prm = (uint8_t)prm;
+        ui.rec_inst = (uint8_t)inst;
+        ui.rec_val = (uint8_t)clamp(v0, 0, 127);
+    }
+    ui.rec_until = now + REC_TOUCH;
+    return fresh;
 }
 
 static void send_turn(uint32_t j, int32_t d)
@@ -846,14 +917,8 @@ static void send_turn(uint32_t j, int32_t d)
         return;
     }
     if (ui.rec && play.playing && !ui.arp) {   /* REC + PLAY: recorded where it is turned (automation), step by step */
-        uint32_t now = plat_ms();
-        if (now >= ui.rec_until || ui.rec_send != j) {   /* a new stroke: one UNDO */
-            undo_push(play.pat);
-            ui.rec_send = (uint8_t)j;
-            ui.rec_val = (uint8_t)send_heard(&song.pat[play.pat], play.step, inst, j);
-        }
+        rec_stroke(inst, P_SEND0 + j, send_heard(&song.pat[play.pat], play.step, inst, j));
         ui.rec_val = (uint8_t)clamp(ui.rec_val + d, 0, 127);
-        ui.rec_until = now + REC_TOUCH;
         rec_send_write();
         say_int(SEND_NAME[j], ui.rec_val * 100 / 127, "% REC");
         ui.redraw_page = 1;
@@ -885,6 +950,25 @@ static void knob_param(uint32_t p, int32_t d)
         for (i = 0; i < NPARAM; i++)
             pv[i] = (uint8_t)param_now(lead, i);
         drum_pinfo(lead, p, pv, &pi);
+        if (auto_rec()) {              /* REC + PLAY: recorded (automation), the chosen instrument's */
+            uint32_t inst = ui.inst;
+            int32_t v;
+            rec_stroke(inst, p, (drum_lock_mask[inst] >> p & 1u) ? drum_lock_val[inst][p] : drum_param[inst][p]);
+            v = ui.rec_val;
+            if (pi.kind == K_ALGO)
+                v = (int32_t)algo_value((uint32_t)clamp((int32_t)algo_index((uint32_t)v) + (d > 0 ? 1 : -1), 0, 8));
+            else if (pi.kind == K_MODEL)
+                v = (int32_t[3]){0, 64, 127}[clamp(model_of((uint32_t)v) + (d > 0 ? 1 : -1), 0, 2)];
+            else if (pi.kind == K_ONOFF)
+                v = d > 0 ? 127 : 0;
+            else
+                v += d;
+            ui.rec_val = (uint8_t)clamp(v, 0, 127);
+            rec_send_write();
+            say_int(pi.name, ui.rec_val * 100 / 127, "% REC");
+            ui.redraw_page = 1;
+            return;
+        }
         if (pi.kind == K_MODEL || pi.kind == K_ONOFF || pi.kind == K_ALGO) {
             for (i = 0; i < NINST; i++)
                 if ((m >> i & 1u) && drum_same_engine(i, lead)) {
@@ -998,6 +1082,8 @@ static void lights(void)
         bb |= 1u << B_GLO;
     if (ui.screen == SCR_LFO)
         bb |= 1u << B_LFO;
+    if (ui.screen == SCR_AUTO)
+        bb |= 1u << B_EDIT;
     if (ui.btn >> B_EDIT & 1u) {        /* EDIT held: the effects; the held ones bright */
         for (i = 0; i < NSTEP; i++) {
             const volatile pfx_t *a = pfx_active(i / 4u);
@@ -1008,6 +1094,15 @@ static void lights(void)
             else
                 dk |= 1u << WHITE[i];
         }
+        bk |= 1u << BLACK[ui.inst];
+    } else if (ui.screen == SCR_AUTO) {   /* AUTOMATION: the chosen lane's steps */
+        uint8_t prm[NLOCKP];
+        int n = auto_list(prm);
+        for (i = 0; n && i < NSTEP; i++)
+            if (seq_lock_get(p, i, ui.inst, prm[ui.auto_sel < n ? ui.auto_sel : n - 1]) >= 0)
+                mk |= 1u << WHITE[i];
+        if (play.playing)
+            bk |= 1u << WHITE[play.step];
         bk |= 1u << BLACK[ui.inst];
     } else if (ui.screen == SCR_PFX) { /* the chosen block's effects' steps: mid (dim when it is muted) */
         for (i = 0; i < NSTEP; i++) {
@@ -1492,7 +1587,7 @@ static void white_key(uint32_t s)
         if (ui.screen == SCR_VEL)
             listen_step(vg.pat, s);
         else
-            ui.pfx_del = (int8_t)s;
+            ui.pfx_del |= (uint16_t)(1u << s);
         return;
     }
     if (ui.btn >> B_SEQ & 1u) {        /* SEQ held: the chain */
@@ -1528,12 +1623,14 @@ static void white_key(uint32_t s)
 static void home_step_up(uint32_t s)   /* a step let go (HOME and SEQ alike): no longer chosen (STEP EDIT keeps
                                         * it); REC's change was made as it was pressed */
 {
+    if (ui.pfx_del >> s & 1u) {        /* (PERF FX SEQ: tapped, no EDIT meanwhile; another key down meanwhile too) */
+        ui.pfx_del &= (uint16_t)~(1u << s);
+        if (!(ui.step_used && ui.hold_step == (int8_t)s) && ui.screen == SCR_PFX)
+            pfx_step_del(s);
+    }
     if (ui.hold_step != (int8_t)s)
         return;
     ui.hold_step = -1;
-    if (ui.pfx_del == (int8_t)s && !ui.step_used && ui.screen == SCR_PFX)
-        pfx_step_del(s);               /* (PERF FX SEQ: tapped, no EDIT meanwhile) */
-    ui.pfx_del = -1;
     if (!on_step_edit()) {
         ui.sel_step = -1;
         ui.sel_mask = 0;
@@ -1564,7 +1661,7 @@ static void input(void)
         if (press >> k & 1u)
             ui.btn_at[k] = plat_ms();
     if (ui.rec && play.playing && plat_ms() < ui.rec_until && (play.step != ui.rec_step || play.pat != ui.rec_pat))
-        rec_send_write();              /* (a send still being turned: carried onto the steps the play passes) */
+        rec_send_write();              /* (a knob still being turned: carried onto the steps the play passes) */
     if ((ui.kit_pos || ui.screen == SCR_KITS) && (press || down))   /* browsing kits ends with anything else */
         kit_commit();
     ui.btn = btn;                      /* (the handlers see the buttons held now) */
@@ -1622,6 +1719,8 @@ static void input(void)
     if (rel >> B_OCTDN & 1u) {
         if (!ui.octdn_used && ui.screen == SCR_LFO)
             lfo_delete();
+        else if (!ui.octdn_used && ui.screen == SCR_AUTO)
+            auto_delete();
         else if (!ui.octdn_used && (!ui.arp || (btn >> B_HOME & 1u)))
             undo_do(0);
         if (btn >> B_HOME & 1u)
@@ -1680,6 +1779,15 @@ static void input(void)
         if (ui.hold_step >= 0 && (keys >> WHITE[ui.hold_step] & 1u) && !(btn >> B_SEQ & 1u)) {
             ui.edit_used = 1;          /* a step down + EDIT (HOME or SEQ): its STEP EDIT, at once */
             show_page(PG_STEP);
+        } else if (!(btn >> B_SEQ & 1u)) {   /* a black key down + EDIT: its AUTOMATION (again: back) */
+            for (i = 0; i < NINST; i++)
+                if (keys >> BLACK[i] & 1u) {
+                    if (!(keys >> BLACK[ui.inst] & 1u))
+                        ui.inst = (uint8_t)i;
+                    ui.edit_used = 1;
+                    auto_open();
+                    break;
+                }
         }
     }
     if (press >> B_LFO & 1u)
@@ -1779,9 +1887,20 @@ static void input(void)
     }
     pfx_follow();
     if (rel >> B_SEQ & 1u) {           /* SEQ let go: the chain pressed, or SEQ tapped: step editing on / off */
-        if (ui.pend_n)
+        if (ui.pend_n) {
+            char t[3 * NPAT + 8];
+            uint32_t j, w = 0;
             seq_set_chain(ui.pend, ui.pend_n);
-        else if (!ui.seq_used) {       /* (in SEQ mode: the step chosen let go; HOME leaves SEQ mode) */
+            for (j = 0; j < ui.pend_n && w + 4u < sizeof t; j++) {   /* "2 4 1": the order, from any screen */
+                if (j)
+                    t[w++] = ' ';
+                if (ui.pend[j] + 1u >= 10u)
+                    t[w++] = (char)('0' + (ui.pend[j] + 1u) / 10u);
+                t[w++] = (char)('0' + (ui.pend[j] + 1u) % 10u);
+            }
+            t[w] = 0;
+            app_say(play.playing ? "NEXT PATTERN" : "PATTERN", t);
+        } else if (!ui.seq_used) {       /* (in SEQ mode: the step chosen let go; HOME leaves SEQ mode) */
             if (ui.seq_mode) {         /* (in SEQ mode: back to its grid; HOME leaves it) */
                 seq_unpick();
                 ui.screen = SCR_SEQ;
@@ -1814,6 +1933,11 @@ static void input(void)
                 held |= 1u << i;
         if (ui.screen == SCR_PFX && !(btn >> B_EDIT & 1u) && !(btn >> B_SEQ & 1u)) {   /* PERF FX SEQ: the row */
             ui.pfx_row = (uint8_t)clamp((int32_t)ui.pfx_row + d, 0, NROW - 1);
+            ui.redraw_page = 1;
+        } else if (ui.screen == SCR_AUTO && !(btn >> B_SEQ & 1u) && !(btn >> B_HOME & 1u)) {   /* AUTOMATION: one */
+            uint8_t prm[NLOCKP];
+            int n = auto_list(prm);
+            ui.auto_sel = (uint8_t)clamp((int32_t)ui.auto_sel + d, 0, n > 0 ? n - 1 : 0);
             ui.redraw_page = 1;
         } else if (arp_entry()) {     /* ARP + REC, stopped: the cursor */
             if (!arp_tie(d)) {
@@ -1943,6 +2067,8 @@ static void input(void)
             vg_knob(k, k ? f : d);
             continue;
         }
+        if (ui.screen == SCR_AUTO)     /* AUTOMATION: the knobs do nothing (its lanes are edited where they were made) */
+            continue;
         if (ui.screen == SCR_GLO) {
             if (ui.glo_page == G_MIX && k < 3u) {   /* MIX: the chosen instrument's level, pan (K3: none); the
                                                       * black keys held: theirs */
@@ -2042,6 +2168,11 @@ int app_expect(const char *what, int *got)
         *got = (p->fx[arg2(what + 6, 0) % NSTEP][arg2(what + 6, 1) % NROW].fx & FX_MUTE) ? 1 : 0;
     else if (!strncmp(what, "bparam", 6)) *got = drum_param[I_BASS][atoi(what + 6) % NPARAM];
     else if (!strncmp(what, "pitch", 5)) *got = p->n[arg2(what + 5, 0) % NSTEP][arg2(what + 5, 1) % NINST].pitch;
+    else if (!strcmp(what, "autosel")) *got = ui.auto_sel;
+    else if (!strcmp(what, "autolanes")) {
+        uint8_t prm[NLOCKP];
+        *got = auto_list(prm);
+    }
     else if (!strncmp(what, "type", 4)) *got = drum_type[atoi(what + 4) % NINST];
     else if (!strncmp(what, "xtype", 5)) {   /* xtypeI: slot I's newest kept aside (255: none) */
         int t = drum_kept((uint32_t)atoi(what + 5) % NINST);

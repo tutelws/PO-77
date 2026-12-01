@@ -1,0 +1,60 @@
+# automation: REC + PLAY, a knob of the instrument turned is recorded on the steps it hits as the play passes; a
+# black key held + EDIT opens the instrument's AUTOMATION (SELECT chooses a lane, OCT- deletes it, UNDO back)
+wait 700
+tap REC
+wait 30
+tapkey w0
+tapkey w2
+tapkey w4
+tapkey w6
+tapkey w8
+tapkey w10
+tapkey w12
+tapkey w14
+wait 30
+expect nlock 0
+tap SEL
+wait 30
+tap PLAY
+wait 100
+turn K1 3
+wait 250
+turn K1 3
+wait 250
+turn K1 3
+wait 250
+turn K1 3
+wait 250
+expect param0 40
+tap ENV
+wait 30
+turn K1 -2
+wait 30
+tap PLAY
+wait 30
+expect playing 0
+tap REC
+wait 30
+expect rec 0
+key b0 down
+wait 30
+tap EDIT
+wait 30
+key b0 up
+wait 30
+expect screen 9
+expect autosel 0
+expect autolanes 2
+shot auto.png
+turn SELECT 1
+wait 30
+expect autosel 1
+tap OCT-
+wait 30
+expect autolanes 1
+tap OCT-
+wait 30
+expect autolanes 0
+shot auto_empty.png
+tap OCT+
+wait 30
