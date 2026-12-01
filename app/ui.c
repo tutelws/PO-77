@@ -2021,6 +2021,10 @@ static void input(void)
         if (ui.screen == SCR_PFX && !(btn >> B_EDIT & 1u) && !(btn >> B_SEQ & 1u)) {   /* PERF FX SEQ: the row */
             ui.pfx_row = (uint8_t)clamp((int32_t)ui.pfx_row + d, 0, NROW - 1);
             ui.redraw_page = 1;
+        } else if (ui.screen == SCR_LFO && !(btn >> B_LFO & 1u) && !(btn >> B_SEQ & 1u) && !(btn >> B_HOME & 1u)) {
+            int idx[NLFO], n = lfo_list(idx);   /* LFO: which LFO (its folder opens) */
+            ui.lfo_sel = (uint8_t)clamp(ui.lfo_sel + d, 0, n > 0 ? n - 1 : 0);
+            ui.redraw_page = 1;
         } else if (ui.screen == SCR_AUTO && !(btn >> B_SEQ & 1u) && !(btn >> B_HOME & 1u)) {   /* AUTOMATION: one */
             uint8_t prm[NLOCKP];
             int n = auto_list(prm);
@@ -2113,10 +2117,7 @@ static void input(void)
             say_int("SWING", song.swing, "%");
         } else if (on_inst_pick()) {  /* HOME, the instrument's pages: which instrument the slot holds */
             inst_turn(d);
-        } else if (ui.screen == SCR_LFO) {   /* LFO: which LFO (SELECT is the velocity there too) */
-            int idx[NLFO], n = lfo_list(idx);
-            ui.lfo_sel = (uint8_t)clamp(ui.lfo_sel + d, 0, n > 0 ? n - 1 : 0);
-            ui.redraw_page = 1;
+        } else if (ui.screen == SCR_LFO || ui.screen == SCR_AUTO) {   /* (LFO, AUTOMATION: none; SELECT chooses) */
         } else if (ui.screen != SCR_GLO) {
             say_where("SWING");
         }
@@ -2258,6 +2259,7 @@ int app_expect(const char *what, int *got)
     else if (!strncmp(what, "bparam", 6)) *got = drum_param[I_BASS][atoi(what + 6) % NPARAM];
     else if (!strncmp(what, "pitch", 5)) *got = p->n[arg2(what + 5, 0) % NSTEP][arg2(what + 5, 1) % NINST].pitch;
     else if (!strcmp(what, "autosel")) *got = ui.auto_sel;
+    else if (!strcmp(what, "lfosel")) *got = ui.lfo_sel;
     else if (!strcmp(what, "autostep")) *got = ui.auto_step;
     else if (!strncmp(what, "lock", 4) && what[4] >= '0' && what[4] <= '9')   /* lockS.I.P: a lock's value (-1 none) */
         *got = seq_lock_get(p, (uint32_t)arg2(what + 4, 0) % NSTEP, (uint32_t)arg2(what + 4, 1) % NINST,

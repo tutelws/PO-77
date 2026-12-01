@@ -1,0 +1,54 @@
+# LFO and AUTOMATION as folders: SELECT chooses one, it opens (the others shut to a line each), scrolled into sight
+wait 700
+tap SEL
+wait 30
+press LFO
+turn K1 10
+turn K2 20
+turn K3 5
+release LFO
+tap ENV
+press LFO
+turn K1 8
+turn K2 8
+release LFO
+wait 30
+expect nlfo 5
+tap LFO
+wait 600
+expect screen 5
+shot lfo_folders.png
+turn SELECT 3
+wait 600
+expect lfosel 3
+shot lfo_folders_3.png
+turn ALGO 2
+wait 30
+expect lfosel 3
+# automation: three lanes recorded
+tap HOME
+tap REC
+tapkey w0
+tapkey w4
+tapkey w8
+tapkey w12
+tap SEL
+tap PLAY
+wait 60
+turn K1 4
+wait 200
+turn K2 4
+wait 200
+turn K3 4
+wait 400
+tap PLAY
+tap REC
+key b0 down
+tap EDIT
+key b0 up
+wait 600
+expect autolanes 3
+shot auto_folders.png
+turn SELECT 2
+wait 600
+shot auto_folders_2.png

@@ -935,6 +935,57 @@ static void draw_pfx(void)
         foot(186, "SELECT: BLOCK   WHITE: DELETE ITS FX", "ALGO: MUTE BLOCK   EDIT HELD: PLAY");
 }
 
+/* ------------------------------------------------ folders (LFO, AUTOMATION) --- */
+/* As PERF FX SEQ's blocks: a list of folders, the chosen one opened (easing open while the others close to a line
+ * each), scrolled so that it is in sight however many there are */
+#define ACC_N 16
+#define ACC_SHUT 15.0f
+#define ACC_OPEN 80.0f
+typedef struct { float h[ACC_N]; } acc_t;
+static acc_t lfo_acc, auto_acc;
+
+static int acc_ease(acc_t *a, int n, int sel)   /* one step towards the chosen open; 1 while still moving */
+{
+    int r, moving = 0;
+    for (r = 0; r < n && r < ACC_N; r++) {
+        float want = r == sel ? ACC_OPEN : ACC_SHUT, d = want - a->h[r];
+        if (a->h[r] < 1.0f)
+            a->h[r] = ACC_SHUT;        /* (new: shut at first) */
+        if (d > 0.5f || d < -0.5f) {
+            a->h[r] += d * 0.45f;
+            moving = 1;
+        } else {
+            a->h[r] = want;
+        }
+    }
+    for (; r < ACC_N; r++)
+        a->h[r] = 0.0f;
+    return moving;
+}
+
+static int32_t acc_top(const acc_t *a, int n, int sel)   /* the scroll: the chosen (and the one before) in sight */
+{
+    int32_t total = 0, ys = 0, r, off;
+    for (r = 0; r < n && r < ACC_N; r++) {
+        if (r == sel)
+            ys = total;
+        total += (int32_t)(a->h[r] + 0.5f) + 3;
+    }
+    if (total <= 142)
+        return 0;
+    off = ys - (sel > 0 ? 18 : 0);
+    if (off > total - 142)
+        off = total - 142;
+    return off < 0 ? 0 : off;
+}
+
+static void acc_row(int32_t y, int32_t hh, int sel, uint16_t c)   /* a folder's frame: tinted when chosen */
+{
+    if (sel)
+        cv_rect(0, y, 240, hh, mix_rgb(c, C_BG, 0.1f));
+    cv_rect(0, y, 3, hh, sel ? c : mix_rgb(c, C_BG, 0.5f));
+}
+
 /* -------------------------------------------------------------- LFO --- */
 static void lfo_rate_text(uint32_t r, char *b)
 {
@@ -957,58 +1008,81 @@ static void lfo_rate_text(uint32_t r, char *b)
 static void draw_lfo(void)
 {
     static const char *const SHAPE[NSHAPE] = {"SINE", "TRI", "SAW UP", "SAW DN", "SQUARE", "S&H", "ENV"};
-    int idx[NLFO], n = lfo_list(idx), i, sel = ui.lfo_sel < n ? ui.lfo_sel : n - 1, first;
+    int idx[NLFO], n = lfo_list(idx), i, sel = ui.lfo_sel < n ? ui.lfo_sel : n - 1;
     char t[24], u[8];
     cv_begin(240, 144, C_BG);
     if (!n) {
         cv_text(10, 40, &FONT_B, "NO LFO HERE YET", C_GRAY);
         cv_text(10, 70, &FONT_XS, "HOLD LFO AND TURN A KNOB", C_DIM);
         cv_text(10, 86, &FONT_XS, "ON ENGINE / ENV / FX: ITS PARAMETER", C_DIM);
-        cv_text(10, 102, &FONT_XS, "GETS AN LFO. A STEP HELD: ON IT", C_DIM);
+        cv_text(10, 102, &FONT_XS, "GETS AN LFO; SELECT: THE VELOCITY'S", C_DIM);
     } else {
-        const lfo_t *l = &song.lfo[idx[sel]];
         uint8_t pv[NPARAM];
-        pinfo_t pi;
-        int32_t x, py = 0;
+        int32_t y;
         for (i = 0; i < NPARAM; i++)
             pv[i] = drum_param[ui.inst][i];
-        drum_pinfo(ui.inst, l->param, pv, &pi);
-        lfo_rate_text(l->rate, t);
-        card(0, "RATE", t, l->rate, 0);
-        card(1, "SHAPE", SHAPE[l->shape], (uint32_t)l->shape * 127u / (NSHAPE - 1u), 0);
-        pct_text(l->depth, t);
-        card(2, "DEPTH", t, l->depth, 0);
-        card(3, "TARGET", l->param == P_VELMOD ? "VEL" : pi.name, (uint32_t)(l->param > 11u ? 11u : l->param) * 127u / 11u, 0);
-        for (x = 0; x <= 110; x++) {   /* the shape */
-            float w = lfo_wave(l->shape, (float)x / 110.0f, (uint32_t)x / 14u);
-            int32_t y = 80 - (int32_t)(w * 16.0f);
-            if (x)
-                cv_line(8 + x - 1, py, 8 + x, y, KNOB_RGB[1]);
-            py = y;
-        }
-        first = sel > 3 ? sel - 3 : 0;  /* the list */
-        for (i = first; i < n && i < first + 4; i++) {
-            const lfo_t *q = &song.lfo[idx[i]];
-            int32_t y = 60 + (i - first) * 20;
-            drum_pinfo(ui.inst, q->param, pv, &pi);
-            t[0] = 0;
-            text_cat(t, pi.name);
-            cv_text(130, y, &FONT_XS, t, i == sel ? C_FG : C_GRAY);
-            t[0] = 0;
-            if (q->step == LFO_ALL)
-                text_cat(t, "ALL");
-            else {
-                text_cat(t, "S");
-                int_text(q->step + 1, u);
-                text_cat(t, u);
+        y = 2 - acc_top(&lfo_acc, n, sel);
+        for (i = 0; i < n && i < ACC_N; i++) {   /* a folder an LFO: its target and reach; opened, its wave and four */
+            const lfo_t *l = &song.lfo[idx[i]];
+            int32_t hh = (int32_t)(lfo_acc.h[i] + 0.5f), x, py = 0;
+            pinfo_t pi;
+            if (y + hh > 0 && y < 144) {
+                acc_row(y, hh, i == sel, KNOB_RGB[1]);
+                drum_pinfo(ui.inst, l->param, pv, &pi);
+                t[0] = 0;
+                text_cat(t, l->param == P_VELMOD ? "VELOCITY" : pi.name);
+                if (y >= 0 && y < 132)
+                    cv_text(9, y + 1, &FONT_T, t, i == sel ? C_FG : C_GRAY);
+                t[0] = 0;
+                if (l->step == LFO_ALL) {
+                    text_cat(t, "ALL STEPS");
+                } else {
+                    text_cat(t, "STEP ");
+                    int_text(l->step + 1, u);
+                    text_cat(t, u);
+                }
+                if (y >= 0 && y < 132)
+                    cv_text(96, y + 1, &FONT_T, t, i == sel ? KNOB_RGB[2] : C_DIM);
+                if (hh < 60) {         /* shut: its shape and rate on its line */
+                    t[0] = 0;
+                    text_cat(t, SHAPE[l->shape]);
+                    text_cat(t, " ");
+                    lfo_rate_text(l->rate, u);
+                    text_cat(t, u);
+                    if (y >= 0 && y < 132)
+                        cv_text(236 - text_w(&FONT_T, t), y + 1, &FONT_T, t, C_DIM);
+                } else {               /* open: the wave, and RATE SHAPE DEPTH TARGET in the knobs' colours */
+                    int32_t mid = y + 44, amp = (int32_t)(4 + l->depth * 18u / 127u);
+                    static const char *const LBL[4] = {"RATE", "SHAPE", "DEPTH", "TARGET"};
+                    cv_rect(10, mid, 116, 1, C_LINE);
+                    for (x = 0; x <= 116; x++) {
+                        float w = lfo_wave(l->shape, (float)x / 58.0f - (float)(x / 58), (uint32_t)x / 14u);
+                        int32_t wy = mid - (int32_t)(w * (float)amp);
+                        if (x && wy > y + 14 && py > y + 14)
+                            cv_line(10 + x - 1, py, 10 + x, wy, KNOB_RGB[1]);
+                        py = wy;
+                    }
+                    for (x = 0; x < 4; x++) {
+                        int32_t ly = y + 17 + x * 15;
+                        t[0] = 0;
+                        if (x == 0)
+                            lfo_rate_text(l->rate, t);
+                        else if (x == 1)
+                            text_cat(t, SHAPE[l->shape]);
+                        else if (x == 2)
+                            pct_text(l->depth, t);
+                        else
+                            text_cat(t, l->param == P_VELMOD ? "VEL" : pi.name);
+                        cv_text(138, ly, &FONT_T, LBL[x], KNOB_RGB[x]);
+                        cv_text(186, ly, &FONT_T, t, C_FG);
+                    }
+                }
             }
-            cv_text(200, y, &FONT_XS, t, i == sel ? KNOB_RGB[2] : C_DIM);
-            if (i == sel)
-                cv_rect(124, y + 2, 3, 10, C_ON);
+            y += hh + 3;
         }
     }
     cv_blit(0, 34);
-    foot(186, "ALGO: CHOOSE   K1-K4: EDIT", "OCT-: DELETE   LFO HELD + KNOB OR SELECT: ADD");
+    foot(186, "SELECT: CHOOSE   K1-K4: EDIT", "OCT-: DELETE   LFO HELD + KNOB: ADD");
 }
 
 /* ------------------------------------------------------- AUTOMATION --- */
@@ -1029,7 +1103,7 @@ static void draw_auto(void)
 {
     const pattern_t *p = shown();
     uint8_t prm[NLOCKP];
-    int n = auto_list(prm), sel = ui.auto_sel < n ? ui.auto_sel : n - 1, i, first;
+    int n = auto_list(prm), sel = ui.auto_sel < n ? ui.auto_sel : n - 1, i;
     char t[24], u[8];
     cv_begin(240, 144, C_BG);
     if (!n) {
@@ -1038,59 +1112,69 @@ static void draw_auto(void)
         cv_text(10, 80, &FONT_XS, "INSTRUMENT (ENGINE / ENV / FX, SENDS):", C_DIM);
         cv_text(10, 96, &FONT_XS, "IT IS WRITTEN ON THE STEPS AS THEY PLAY", C_DIM);
     } else {
-        uint32_t a = prm[sel], s, base = (uint32_t)auto_base(a), st = ui.auto_step % NSTEP;
-        uint16_t c = a >= P_SEND0 ? KNOB_RGB[(a - P_SEND0) & 3u] : KNOB_RGB[(a / 4u) & 3u];
-        int32_t by = 96 - (int32_t)(base * 40u / 127u), v = seq_lock_get(p, st, ui.inst, a);
-        {                              /* the cards: the step's value, the lane's target */
-            uint8_t pv[NPARAM];
-            pinfo_t pi;
-            uint32_t j, w = v >= 0 ? (uint32_t)v : base;
-            for (j = 0; j < NPARAM; j++)
-                pv[j] = drum_param[ui.inst][j];
-            t[0] = 0;
-            if (a < NPARAM) {
-                pv[a] = (uint8_t)w;
-                drum_pinfo(ui.inst, a, pv, &pi);
-                pinfo_text(&pi, w, t);
-            } else {
-                pct_text(w, t);
-            }
-            if (v < 0)
-                text_cat(t, " KIT");
-            card(0, "VALUE", t, w, 0);
-            card(1, "TARGET", auto_name(a), a * 127u / (NLOCKP - 1u), 0);
-            t[0] = 0;
-            text_cat(t, "STEP ");
-            int_text((int32_t)st + 1, u);
-            text_cat(t, u);
-            cv_text(124, 8, &FONT_XS, t, C_FG);
-        }
-        for (s = 0; s < NSTEP; s++) {  /* the lane: each step's value, the kit's as a line; the chosen step framed */
-            int32_t x = 8 + (int32_t)s * 14, w = seq_lock_get(p, s, ui.inst, a);
-            if (w >= 0) {
-                int32_t h = 2 + w * 38 / 127;
-                cv_rect(x, 96 - h, 11, h, s == st ? C_FG : c);
-            } else {
-                cv_rect(x, by, 11, 1, s == st ? C_FG : s % 4u ? C_LINE : C_DIM);
-            }
-            if (s == st)
-                cv_rect(x, 98, 11, 2, C_FG);
-            if (play.playing && s == play.step)
-                cv_rect(x, 101, 11, 2, C_HIT);
-        }
-        first = sel > 1 ? sel - 1 : 0; /* the list */
-        for (i = first; i < n && i < first + 3; i++) {
-            int32_t y = 106 + (i - first) * 13, cnt = 0;
+        uint32_t st = ui.auto_step % NSTEP, s;
+        int32_t y = 2 - acc_top(&auto_acc, n, sel);
+        for (i = 0; i < n && i < ACC_N; i++) {   /* a folder a lane: its name and steps; opened, its values */
+            uint32_t a = prm[i], base = (uint32_t)auto_base(a);
+            uint16_t c = a >= P_SEND0 ? KNOB_RGB[(a - P_SEND0) & 3u] : KNOB_RGB[(a / 4u) & 3u];
+            int32_t hh = (int32_t)(auto_acc.h[i] + 0.5f), cnt = 0;
             for (s = 0; s < NSTEP; s++)
-                cnt += seq_lock_get(p, s, ui.inst, prm[i]) >= 0;
-            cv_text(16, y, &FONT_T, auto_name(prm[i]), i == sel ? C_FG : C_GRAY);
-            t[0] = 0;
-            int_text(cnt, u);
-            text_cat(t, u);
-            text_cat(t, cnt == 1 ? " STEP" : " STEPS");
-            cv_text(150, y, &FONT_T, t, i == sel ? c : C_DIM);
-            if (i == sel)
-                cv_rect(8, y + 2, 3, 9, C_ON);
+                cnt += seq_lock_get(p, s, ui.inst, a) >= 0;
+            if (y + hh > 0 && y < 144) {
+                acc_row(y, hh, i == sel, c);
+                if (y >= 0 && y < 132) {
+                    cv_text(9, y + 1, &FONT_T, auto_name(a), i == sel ? C_FG : C_GRAY);
+                    t[0] = 0;
+                    int_text(cnt, u);
+                    text_cat(t, u);
+                    text_cat(t, cnt == 1 ? " STEP" : " STEPS");
+                    cv_text(236 - text_w(&FONT_T, t), y + 1, &FONT_T, t, i == sel ? c : C_DIM);
+                }
+                if (hh < 60) {         /* shut: its steps as small marks on its line */
+                    for (s = 0; s < NSTEP && y >= 0 && y < 132; s++)
+                        if (seq_lock_get(p, s, ui.inst, a) >= 0)
+                            cv_rect(96 + (int32_t)s * 5, y + 5, 3, 4, mix_rgb(c, C_BG, 0.6f));
+                } else {               /* open: the chosen step and its value, the lane as bars, the kit's a line */
+                    int32_t v = seq_lock_get(p, st, ui.inst, a), by = y + 72 - (int32_t)(base * 40u / 127u);
+                    uint32_t w = v >= 0 ? (uint32_t)v : base;
+                    t[0] = 0;
+                    text_cat(t, "STEP ");
+                    int_text((int32_t)st + 1, u);
+                    text_cat(t, u);
+                    cv_text(9, y + 16, &FONT_T, t, C_FG);
+                    t[0] = 0;
+                    if (a < NPARAM) {
+                        uint8_t pv[NPARAM];
+                        pinfo_t pi;
+                        uint32_t j;
+                        for (j = 0; j < NPARAM; j++)
+                            pv[j] = drum_param[ui.inst][j];
+                        pv[a] = (uint8_t)w;
+                        drum_pinfo(ui.inst, a, pv, &pi);
+                        pinfo_text(&pi, w, t);
+                    } else {
+                        pct_text(w, t);
+                    }
+                    if (v < 0)
+                        text_cat(t, " (KIT)");
+                    cv_text(60, y + 16, &FONT_T, "VALUE", KNOB_RGB[0]);
+                    cv_text(100, y + 16, &FONT_T, t, C_FG);
+                    for (s = 0; s < NSTEP; s++) {
+                        int32_t x = 8 + (int32_t)s * 14, q = seq_lock_get(p, s, ui.inst, a);
+                        if (q >= 0) {
+                            int32_t h = 2 + q * 38 / 127;
+                            cv_rect(x, y + 72 - h, 11, h, s == st ? C_FG : c);
+                        } else {
+                            cv_rect(x, by, 11, 1, s == st ? C_FG : s % 4u ? C_LINE : C_DIM);
+                        }
+                        if (s == st)
+                            cv_rect(x, y + 74, 11, 2, C_FG);
+                        if (play.playing && s == play.step)
+                            cv_rect(x, y + 77, 11, 2, C_HIT);
+                    }
+                }
+            }
+            y += hh + 3;
         }
     }
     cv_blit(0, 34);
@@ -1368,16 +1452,29 @@ void app_frame(void)
         if (ui.redraw || ui.redraw_page || moved)
             bottom_dots();
     } else if (scr == SCR_AUTO) {
+        uint8_t prm[NLOCKP];
+        int opening = 0, n = auto_list(prm);
         if (ui.redraw)
             header("AUTOMATION", KNOB_RGB[0]);
-        if (ui.redraw || ui.redraw_page || moved)
+        if (now - ui.anim_at >= 33u) { /* (a folder opening: a frame every 33 ms until it is open) */
+            opening = acc_ease(&auto_acc, n, ui.auto_sel < n ? ui.auto_sel : n - 1);
+            if (opening || ui.redraw_page)
+                ui.anim_at = now;
+        }
+        if (ui.redraw || ui.redraw_page || moved || opening)
             draw_auto();
         if (ui.redraw || ui.redraw_page || moved)
             bottom_dots();
     } else if (scr == SCR_LFO) {
+        int idx[NLFO], opening = 0, n = lfo_list(idx);
         if (ui.redraw)
             header("LFO", KNOB_RGB[1]);
-        if (ui.redraw || ui.redraw_page)
+        if (now - ui.anim_at >= 33u) {
+            opening = acc_ease(&lfo_acc, n, ui.lfo_sel < n ? ui.lfo_sel : n - 1);
+            if (opening || ui.redraw_page)
+                ui.anim_at = now;
+        }
+        if (ui.redraw || ui.redraw_page || opening)
             draw_lfo();
         if (ui.redraw || ui.redraw_page || moved)
             bottom_dots();
