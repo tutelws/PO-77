@@ -66,6 +66,11 @@ typedef struct {
     uint8_t swing;                     /* 50 .. 75 (% of a pair of steps given to the first) */
     uint8_t chain_len;                 /* 1 .. 16 */
     uint8_t chain[NPAT];
+    /* REC SETUP (REC held: docs/design/block-0-controls.md 0.14), kept with the project */
+    uint8_t rec_q;                     /* QUANTIZE 0 .. 100 % (100: on the grid) */
+    uint8_t rec_w;                     /* WINDOW 0 .. 50 % of a step: hits within it written as played */
+    uint8_t rec_cnt;                   /* COUNT-IN: 0 off, 1 or 2 bars */
+    uint8_t rec_click;                 /* CLICK: 0 off, 1 .. 101 its level + 1 */
     lfo_t lfo[NLFO];
     pattern_t pat[NPAT];
 } song_t;
@@ -99,6 +104,12 @@ extern volatile uint16_t seq_audition;  /* (pattern << 4 | step) + 1: the step p
 /* live recording: where a hit now lands (pattern, step), rounded to the nearest step; 1 if it rounded forward (the
  * step's own hit is then skipped once: it has just sounded) */
 void seq_quantize(uint32_t *pat, uint32_t *step, int *ahead);
+/* the count-in: bars of clicks before the play starts (seq_start then); 0 stops it. Left: steps still to count */
+void seq_count_in(uint32_t bars);
+extern volatile uint16_t seq_count_left;
+/* the metronome: the click's level while the play runs (0 none; the UI sets it: REC on and CLICK set), and during
+ * a count-in */
+extern volatile uint8_t seq_click_lvl, seq_count_lvl;
 void seq_skip_once(uint32_t inst, uint32_t pat, uint32_t step);
 /* parameter locks of a pattern */
 int seq_lock_get(const pattern_t *p, uint32_t step, uint32_t inst, uint32_t param);   /* -1 none */

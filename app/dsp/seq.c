@@ -37,6 +37,10 @@ void seq_defaults(void)
         ((uint8_t *)&song)[i] = 0;
     song.bpm = 120;
     song.swing = 50;
+    song.rec_q = 100;
+    song.rec_w = 0;
+    song.rec_cnt = 0;
+    song.rec_click = 61;
     song.chain_len = 1;
     song.chain[0] = 0;
     play.pat = 0;
@@ -110,6 +114,24 @@ int8_t seq_edit = -1;
 volatile uint16_t seq_audition;
 uint32_t seq_shown(void) { return seq_edit >= 0 ? (uint32_t)seq_edit : play.pat; }
 
+volatile uint16_t seq_count_left;
+volatile uint8_t seq_click_lvl, seq_count_lvl;
+static float cpos;                     /* the count-in's place in its step (samples) */
+
+static void click_at(uint32_t step, uint32_t lvl)   /* the metronome on the quarters, the bar's first higher */
+{
+    if (lvl && (step & 3u) == 0u)
+        drum_click(step == 0u, (float)lvl * 0.01f);
+}
+
+void seq_count_in(uint32_t bars)
+{
+    seq_count_left = (uint16_t)(bars * NSTEP);
+    cpos = 0.0f;
+    if (bars)
+        click_at(0, seq_count_lvl);
+}
+
 void seq_start(void)
 {
     uint32_t i;
@@ -131,6 +153,8 @@ void seq_start(void)
     play.pass++;
     load_step_fx();
     play.playing = 1;
+    seq_count_left = 0;
+    click_at(0, seq_click_lvl);
 }
 
 void seq_stop(void)
@@ -398,7 +422,11 @@ static void next_step(void)
     play.pass++;
 }
 
-static void step_begins(void) { load_step_fx(); }
+static void step_begins(void)
+{
+    load_step_fx();
+    click_at(play.step, seq_click_lvl);
+}
 
 void seq_block(uint32_t frames)
 {
@@ -421,6 +449,20 @@ void seq_block(uint32_t frames)
             r->left--;
             r->every *= r->accel;
             r->wait += r->every;
+        }
+    }
+    if (seq_count_left && !play.playing) {   /* the count-in: its clicks, then the play from the start */
+        float len = SR * 60.0f / ((float)song.bpm * 4.0f);
+        cpos += left;
+        while (cpos >= len && seq_count_left) {
+            cpos -= len;
+            if (--seq_count_left == 0u) {
+                seq_start();
+                spos = cpos;
+                left = 0.0f;
+            } else {
+                click_at((NSTEP - seq_count_left % NSTEP) % NSTEP, seq_count_lvl);
+            }
         }
     }
     if (!play.playing)

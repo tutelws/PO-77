@@ -25,6 +25,9 @@ static struct {
     uint8_t inst;                      /* the instrument chosen (lit on its black key) */
     uint8_t screen, page;
     uint8_t arp, rec, seq_mode;
+    uint8_t rec_down, rec_was, rec_used;   /* REC held: since when, REC before it, turned a knob or played */
+    uint32_t rec_at;
+    uint8_t count_shown;               /* the count-in's beat last said */
     int8_t octave;                     /* ARP's octave, -2 .. +2 */
     int8_t semis[NINST];               /* each instrument's last note in ARP: step entry uses it */
     int8_t arp_key;                    /* the key ARP played last (-1 none) */
@@ -287,6 +290,60 @@ static void copy_pattern(void)         /* SEQ + OCT+: into the first empty one, 
     app_say("COPIED", t);
 }
 
+/* REC SETUP: how far off the step a live hit was (-50 .. +50 % of a step), kept as played within WINDOW, else
+ * pulled toward the grid by QUANTIZE (100 %: onto it) */
+static int32_t rec_offset(int ahead)
+{
+    int32_t dv = (int32_t)((ahead ? play.frac - 1.0f : play.frac) * 100.0f + (ahead ? -0.5f : 0.5f));
+    dv = clamp(dv, -50, 50);
+    if (dv <= (int32_t)song.rec_w && dv >= -(int32_t)song.rec_w)
+        return dv;
+    return dv * (100 - (int32_t)song.rec_q) / 100;
+}
+
+static const char *const REC_CNT_NAME[3] = {"OFF", "1 BAR", "2 BARS"};
+
+static void rec_setup_knob(uint32_t k, int32_t d, int32_t f)   /* REC held: K1 QUANTIZE, K2 WINDOW, K3 COUNT-IN,
+                                                                * K4 CLICK (OFF, then its level) */
+{
+    ui.rec_used = 1;
+    switch (k) {
+    case 0:
+        song.rec_q = (uint8_t)clamp(((int32_t)song.rec_q / 5 + f) * 5, 0, 100);
+        say_int("QUANTIZE", song.rec_q, "%");
+        break;
+    case 1:
+        song.rec_w = (uint8_t)clamp(((int32_t)song.rec_w / 5 + f) * 5, 0, 50);
+        if (song.rec_w >= 50u)
+            app_say("WINDOW", "50% ALL");
+        else
+            say_int("WINDOW", song.rec_w, "%");
+        break;
+    case 2:
+        song.rec_cnt = (uint8_t)clamp((int32_t)song.rec_cnt + (d > 0 ? 1 : -1), 0, 2);
+        app_say("COUNT-IN", REC_CNT_NAME[song.rec_cnt]);
+        break;
+    default:
+        song.rec_click = (uint8_t)(song.rec_click == 0u ? (f > 0 ? 1 : 0) :   /* (OFF, then 0 .. 100 %) */
+                                   clamp(((int32_t)song.rec_click - 1) / 5 * 5 + 5 * f + 1, 0, 101));
+        if (song.rec_click)
+            say_int("CLICK", song.rec_click - 1, "%");
+        else
+            app_say("CLICK", "OFF");
+        break;
+    }
+    ui.redraw = 1;
+}
+
+static int is_black(uint32_t k)
+{
+    uint32_t i;
+    for (i = 0; i < NINST; i++)
+        if (BLACK[i] == k)
+            return 1;
+    return 0;
+}
+
 /* a hit played live while REC records: onto the nearest step (a new pass of a pattern is a new take) */
 static void take_mark(uint32_t pat, int next_pass)   /* the first write of a take keeps the pattern for UNDO */
 {
@@ -308,7 +365,7 @@ static void live_record(uint32_t inst)
     n->flags = N_ON;
     n->vel = drum_in_vel[inst];        /* (IN VEL, baked) */
     n->pitch = ui.semis[inst];
-    n->micro = 0;
+    n->micro = (int8_t)rec_offset(ahead);
     n->roll = 0;
     if (ahead)
         seq_skip_once(inst, pat, step);
@@ -927,7 +984,7 @@ static void lights(void)
         bb |= 1u << B_SEQ | 1u << B_EDIT | 1u << B_OCTDN | 1u << B_OCTUP;
     if (ui.arp)
         bb |= 1u << B_ARP;
-    if (ui.rec)
+    if (ui.rec && !(seq_count_left && blink))   /* (blinking while counting in) */
         bb |= 1u << B_REC;
     if (ui.screen == SCR_SEQ)          /* (SEQ lit on its screen only) */
         bb |= 1u << B_SEQ;
@@ -1564,14 +1621,31 @@ static void input(void)
     if (press >> B_PLAY & 1u) {
         if (play.playing)
             seq_stop();
+        else if (seq_count_left)       /* (counting in: PLAY again stops it) */
+            seq_count_in(0);
+        else if (ui.rec && song.rec_cnt)   /* REC on, COUNT-IN set: the count first */
+            seq_count_in(song.rec_cnt);
         else
             seq_start();
         take_key = 0xFFFFFFFFu;
         ui.redraw = 1;
     }
-    if (press >> B_REC & 1u) {
-        ui.rec = (uint8_t)!ui.rec;     /* (the screen stays: REC only says the sequence may change) */
+    if (press >> B_REC & 1u) {         /* REC down: recording while it is held (a tap toggles, as it is let go;
+                                        * held, REC SETUP on the knobs and REC on after: block 0, 0.14) */
+        ui.rec_down = 1;
+        ui.rec_was = ui.rec;
+        ui.rec_used = 0;
+        ui.rec_at = plat_ms();
+        ui.rec = 1;                    /* (the screen stays: REC only says the sequence may change) */
         take_key = 0xFFFFFFFFu;
+        ui.redraw = 1;
+    }
+    if (rel >> B_REC & 1u) {
+        ui.rec_down = 0;
+        if (!ui.rec_used && plat_ms() - ui.rec_at < 300u)
+            ui.rec = (uint8_t)!ui.rec_was;   /* tapped: toggled */
+        else
+            ui.rec = 1;                /* held: on (a hold never turns recording off) */
         ui.redraw = 1;
     }
     if (press >> B_ARP & 1u) {
@@ -1609,6 +1683,16 @@ static void input(void)
             continue;
         if (btn >> B_OCTDN & 1u)
             ui.octdn_used = 1;
+        if (ui.rec_down && !play.playing && (ui.arp || is_black(k)) && !(btn >> B_SEQ & 1u) &&
+            !(btn >> B_EDIT & 1u)) {   /* quick start: REC held, stopped, a key played: the play and the recording
+                                        * from that moment, the hit on step 1, exactly on the grid (no count-in) */
+            if (seq_count_left)
+                seq_count_in(0);
+            seq_start();
+            ui.rec_used = 1;
+            take_key = 0xFFFFFFFFu;
+            ui.redraw = 1;
+        }
         if (ui.arp && !(btn >> B_SEQ & 1u) && !(btn >> B_EDIT & 1u)) {   /* ARP: chromatic from C4 */
             ui.semis[ui.inst] = (int8_t)((int32_t)k - KEY_C4 + 12 * ui.octave);
             ui.arp_key = (int8_t)k;
@@ -1819,6 +1903,10 @@ static void input(void)
         f = fast(EN_K1 + (int)k, d);   /* (a range goes by f, a list by d) */
         if (btn >> B_HOME & 1u)
             ui.home_used = 1;
+        if (ui.rec_down) {             /* REC held: REC SETUP's (any screen) */
+            rec_setup_knob(k, d, f);
+            continue;
+        }
         if (btn >> B_LFO & 1u) {       /* LFO held: an LFO on the parameter (elsewhere the knob as usual) */
             ui.lfo_used = 1;
             if (lfo_ok()) {
@@ -1883,6 +1971,17 @@ static void input(void)
     if (ui.keys != keys)
         ui.redraw_page = 1;
     ui.keys = keys;
+    seq_click_lvl = (uint8_t)(ui.rec && song.rec_click ? song.rec_click - 1u : 0u);   /* the metronome: REC on */
+    seq_count_lvl = (uint8_t)(song.rec_click ? song.rec_click - 1u : 60u);   /* (counting in: heard even OFF) */
+    if (seq_count_left) {              /* counting in: the beats left, counted down on the screen */
+        uint8_t beats = (uint8_t)((seq_count_left + 3u) / 4u);
+        if (beats != ui.count_shown) {
+            ui.count_shown = beats;
+            say_int("COUNT-IN", beats, 0);
+        }
+    } else {
+        ui.count_shown = 0;
+    }
     lights();
 }
 
@@ -1927,6 +2026,13 @@ int app_expect(const char *what, int *got)
     else if (!strncmp(what, "bparam", 6)) *got = drum_param[I_BASS][atoi(what + 6) % NPARAM];
     else if (!strncmp(what, "pitch", 5)) *got = p->n[arg2(what + 5, 0) % NSTEP][arg2(what + 5, 1) % NINST].pitch;
     else if (!strcmp(what, "rec")) *got = ui.rec;
+    else if (!strcmp(what, "recq")) *got = song.rec_q;
+    else if (!strcmp(what, "recw")) *got = song.rec_w;
+    else if (!strcmp(what, "reccnt")) *got = song.rec_cnt;
+    else if (!strcmp(what, "recclick")) *got = song.rec_click;
+    else if (!strcmp(what, "counting")) *got = seq_count_left;
+    else if (!strncmp(what, "micro", 5)) *got = p->n[arg2(what + 5, 0) % NSTEP][arg2(what + 5, 1) % NINST].micro;
+    else if (!strncmp(what, "stepon", 6)) *got = (p->n[arg2(what + 6, 0) % NSTEP][arg2(what + 6, 1) % NINST].flags & N_ON) ? 1 : 0;
     else if (!strcmp(what, "seqmode")) *got = ui.seq_mode;
     else if (!strcmp(what, "selstep")) *got = ui.sel_step;
     else if (!strcmp(what, "selmask")) *got = ui.sel_mask;

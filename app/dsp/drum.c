@@ -351,6 +351,14 @@ void drum_trigger(uint32_t inst, float vel, float semis)
     fx_hit(inst, vel);
 }
 
+static float click_ph, click_inc, click_amp;
+void drum_click(int accent, float level)
+{
+    click_ph = 0.0f;
+    click_inc = (accent ? 1568.0f : 1047.0f) / SR;   /* G6 the bar's first, C6 the others */
+    click_amp = 0.45f * fm_clampf(level, 0.0f, 1.0f) * (accent ? 1.0f : 0.7f);
+}
+
 void drum_render(int32_t *lr, uint32_t n, uint32_t master_q12)
 {
     float buf[CB], dry[CB], side[CB];
@@ -418,8 +426,15 @@ void drum_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         fx_master(dry, side, CB);      /* the global effects, the performance effects */
         for (k = 0; k < CB; k++) {
             gain_now += (gain - gain_now) * 0.004f;   /* MASTER glides: no step at a block's edge */
-            lr[2 * (done + k)] = (int32_t)(fm_tanhf(dry[k] + side[k]) * gain_now);
-            lr[2 * (done + k) + 1] = (int32_t)(fm_tanhf(dry[k] - side[k]) * gain_now);
+            float c = 0.0f;
+            if (click_amp > 0.0005f) { /* the click: after MASTER's effects, at MASTER's level */
+                click_ph += click_inc;
+                click_ph -= (float)(int)click_ph;
+                c = fm_sin_turns(click_ph) * click_amp;
+                click_amp *= 0.99849f; /* (15 ms) */
+            }
+            lr[2 * (done + k)] = (int32_t)(fm_tanhf(dry[k] + side[k] + c) * gain_now);
+            lr[2 * (done + k) + 1] = (int32_t)(fm_tanhf(dry[k] - side[k] + c) * gain_now);
         }
     }
 }

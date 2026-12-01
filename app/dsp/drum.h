@@ -111,6 +111,9 @@ int drum_has_algo(uint32_t inst);
 /* an LFO's target past the twelve: the velocity (every hit of the instrument, the keys' and the steps'); the LFOs'
  * sum on it, -127 .. 127 (lfo.c), added to each hit's velocity as it starts */
 #define P_VELMOD NPARAM
+
+/* the metronome's click (seq.c), straight to the output after MASTER: no send, no effect, never recorded */
+void drum_click(int accent, float level);
 extern volatile int16_t drum_vmod[NINST];
 /* its names for the ENGINE page, at ALGO's value v: the three algorithms, and the three modes of v's (0: none) */
 int drum_algo_names(uint32_t inst, uint32_t v, const char *const **algos, const char *const **modes);

@@ -1,0 +1,87 @@
+# REC SETUP (block 0, 0.14): REC held, its panel over the screen, K1-K4 its settings; let go, REC on. A tap
+# toggles. Quick start: REC held, stopped, a black key: the play and the recording from that moment, on step 1
+wait 700
+expect recq 100
+expect recw 0
+expect reccnt 0
+expect recclick 61
+tap REC
+wait 30
+expect rec 1
+tap REC
+wait 30
+expect rec 0
+press REC
+wait 400
+shot rec_setup.png
+turn K1 -4
+turn K2 2
+turn K3 1
+turn K4 -2
+wait 30
+expect recq 80
+expect recw 10
+expect reccnt 1
+expect recclick 51
+release REC
+wait 30
+expect rec 1
+tap SEL
+wait 30
+press REC
+wait 400
+shot rec_setup_page.png
+release REC
+wait 30
+expect rec 1
+tap HOME
+wait 30
+tap REC
+wait 30
+expect rec 0
+# quick start: stopped, REC held + the kick: playing, recording, the kick on step 1, offset 0
+press REC
+wait 50
+tapkey b0
+wait 30
+expect playing 1
+expect rec 1
+expect stepon0.0 1
+expect micro0.0 0
+release REC
+wait 30
+expect rec 1
+tap PLAY
+wait 30
+expect playing 0
+# the count-in: REC on, COUNT-IN 1 bar: PLAY counts 4 beats first, then plays
+tap PLAY
+wait 30
+expect playing 0
+shot count_in.png
+wait 2400
+expect playing 1
+tap PLAY
+wait 30
+# QUANTIZE 0 %: a hit is written as played (its offset kept)
+press REC
+turn K1 -20
+release REC
+wait 30
+expect recq 0
+tap PLAY
+wait 2300
+wait 70
+tapkey b2
+wait 30
+tap PLAY
+wait 30
+expect stepon4.2 1
+expect micro4.2 -40
+# the click: REC on and playing, the metronome heard (CLICK 50 %)
+tap PLAY
+wait 30
+wav click.wav
+wait 1100
+wavstop
+tap PLAY

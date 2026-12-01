@@ -71,10 +71,68 @@ static int hold_hint(hint_t *h)
     }
 }
 
+static int rec_panel_on(void)          /* REC held: REC SETUP over the screen (after a moment, or once used) */
+{
+    return ui.rec_down && !dlg.id && (ui.rec_used || plat_ms() - ui.rec_at >= HINT_AFTER);
+}
+
 static uint32_t hint_id(void)
 {
     hint_t h;
+    if (rec_panel_on())
+        return 7;
     return hold_hint(&h) ? h.id : 0;
+}
+
+/* REC SETUP (REC held): over the screen one is on, under the header, its four knobs as bars in their colours, WINDOW
+ * as a bracket around a step (inside left alone, outside pulled by QUANTIZE); let go, REC is on */
+static void draw_rec_setup(void)
+{
+    static const char *const CNT[3] = {"OFF", "1 BAR", "2 BARS"};
+    char v[4][12];
+    const char *lab[4] = {"QUANT", "WINDOW", "COUNT", "CLICK"};
+    int32_t bar[4], k, hh = 96, red = (int32_t)RGB(255, 70, 70);
+    int_text(song.rec_q, v[0]);
+    text_cat(v[0], "%");
+    int_text(song.rec_w, v[1]);
+    text_cat(v[1], song.rec_w >= 50u ? "% ALL" : "%");
+    v[2][0] = 0;
+    text_cat(v[2], CNT[song.rec_cnt > 2u ? 2u : song.rec_cnt]);
+    if (song.rec_click) {
+        int_text(song.rec_click - 1, v[3]);
+        text_cat(v[3], "%");
+    } else {
+        v[3][0] = 0;
+        text_cat(v[3], "OFF");
+    }
+    bar[0] = song.rec_q * 127 / 100;
+    bar[1] = song.rec_w * 127 / 50;
+    bar[2] = song.rec_cnt * 127 / 2;
+    bar[3] = song.rec_click ? (song.rec_click - 1) * 127 / 100 : 0;
+    cv_begin(240, (uint32_t)hh, C_BG);
+    cv_rect(0, 0, 240, hh, mix_rgb((uint16_t)red, C_BG, 0.12f));
+    cv_rect(0, 0, 4, hh, (uint16_t)red);
+    cv_text(12, 2, &FONT_B, "REC SETUP", (uint16_t)red);
+    for (k = 0; k < 4; k++) {
+        int32_t x = 12 + k * 57;
+        cv_text(x, 23, &FONT_T, lab[k], KNOB_RGB[k]);
+        cv_text(x, 34, &FONT_B, v[k], C_FG);
+        cv_rect(x, 52, 50, 3, C_LINE);
+        cv_rect(x, 52, bar[k] * 50 / 127, 3, KNOB_RGB[k]);
+    }
+    {                                  /* WINDOW: a step and its bracket (left alone inside, pulled outside) */
+        int32_t cx = 120, half = 40, w = (int32_t)song.rec_w * half / 50;
+        cv_rect(cx - half, 66, 2 * half, 1, C_LINE);
+        cv_rect(cx - 1, 61, 2, 11, C_FG);
+        cv_rect(cx - w, 62, 1, 9, KNOB_RGB[1]);
+        cv_rect(cx + w, 62, 1, 9, KNOB_RGB[1]);
+        cv_rect(cx - w, 62, 2 * w + 1, 1, KNOB_RGB[1]);
+    }
+    cv_text(12, 80, &FONT_XS, play.playing ? "KEYS RECORD   LET GO: REC ON" :
+            ui.arp ? "ANY KEY: START   LET GO: REC ON" : "BLACK KEY: START   LET GO: REC ON",
+            mix_rgb(C_FG, C_DIM, 0.3f));
+    cv_rect(0, hh - 1, 240, 1, (uint16_t)red);
+    cv_blit(0, 30);
 }
 
 static void draw_hint(void)            /* over whatever screen it is, under the header */
@@ -1282,7 +1340,9 @@ void app_frame(void)
             header(head_right ? head_right : "", head_c);
         }
     }
-    if (scr != 0x80u)                  /* a held button's hint (drawn last: on top) */
+    if (scr != 0x80u && rec_panel_on())   /* REC held: REC SETUP (drawn last: on top) */
+        draw_rec_setup();
+    else if (scr != 0x80u)             /* a held button's hint (drawn last: on top) */
         draw_hint();
     ui.redraw = ui.redraw_page = 0;
 }

@@ -229,6 +229,16 @@ static uint32_t ser_project(void)      /* the project into blob (after the head'
         n = put(n, stash_pack, sizeof stash_pack);
         n = put(n, stash, sizeof stash);
     }
+    {                                  /* REC SETUP (after the stash: an older firmware never reads it) */
+        static const uint8_t tag[2] = {'R', 'S'};
+        uint8_t r[4];
+        r[0] = song.rec_q;
+        r[1] = song.rec_w;
+        r[2] = song.rec_cnt;
+        r[3] = song.rec_click;
+        n = put(n, tag, 2);
+        n = put(n, r, 4);
+    }
     return n;
 }
 
@@ -350,6 +360,15 @@ static int de_project(const uint8_t *d, uint32_t len, uint32_t ver, uint32_t pac
         n += 2u;
         GET(stash_pack, sizeof stash_pack);
         GET(stash, sizeof stash);
+    }
+    if (n + 6u <= len && d[n] == 'R' && d[n + 1u] == 'S') {   /* REC SETUP (else seq_defaults': 100 %, 0, OFF, 60 %) */
+        uint8_t r[4];
+        n += 2u;
+        GET(r, 4);
+        song.rec_q = (uint8_t)(r[0] > 100u ? 100u : r[0]);
+        song.rec_w = (uint8_t)(r[1] > 50u ? 50u : r[1]);
+        song.rec_cnt = (uint8_t)(r[2] > 2u ? 2u : r[2]);
+        song.rec_click = (uint8_t)(r[3] > 101u ? 101u : r[3]);
     }
 #undef GET
     if (ver < 4u)                      /* ... and its LFOs */
