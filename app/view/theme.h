@@ -48,7 +48,7 @@ typedef struct {
     /* HOME: the stage, rows 30..206 (the status and the steps drawn on it by the theme); called a band at a time */
     void (*home)(const look_t *l, uint32_t now);
     void (*engine)(const anim_t *a);    /* the ENGINE / FX pages' animation, in the panel */
-    /* an engine with ALGO (the PERFACE pack's): in the ENGINE panel, the three algorithms along its top (a chosen,
+    /* an engine with ALGO (the PERK pack's): in the ENGINE panel, the three algorithms along its top (a chosen,
      * the ALGORITHM encoder's) and the three modes along its bottom (m chosen, SELECT's) */
     void (*algo)(int32_t x, int32_t y, int32_t w, int32_t h, const char *const *algos, uint32_t a,
                  const char *const *modes, uint32_t m);

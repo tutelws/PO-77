@@ -24,11 +24,11 @@ for t in known:
 PY
 cmp -s app/build/po77_themes.h.new app/build/po77_themes.h 2>/dev/null && rm app/build/po77_themes.h.new ||
     mv app/build/po77_themes.h.new app/build/po77_themes.h
-# the sound pack in the build: PO77_SOUND="classic" (the default) or "perface" (one of them: app/sound/packs/), into
+# the sound pack in the build: PO77_SOUND="classic" (the default) or "perk" (one of them: app/sound/packs/), into
 # app/build/po77_sound.h (app/dsp/drum.c)
 python3 - "${PO77_SOUND:-classic}" > app/build/po77_sound.h.new <<'PY'
 import sys
-known = ["classic", "perface"]
+known = ["classic", "perk"]
 want = sys.argv[1].strip().lower()
 if want not in known:
     sys.exit(f"PO77_SOUND: {want or 'none'}? (one of {', '.join(known)})")

@@ -8,9 +8,9 @@
  * never reused), its name in build.sh's and tools/release.py's lists, its card in app/site/install_app.js. */
 #pragma once
 #include "classic.h"
-#include "perface.h"
+#include "perk.h"
 
 /* P(NAME, number kept in the saves, the name on the screen) */
 #define SOUND_PACKS(P) \
     P(CLASSIC, 0, "CLASSIC") \
-    P(PERFACE, 1, "PERFACE")
+    P(PERK, 1, "PERK")

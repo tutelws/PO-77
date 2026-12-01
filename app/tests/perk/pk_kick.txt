@@ -1,4 +1,4 @@
-# PERFACE: KICK is PF KICK (sound/engines/pf_kick.c). ALGO on K4 of its ENGINE page, a detent each of the nine;
+# PERK: KICK is PK KICK (sound/engines/pk_kick.c). ALGO on K4 of its ENGINE page, a detent each of the nine;
 # ALGORITHM steps the algorithm, SELECT the mode, there; elsewhere SELECT is still the velocity
 wait 700
 expect inst 0
@@ -31,63 +31,63 @@ turn K4 -5
 wait 40
 expect param3 7
 # every one of the nine, heard
-wav pf_kick_0.wav
+wav pk_kick_0.wav
 tapkey b0
 wait 700
 wavstop
 expect hits0 1
 turn K4 1
 wait 40
-wav pf_kick_1.wav
+wav pk_kick_1.wav
 tapkey b0
 wait 700
 wavstop
 expect hits0 2
 turn K4 1
 wait 40
-wav pf_kick_2.wav
+wav pk_kick_2.wav
 tapkey b0
 wait 700
 wavstop
 expect hits0 3
 turn K4 1
 wait 40
-wav pf_kick_3.wav
+wav pk_kick_3.wav
 tapkey b0
 wait 700
 wavstop
 expect hits0 4
 turn K4 1
 wait 40
-wav pf_kick_4.wav
+wav pk_kick_4.wav
 tapkey b0
 wait 700
 wavstop
 expect hits0 5
 turn K4 1
 wait 40
-wav pf_kick_5.wav
+wav pk_kick_5.wav
 tapkey b0
 wait 700
 wavstop
 expect hits0 6
 turn K4 1
 wait 40
-wav pf_kick_6.wav
+wav pk_kick_6.wav
 tapkey b0
 wait 700
 wavstop
 expect hits0 7
 turn K4 1
 wait 40
-wav pf_kick_7.wav
+wav pk_kick_7.wav
 tapkey b0
 wait 700
 wavstop
 expect hits0 8
 turn K4 1
 wait 40
-wav pf_kick_8.wav
+wav pk_kick_8.wav
 tapkey b0
 wait 700
 wavstop
@@ -129,7 +129,7 @@ turn K4 2
 wait 30
 tapkey b0
 wait 90
-shot pf_t0_engine.png
+shot pk_t0_engine.png
 press HOME
 turn SELECT 1
 release HOME
@@ -138,7 +138,7 @@ tap SEL
 wait 30
 tapkey b0
 wait 90
-shot pf_t1_engine.png
+shot pk_t1_engine.png
 press HOME
 turn SELECT 1
 release HOME
@@ -147,11 +147,11 @@ tap SEL
 wait 30
 tapkey b0
 wait 90
-shot pf_t2_engine.png
+shot pk_t2_engine.png
 turn ALGO 1
 wait 30
 turn SELECT 1
 wait 30
 tapkey b0
 wait 90
-shot pf_t2_engine_b.png
+shot pk_t2_engine_b.png

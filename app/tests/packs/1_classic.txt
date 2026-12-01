@@ -1,5 +1,5 @@
 # sound packs, step 1 (CLASSIC's firmware): KICK's TUNE and CLICK turned, a CLAP knob too, kept as kit 1 and
-# loaded again; the work saves itself. Then 2_perface.txt under PERFACE's (tools/test_packs.sh)
+# loaded again; the work saves itself. Then 2_perk.txt under PERK's (tools/test_packs.sh)
 wait 700
 tapkey b0
 tap SEL

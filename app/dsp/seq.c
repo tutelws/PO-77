@@ -277,7 +277,7 @@ static void perf_roll(uint32_t inst, float vel, float semis, float len)
 {
     const volatile pfx_t *r = pfx_active(ROW_ROLL);
     static const uint8_t RATE[5] = {2, 3, 4, 6, 8}, RATE3[3] = {3, 6, 12};
-    uint32_t cnt = r->fx == PF_ROLL3 ? RATE3[r->v[0] * 3u / 128u] : RATE[r->v[0] * 5u / 128u];
+    uint32_t cnt = r->fx == PK_ROLL3 ? RATE3[r->v[0] * 3u / 128u] : RATE[r->v[0] * 5u / 128u];
     roll_t *q = &rolls[inst];
     q->left = (uint8_t)(cnt - 1u);
     q->every = len / (float)cnt;
@@ -306,7 +306,7 @@ static void load_step_fx(void)         /* the playing step's recorded Performanc
         }
     }
     src_step = play.step;
-    if (pfx_active(ROW_CHAOS)->fx == PF_SHUFFLE) {   /* SHUFFLE: now and then another step's hits */
+    if (pfx_active(ROW_CHAOS)->fx == PK_SHUFFLE) {   /* SHUFFLE: now and then another step's hits */
         rnd = rnd * 1664525u + 1013904223u;
         if ((rnd >> 25) < pfx_active(ROW_CHAOS)->v[0])
             src_step = (uint8_t)((rnd >> 8) % NSTEP);
@@ -337,7 +337,7 @@ static void fire_window(float from, float n, float len)
             }
         }
     }
-    rolling = r->fx == PF_ROLL || r->fx == PF_ROLL3;
+    rolling = r->fx == PK_ROLL || r->fx == PK_ROLL3;
     if (rolling != roll_was) {
         roll_was = (uint8_t)rolling;
         ramp_vel = ramp_semis = 0.0f;

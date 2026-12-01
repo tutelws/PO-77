@@ -1,14 +1,14 @@
 /* PO-77's own part of the web installer (fm1.toml install_app; fm1-base web/installer.html APP): the sound pack
    (one of them: radio buttons) and boxes for the themes to build in. Every pairing has its package beside the full
    one (tools/release.py): po-77-X.Y.fwsc is CLASSIC with all three themes, po-77-X.Y-constellation-lamplight.fwsc two
-   of them, po-77-X.Y-perface.fwsc PERFACE with all three... A choice changed loads that package in the page's place;
+   of them, po-77-X.Y-perk.fwsc PERK with all three... A choice changed loads that package in the page's place;
    Install waits for it. At least one theme stays ticked. */
 (() => {
   const THEMES = [["constellation", "CONSTELLATION", "Black and colour; the instruments as stars"],
                   ["lamplight", "LAMPLIGHT", "A dark room lit by what you play"],
                   ["cyber", "CYBER", "Red and cyan, cut corners; all eleven on one stage"]];
   const SOUNDS = [["classic", "CLASSIC", "PO-77's own eleven: membrane kick, 808, tom, clap, snare, hats, cymbal, lo-fi, riser, bass"],
-                  ["perface", "PERFACE", "Heavier drum voices: folded, wavetable, resonant and complex kick, tom, snare and hats; the rest CLASSIC's"]];
+                  ["perk", "PERK", "Heavier drum voices: folded, wavetable, resonant and complex kick, tom, snare and hats; the rest CLASSIC's"]];
   const go = $("go");
   const snd = document.createElement("fieldset");
   snd.className = "thpick sndpick";

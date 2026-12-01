@@ -1,4 +1,4 @@
-# PERFACE: every engine's nine, heard (KICK b0, TOM b2, SNARE b4, C.HAT b5, O.HAT b6): ALGO to the first, then
+# PERK: every engine's nine, heard (KICK b0, TOM b2, SNARE b4, C.HAT b5, O.HAT b6): ALGO to the first, then
 # a detent at a time; and each one's ENGINE page
 wait 700
 tapkey b0
@@ -6,56 +6,56 @@ tap SEL
 wait 30
 turn K4 -9
 wait 30
-wav pf_kick_0.wav
+wav pk_kick_0.wav
 tapkey b0
 wait 800
 wavstop
 turn K4 1
 wait 30
-wav pf_kick_1.wav
+wav pk_kick_1.wav
 tapkey b0
 wait 800
 wavstop
 turn K4 1
 wait 30
-wav pf_kick_2.wav
+wav pk_kick_2.wav
 tapkey b0
 wait 800
 wavstop
 turn K4 1
 wait 30
-wav pf_kick_3.wav
+wav pk_kick_3.wav
 tapkey b0
 wait 800
 wavstop
 turn K4 1
 wait 30
-wav pf_kick_4.wav
+wav pk_kick_4.wav
 tapkey b0
 wait 800
 wavstop
-shot pf_kick_engine.png
+shot pk_kick_engine.png
 turn K4 1
 wait 30
-wav pf_kick_5.wav
-tapkey b0
-wait 800
-wavstop
-turn K4 1
-wait 30
-wav pf_kick_6.wav
+wav pk_kick_5.wav
 tapkey b0
 wait 800
 wavstop
 turn K4 1
 wait 30
-wav pf_kick_7.wav
+wav pk_kick_6.wav
 tapkey b0
 wait 800
 wavstop
 turn K4 1
 wait 30
-wav pf_kick_8.wav
+wav pk_kick_7.wav
+tapkey b0
+wait 800
+wavstop
+turn K4 1
+wait 30
+wav pk_kick_8.wav
 tapkey b0
 wait 800
 wavstop
@@ -68,56 +68,56 @@ tap SEL
 wait 30
 turn K4 -9
 wait 30
-wav pf_tom_0.wav
+wav pk_tom_0.wav
 tapkey b2
 wait 1200
 wavstop
 turn K4 1
 wait 30
-wav pf_tom_1.wav
+wav pk_tom_1.wav
 tapkey b2
 wait 1200
 wavstop
 turn K4 1
 wait 30
-wav pf_tom_2.wav
+wav pk_tom_2.wav
 tapkey b2
 wait 1200
 wavstop
 turn K4 1
 wait 30
-wav pf_tom_3.wav
+wav pk_tom_3.wav
 tapkey b2
 wait 1200
 wavstop
 turn K4 1
 wait 30
-wav pf_tom_4.wav
+wav pk_tom_4.wav
 tapkey b2
 wait 1200
 wavstop
-shot pf_tom_engine.png
+shot pk_tom_engine.png
 turn K4 1
 wait 30
-wav pf_tom_5.wav
-tapkey b2
-wait 1200
-wavstop
-turn K4 1
-wait 30
-wav pf_tom_6.wav
+wav pk_tom_5.wav
 tapkey b2
 wait 1200
 wavstop
 turn K4 1
 wait 30
-wav pf_tom_7.wav
+wav pk_tom_6.wav
 tapkey b2
 wait 1200
 wavstop
 turn K4 1
 wait 30
-wav pf_tom_8.wav
+wav pk_tom_7.wav
+tapkey b2
+wait 1200
+wavstop
+turn K4 1
+wait 30
+wav pk_tom_8.wav
 tapkey b2
 wait 1200
 wavstop
@@ -130,56 +130,56 @@ tap SEL
 wait 30
 turn K4 -9
 wait 30
-wav pf_snare_0.wav
+wav pk_snare_0.wav
 tapkey b4
 wait 800
 wavstop
 turn K4 1
 wait 30
-wav pf_snare_1.wav
+wav pk_snare_1.wav
 tapkey b4
 wait 800
 wavstop
 turn K4 1
 wait 30
-wav pf_snare_2.wav
+wav pk_snare_2.wav
 tapkey b4
 wait 800
 wavstop
 turn K4 1
 wait 30
-wav pf_snare_3.wav
+wav pk_snare_3.wav
 tapkey b4
 wait 800
 wavstop
 turn K4 1
 wait 30
-wav pf_snare_4.wav
+wav pk_snare_4.wav
 tapkey b4
 wait 800
 wavstop
-shot pf_snare_engine.png
+shot pk_snare_engine.png
 turn K4 1
 wait 30
-wav pf_snare_5.wav
-tapkey b4
-wait 800
-wavstop
-turn K4 1
-wait 30
-wav pf_snare_6.wav
+wav pk_snare_5.wav
 tapkey b4
 wait 800
 wavstop
 turn K4 1
 wait 30
-wav pf_snare_7.wav
+wav pk_snare_6.wav
 tapkey b4
 wait 800
 wavstop
 turn K4 1
 wait 30
-wav pf_snare_8.wav
+wav pk_snare_7.wav
+tapkey b4
+wait 800
+wavstop
+turn K4 1
+wait 30
+wav pk_snare_8.wav
 tapkey b4
 wait 800
 wavstop
@@ -192,56 +192,56 @@ tap SEL
 wait 30
 turn K4 -9
 wait 30
-wav pf_chh_0.wav
+wav pk_chh_0.wav
 tapkey b5
 wait 800
 wavstop
 turn K4 1
 wait 30
-wav pf_chh_1.wav
+wav pk_chh_1.wav
 tapkey b5
 wait 800
 wavstop
 turn K4 1
 wait 30
-wav pf_chh_2.wav
+wav pk_chh_2.wav
 tapkey b5
 wait 800
 wavstop
 turn K4 1
 wait 30
-wav pf_chh_3.wav
+wav pk_chh_3.wav
 tapkey b5
 wait 800
 wavstop
 turn K4 1
 wait 30
-wav pf_chh_4.wav
+wav pk_chh_4.wav
 tapkey b5
 wait 800
 wavstop
-shot pf_chh_engine.png
+shot pk_chh_engine.png
 turn K4 1
 wait 30
-wav pf_chh_5.wav
-tapkey b5
-wait 800
-wavstop
-turn K4 1
-wait 30
-wav pf_chh_6.wav
+wav pk_chh_5.wav
 tapkey b5
 wait 800
 wavstop
 turn K4 1
 wait 30
-wav pf_chh_7.wav
+wav pk_chh_6.wav
 tapkey b5
 wait 800
 wavstop
 turn K4 1
 wait 30
-wav pf_chh_8.wav
+wav pk_chh_7.wav
+tapkey b5
+wait 800
+wavstop
+turn K4 1
+wait 30
+wav pk_chh_8.wav
 tapkey b5
 wait 800
 wavstop
@@ -254,56 +254,56 @@ tap SEL
 wait 30
 turn K4 -9
 wait 30
-wav pf_ohh_0.wav
+wav pk_ohh_0.wav
 tapkey b6
 wait 1200
 wavstop
 turn K4 1
 wait 30
-wav pf_ohh_1.wav
+wav pk_ohh_1.wav
 tapkey b6
 wait 1200
 wavstop
 turn K4 1
 wait 30
-wav pf_ohh_2.wav
+wav pk_ohh_2.wav
 tapkey b6
 wait 1200
 wavstop
 turn K4 1
 wait 30
-wav pf_ohh_3.wav
+wav pk_ohh_3.wav
 tapkey b6
 wait 1200
 wavstop
 turn K4 1
 wait 30
-wav pf_ohh_4.wav
+wav pk_ohh_4.wav
 tapkey b6
 wait 1200
 wavstop
-shot pf_ohh_engine.png
+shot pk_ohh_engine.png
 turn K4 1
 wait 30
-wav pf_ohh_5.wav
-tapkey b6
-wait 1200
-wavstop
-turn K4 1
-wait 30
-wav pf_ohh_6.wav
+wav pk_ohh_5.wav
 tapkey b6
 wait 1200
 wavstop
 turn K4 1
 wait 30
-wav pf_ohh_7.wav
+wav pk_ohh_6.wav
 tapkey b6
 wait 1200
 wavstop
 turn K4 1
 wait 30
-wav pf_ohh_8.wav
+wav pk_ohh_7.wav
+tapkey b6
+wait 1200
+wavstop
+turn K4 1
+wait 30
+wav pk_ohh_8.wav
 tapkey b6
 wait 1200
 wavstop

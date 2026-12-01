@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 tutelws */
-/* PF HAT: the PERFACE pack's C.HAT and O.HAT, after its reference's voice 4 (docs/design/sound-packs.md). Three
+/* PK HAT: the PERK pack's C.HAT and O.HAT, after its reference's voice 4 (docs/design/sound-packs.md). Three
  * algorithms of three modes each, one knob (ALGO; ALGORITHM and SELECT on the ENGINE page):
  *   NOISE   WHITE: white noise (the one-shots: flat from 1 to 16 kHz), TONE tilting it dark to bright around TUNE;
  *           PULSE: a pulse stack at TUNE's pitch (measured: a saw's harmonics exactly, a square's at half width),
@@ -18,11 +18,11 @@ typedef struct {
     float tune, p1, att_s, decay_s, hold_s, k_shape, start_s;
     float a1, a2, a3, k;               /* the band-pass (NOISE's tilt, METAL's COLOR, BRIGHT's band) */
     float hp_k;                        /* the high-pass under it */
-} pf_hat_ctl_t;
-ENG_CTL_FITS(pf_hat_ctl_t);
+} pk_hat_ctl_t;
+ENG_CTL_FITS(pk_hat_ctl_t);
 
 enum { PH_NOISE, PH_METAL, PH_BRIGHT };
-static const char *const PF_HAT_ALGO[9] = {"NOISE 1", "NOISE 2", "NOISE 3", "METAL 1", "METAL 2", "METAL 3",
+static const char *const PK_HAT_ALGO[9] = {"NOISE 1", "NOISE 2", "NOISE 3", "METAL 1", "METAL 2", "METAL 3",
                                            "BRIGHT 1", "BRIGHT 2", "BRIGHT 3"};
 static const float PH_RATIO[3][6] = {
     {1.0f, 1.483f, 1.800f, 2.546f, 2.630f, 3.897f},   /* 808: its six squares */
@@ -36,7 +36,7 @@ static float ph_decay(uint32_t inst, uint32_t v)
 }
 static float ph_attack(uint32_t v) { float a = u7(v); return 0.3f * a * a; }
 
-static void pf_hat_pinfo(uint32_t inst, uint32_t p, const uint8_t *pv, pinfo_t *o)
+static void pk_hat_pinfo(uint32_t inst, uint32_t p, const uint8_t *pv, pinfo_t *o)
 {
     uint32_t v = pv[p], idx = algo_index(pv[P_ALGO]), a = idx / 3u;
     if (p == 0) {
@@ -48,15 +48,15 @@ static void pf_hat_pinfo(uint32_t inst, uint32_t p, const uint8_t *pv, pinfo_t *
         if (a == PH_METAL) { o->kind = K_HZ; o->val = rexp(3000.0f, 14000.0f, u7(v)); }
     }
     else if (p == 2) { o->kind = K_TIME; o->val = ph_attack(v); }
-    else if (p == P_ALGO) { o->kind = K_ALGO; o->val = (float)idx; o->text = PF_HAT_ALGO[idx]; }
+    else if (p == P_ALGO) { o->kind = K_ALGO; o->val = (float)idx; o->text = PK_HAT_ALGO[idx]; }
     else if (p == 4) { o->kind = K_TIME; o->val = ph_decay(inst, v); }
     else if (p == 5) { o->kind = K_TIME; o->val = 0.2f * u7(v); }
     else if (p == 7) { o->kind = K_ONOFF; o->val = v >= 64u ? 1.0f : 0.0f; }
 }
 
-static void pf_hat_decode(uint32_t i, ctl_t *cc)
+static void pk_hat_decode(uint32_t i, ctl_t *cc)
 {
-    pf_hat_ctl_t *c = ENG_CTL(pf_hat_ctl_t, cc);
+    pk_hat_ctl_t *c = ENG_CTL(pk_hat_ctl_t, cc);
     uint32_t idx = algo_index(PV(P_ALGO));
     float fc;
     c->algo = (int)(idx / 3u);
@@ -72,38 +72,38 @@ static void pf_hat_decode(uint32_t i, ctl_t *cc)
         c->tune = c->mode == 1 ? rexp(100.0f, 2000.0f, PF(0)) : rexp(1000.0f, 14000.0f, PF(0));
         fc = c->mode == 2 ? c->tune * 0.5f : c->tune;
         c->k = c->mode == 2 ? 0.25f : 1.2f;
-        c->hp_k = pf_k1(c->mode == 1 ? 60.0f : 300.0f);
+        c->hp_k = pk_k1(c->mode == 1 ? 60.0f : 300.0f);
     } else if (c->algo == PH_METAL) {
         c->tune = rexp(0.5f, 4.0f, PF(0));
         fc = rexp(3000.0f, 14000.0f, c->p1);
         c->k = 1.0f;
-        c->hp_k = pf_k1(2000.0f);
+        c->hp_k = pk_k1(2000.0f);
     } else {
         c->tune = rexp(0.5f, 4.0f, PF(0));
         fc = c->mode == 2 ? 7300.0f : 9000.0f;
         c->k = c->mode == 2 ? 0.3f : 1.4f;
-        c->hp_k = pf_k1(6000.0f);
+        c->hp_k = pk_k1(6000.0f);
         c->start_s = c->p1 * 0.5f * c->decay_s;
     }
     svf_coef(fc, c->k, &c->a1, &c->a2, &c->a3);
 }
 
-static float pf_hat_freq(uint32_t i, const ctl_t *cc)
+static float pk_hat_freq(uint32_t i, const ctl_t *cc)
 {
-    const pf_hat_ctl_t *c = ENG_CTL(const pf_hat_ctl_t, cc);
+    const pk_hat_ctl_t *c = ENG_CTL(const pk_hat_ctl_t, cc);
     (void)i;
     return c->algo == PH_NOISE ? (c->mode == 1 ? c->tune : 1.0f) : 205.3f * c->tune;
 }
 
-static void pf_hat_block(voice_t *v, const ctl_t *cc, float *buf)
+static void pk_hat_block(voice_t *v, const ctl_t *cc, float *buf)
 {
-    const pf_hat_ctl_t *c = ENG_CTL(const pf_hat_ctl_t, cc);
+    const pk_hat_ctl_t *c = ENG_CTL(const pk_hat_ctl_t, cc);
     float t1 = (float)(v->t + CB) / SR + c->start_s, lvl = v->vel * (0.3f + 0.7f * v->vel), e1, de, e = v->amp;
     float inc[6], b1 = 0.0f, b2 = 0.0f, b3 = 0.0f, r1 = 0.0f, r2 = 0.0f, r3 = 0.0f;
     uint32_t k, j;
     float th = t1 - c->att_s;          /* (HOLD: the top kept a while after the attack) */
     e1 = th > 0.0f && th < c->hold_s ? 1.0f :
-         pf_env(th > c->hold_s ? t1 - c->hold_s : t1, c->att_s, c->decay_s, c->k_shape);
+         pk_env(th > c->hold_s ? t1 - c->hold_s : t1, c->att_s, c->decay_s, c->k_shape);
     e1 *= lvl;
     if (v->t == 0u && c->start_s > 0.0f)
         e = e1;                        /* (START: no rise from nothing) */
@@ -127,8 +127,8 @@ static void pf_hat_block(voice_t *v, const ctl_t *cc, float *buf)
                 float dt = v->f_cur / SR;
                 v->ph[0] += dt;
                 v->ph[0] -= (float)(int)v->ph[0];
-                y = pf_sawsq(v->ph[0], dt, c->p1) * 0.6f;
-                y -= pf_lp1(&v->z3, y, c->hp_k);
+                y = pk_sawsq(v->ph[0], dt, c->p1) * 0.6f;
+                y -= pk_lp1(&v->z3, y, c->hp_k);
             } else if (c->mode == 2) { /* ROOM */
                 lp = svf(n, &v->z1, &v->z2, b1, b2, b3, &bp);
                 y = bp * 0.9f;
@@ -138,7 +138,7 @@ static void pf_hat_block(voice_t *v, const ctl_t *cc, float *buf)
             } else {                   /* WHITE: tilted, dark (TONE left) to bright (right) */
                 lp = svf(n, &v->z1, &v->z2, c->a1, c->a2, c->a3, &bp);
                 y = c->p1 < 0.5f ? lp + (bp - lp) * c->p1 * 2.0f : bp + (n - lp - bp - bp) * (c->p1 - 0.5f) * 2.0f;
-                y -= pf_lp1(&v->z3, y, c->hp_k);
+                y -= pk_lp1(&v->z3, y, c->hp_k);
             }
         } else {                       /* METAL, BRIGHT: the squares */
             float sq = 0.0f;
@@ -151,7 +151,7 @@ static void pf_hat_block(voice_t *v, const ctl_t *cc, float *buf)
             if (c->algo == PH_BRIGHT)
                 sq = c->mode == 0 ? 0.6f * sq + 0.4f * n : c->mode == 1 ? 0.9f * sq + 0.1f * n : 0.75f * sq + 0.25f * n;
             (void)svf(sq, &v->z1, &v->z2, c->a1, c->a2, c->a3, &bp);
-            y = bp - pf_lp1(&v->z3, bp, c->hp_k);
+            y = bp - pk_lp1(&v->z3, bp, c->hp_k);
             y *= c->algo == PH_BRIGHT ? 9.0f : 2.2f;   /* (BRIGHT: most of it is under its 6 kHz) */
         }
         buf[k] += y * e * v->fade;
@@ -166,21 +166,21 @@ static void pf_hat_block(voice_t *v, const ctl_t *cc, float *buf)
         v->on = 0;
 }
 
-static float pf_hat_shape(uint32_t inst, const uint8_t *pv, float t, float *pitch, float *span)
+static float pk_hat_shape(uint32_t inst, const uint8_t *pv, float t, float *pitch, float *span)
 {
     float at = ph_attack(pv[2]), ho = 0.2f * u7(pv[5]), d = ph_decay(inst, pv[4]);
     (void)pitch;
     *span = at + ho + d * 1.2f;
     if (t > at && t < at + ho)
         return 1.0f;
-    return pf_env(t > at + ho ? t - ho : t, at, d, 1.0f + 2.0f * u7(pv[6]));
+    return pk_env(t > at + ho ? t - ho : t, at, d, 1.0f + 2.0f * u7(pv[6]));
 }
 
-#define LOOK_PF_HAT ENG_METAL
-ENGINE_DEF ENGINE_PF_HAT = {
-    "PF HAT", LOOK_PF_HAT, ENGF_ALGO, P_DRIVE,
+#define LOOK_PK_HAT ENG_METAL
+ENGINE_DEF ENGINE_PK_HAT = {
+    "PK HAT", LOOK_PK_HAT, ENGF_ALGO, P_DRIVE,
     {"TUNE", "TONE", "ATTACK", "ALGO", "DECAY", "HOLD", "CURVE", "CHOKE", "FILTER", "RESO", "DRIVE", "CHORUS"},
-    pf_hat_pinfo, pf_hat_decode, pf_hat_freq, 0, pf_hat_block, pf_hat_shape,
+    pk_hat_pinfo, pk_hat_decode, pk_hat_freq, 0, pk_hat_block, pk_hat_shape,
     {"NOISE", "METAL", "BRIGHT"},
     {"WHITE", "PULSE", "ROOM", "808", "BELL", "CLANG", "AIRY", "SHIMMER", "RING"},
 };

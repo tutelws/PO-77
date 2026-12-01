@@ -15,10 +15,10 @@
 #include "../sound/engines/metal.c"
 #include "../sound/engines/riser.c"
 #include "../sound/engines/bass.c"
-#include "../sound/engines/pf_common.c"
-#include "../sound/engines/pf_drum.c"
-#include "../sound/engines/pf_snare.c"
-#include "../sound/engines/pf_hat.c"
+#include "../sound/engines/pk_common.c"
+#include "../sound/engines/pk_drum.c"
+#include "../sound/engines/pk_snare.c"
+#include "../sound/engines/pk_hat.c"
 
 /* the pack in this build (build.sh PO77_SOUND writes app/build/po77_sound.h; without it, CLASSIC) */
 #include "../sound/packs/packs.h"

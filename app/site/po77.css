@@ -166,7 +166,7 @@ body.po77.inst input[type=file]::file-selector-button { font: 700 13px/1 "Rajdha
 .thpick label.th:has(input:checked) img { filter: none; }
 .thpick .opts.two { grid-template-columns: repeat(2, 1fr); }   /* the sound packs: one of them */
 .thpick label.th.snd { min-height: 96px; } .thpick label.th.snd strong { margin-top: 2px; }
-.thpick label.th.classic { --glow: #4096ff; } .thpick label.th.perface { --glow: #ff8a3c; }
+.thpick label.th.classic { --glow: #4096ff; } .thpick label.th.perk { --glow: #ff8a3c; }
 .thpick label.th.cyber { --glow: #ff4e48; } .thpick label.th.constellation { --glow: #4096ff; } .thpick label.th.lamplight { --glow: #ffc98a; }
 @media (max-width: 560px) { .thpick .opts { grid-template-columns: 1fr; } .thpick label.th { display: grid; grid-template-columns: 96px 1fr; grid-template-rows: auto 1fr; column-gap: 12px; } .thpick label.th img, .thpick label.th .swatch { grid-row: 1 / 3; } .thpick label.th strong { margin-top: 4px; } .thpick label.th input { top: 14px; bottom: auto; }
   .thpick .opts.two { grid-template-columns: 1fr; } .thpick label.th.snd { display: block; min-height: 0; } }

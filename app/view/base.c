@@ -424,31 +424,31 @@ static void look_now(look_t *l, uint32_t now)
                          *h = pfx_active(ROW_CHAOS);
     static uint32_t tape_from, sweep_from;
     memset(l, 0, sizeof *l);
-    l->pix = c->fx == PF_LORATE ? 4 : 0;                                   /* LO-RATE: fewer, bigger pixels */
-    l->crush = c->fx == PF_CRUSH;                                          /* CRUSH: fewer colours */
-    l->drive = c->fx == PF_DRIVE;                                          /* DRIVE: pushed into the hot colours */
-    l->throw_ = c->fx == PF_THROW;                                         /* THROW: echoes to the right */
-    l->dark = f->fx == PF_LP || f->fx == PF_LPSWEEP;                       /* LP: darker, every other row */
-    l->outline = f->fx == PF_HP || f->fx == PF_HPSWEEP;                    /* HP: the outlines only */
-    if (f->fx == PF_LPSWEEP || f->fx == PF_HPSWEEP) {
+    l->pix = c->fx == PK_LORATE ? 4 : 0;                                   /* LO-RATE: fewer, bigger pixels */
+    l->crush = c->fx == PK_CRUSH;                                          /* CRUSH: fewer colours */
+    l->drive = c->fx == PK_DRIVE;                                          /* DRIVE: pushed into the hot colours */
+    l->throw_ = c->fx == PK_THROW;                                         /* THROW: echoes to the right */
+    l->dark = f->fx == PK_LP || f->fx == PK_LPSWEEP;                       /* LP: darker, every other row */
+    l->outline = f->fx == PK_HP || f->fx == PK_HPSWEEP;                    /* HP: the outlines only */
+    if (f->fx == PK_LPSWEEP || f->fx == PK_HPSWEEP) {
         if (!sweep_from)
             sweep_from = now;
         l->sweep = fm_minf((float)(now - sweep_from) * 0.0008f, 1.0f);
     } else {
         sweep_from = 0;
     }
-    l->freeze = (r->fx == PF_REPEAT8) && ((now / 66u) & 1u);              /* REPEAT: the frame sticks */
-    l->roll = r->fx == PF_ROLL || r->fx == PF_ROLL3;                       /* ROLL: the middle band repeated */
-    l->shuffle = h->fx == PF_SHUFFLE;                                      /* SHUFFLE: tiles swapped */
-    l->feedback = h->fx == PF_FEEDBACK || r->fx == PF_ECHO;                /* FEEDBACK, ECHO: the picture under itself */
-    if (h->fx == PF_TAPESTOP) {                                            /* TAPE STOP: it sags and darkens */
+    l->freeze = (r->fx == PK_REPEAT8) && ((now / 66u) & 1u);              /* REPEAT: the frame sticks */
+    l->roll = r->fx == PK_ROLL || r->fx == PK_ROLL3;                       /* ROLL: the middle band repeated */
+    l->shuffle = h->fx == PK_SHUFFLE;                                      /* SHUFFLE: tiles swapped */
+    l->feedback = h->fx == PK_FEEDBACK || r->fx == PK_ECHO;                /* FEEDBACK, ECHO: the picture under itself */
+    if (h->fx == PK_TAPESTOP) {                                            /* TAPE STOP: it sags and darkens */
         if (!tape_from)
             tape_from = now;
         l->sag = fm_minf((float)(now - tape_from) * 0.0012f, 1.0f);
     } else {
         tape_from = 0;
     }
-    l->wob = h->fx == PF_WARBLE ? 7.0f : 0.0f;                             /* WARBLE: the rows swayed */
+    l->wob = h->fx == PK_WARBLE ? 7.0f : 0.0f;                             /* WARBLE: the rows swayed */
 }
 
 /* the FX on the band just drawn (the canvas: rows y0 .. y0+h-1 of the screen), before it is sent: each one the FM-1

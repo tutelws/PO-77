@@ -1198,7 +1198,7 @@ void app_frame(void)
             draw_home();
             for (i = 0; i < NINST; i++)    /* (TAPE STOP: the lights fade slower) */
                 ui.glow[i] = ui.glow[i] < 0.02f ? 0.0f :
-                             ui.glow[i] * (pfx_active(ROW_CHAOS)->fx == PF_TAPESTOP ? 0.95f : TH->fade);
+                             ui.glow[i] * (pfx_active(ROW_CHAOS)->fx == PK_TAPESTOP ? 0.95f : TH->fade);
         }
         if (ui.redraw)
             home_foot();

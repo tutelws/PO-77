@@ -100,7 +100,7 @@ void drum_pinfo(uint32_t inst, uint32_t p, const uint8_t *pv, pinfo_t *out);
 float drum_shape(uint32_t inst, const uint8_t *pv, float t, float *pitch, float *span);
 int model_of(uint32_t v);
 
-/* ALGO: an engine of three algorithms of three modes each (the PERFACE pack's) keeps them in one parameter, K4 of
+/* ALGO: an engine of three algorithms of three modes each (the PERK pack's) keeps them in one parameter, K4 of
  * its ENGINE page, lockable as any: nine choices, (algorithm * 3 + mode). The ALGORITHM encoder steps the algorithm,
  * SELECT the mode (on the ENGINE page) */
 #define P_ALGO 3u
