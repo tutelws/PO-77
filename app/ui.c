@@ -1766,11 +1766,13 @@ static void white_key(uint32_t s)
         return;
     }
     if ((ui.screen == SCR_VEL || ui.screen == SCR_PFX) && !(ui.btn >> B_OCTDN & 1u) && !(ui.btn >> B_SEQ & 1u)) {
-        ui.hold_step = (int8_t)s;      /* HUMANIZE: the step heard as it now is; PERF FX SEQ: its effect deleted as the
-                                        * key is let go. Either way held + EDIT: its STEP EDIT (REC changes nothing) */
-        ui.step_used = 0;
-        ui.sel_step = (int8_t)s;
-        step_pick_all(s);
+        ui.step_used = 0;              /* HUMANIZE: the step heard as it now is (held + EDIT: its STEP EDIT); PERF FX
+                                        * SEQ: the step's effect, opened or deleted (no STEP EDIT from there: 0.42.12) */
+        if (ui.screen == SCR_VEL) {
+            ui.hold_step = (int8_t)s;
+            ui.sel_step = (int8_t)s;
+            step_pick_all(s);
+        }
         if (ui.screen == SCR_VEL)
             listen_step(vg.pat, s);
         else if (ui.rec)               /* PERF FX SEQ: with REC its effect deleted (as the key is let go) */
@@ -1823,7 +1825,7 @@ static void home_step_up(uint32_t s)   /* a step let go (HOME and SEQ alike): no
 {
     if (ui.pfx_del >> s & 1u) {        /* (PERF FX SEQ: tapped, no EDIT meanwhile; another key down meanwhile too) */
         ui.pfx_del &= (uint16_t)~(1u << s);
-        if (!(ui.step_used && ui.hold_step == (int8_t)s) && ui.screen == SCR_PFX)
+        if (!ui.step_used && ui.screen == SCR_PFX)
             pfx_step_del(s);
     }
     if (ui.rec_off_step == (int8_t)s) {   /* (REC: the hit off, now, if the key was only tapped) */

@@ -61,11 +61,11 @@ wait 30
 tap EDIT
 wait 30
 expect screen 4
+# (PERF FX SEQ: a step held + EDIT opens no STEP EDIT there, 0.42.12: EDIT tapped goes back)
 key w4 down
 wait 30
 tap EDIT
 wait 30
 key w4 up
 wait 30
-expect screen 1
-expect page 3
+expect screen 0

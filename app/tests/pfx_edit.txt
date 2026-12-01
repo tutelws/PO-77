@@ -39,3 +39,9 @@ wait 30
 expect fxat2.0.0 0
 expect pfxedit -1
 tap REC
+# a step held and EDIT tapped there: no STEP EDIT; EDIT tapped there goes back where PERF FX SEQ was opened from
+key w1 down
+tap EDIT
+key w1 up
+wait 30
+expect screen 0
