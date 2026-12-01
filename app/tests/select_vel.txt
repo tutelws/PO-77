@@ -1,0 +1,44 @@
+# SELECT is the chosen instrument's velocity on HOME, SEQ, the instrument's pages and LFO; the header shows it
+# beside the name. On LFO, ALGORITHM chooses the LFO
+wait 700
+expect invel0 110
+turn SELECT 1
+wait 30
+expect invel0 111
+tap SEL
+wait 30
+turn SELECT 1
+wait 30
+expect invel0 112
+tap ENV
+wait 30
+turn SELECT -2
+wait 30
+expect invel0 110
+tap FX
+wait 30
+turn SELECT 3
+wait 2000
+expect invel0 113
+shot vel_header_fx.png
+press LFO
+turn K1 2
+release LFO
+wait 30
+tap LFO
+wait 30
+expect screen 5
+turn SELECT 1
+wait 30
+expect invel0 114
+turn ALGO 1
+wait 30
+tapkey b4
+wait 30
+turn SELECT -4
+wait 2000
+expect invel4 101
+shot vel_header_lfo.png
+tap HOME
+wait 2000
+shot vel_header_home.png

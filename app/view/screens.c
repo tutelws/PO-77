@@ -590,7 +590,7 @@ static void draw_page(void)
         inst_codes(6, 1);
     } else {
         cv_text(10, 8, &FONT_XS, ui.page == PG_STEP ? "SELECT / K1: OFFSET   K2-K4: EDIT" :
-                ui.page == PG_ENGINE && drum_has_algo(inst) ? "ALGORITHM: ALGO   SELECT: MODE" :
+                ui.page == PG_ENGINE && drum_has_algo(inst) ? "K4: ALGO (ALGORITHM + MODE)" :
                 "K1-K4: EDIT   BLACK KEYS: PLAY", C_DIM);
     }
     cv_blit(0, 178);
@@ -950,7 +950,7 @@ static void draw_lfo(void)
         }
     }
     cv_blit(0, 34);
-    foot(186, "SELECT: CHOOSE   K1-K4: EDIT", "OCT-: DELETE   LFO HELD + KNOB: ADD");
+    foot(186, "ALGO: CHOOSE   K1-K4: EDIT", "OCT-: DELETE   LFO HELD + KNOB: ADD");
 }
 
 /* ---------------------------------------------------------- VELOCITY --- */
@@ -1267,6 +1267,14 @@ void app_frame(void)
             step_dots(214);
     }
 
+    {                                  /* the velocity beside the name: the header again when it changes */
+        static uint8_t last_vel, last_vi = 0xFFu;
+        if ((drum_in_vel[ui.inst] != last_vel || ui.inst != last_vi) && scr != 0x80u && head_right &&
+            !ui.redraw && now >= ui.msg_until)
+            header(head_right, head_c);
+        last_vel = drum_in_vel[ui.inst];
+        last_vi = (uint8_t)ui.inst;
+    }
     if (ui.msg_blink && now < ui.msg_until && !ui.redraw) {   /* a locked knob's message: blinking */
         static uint32_t ph;
         if (now / 160u != ph) {

@@ -864,34 +864,6 @@ static void knob_param(uint32_t p, int32_t d)
     ui.redraw_page = 1;
 }
 
-/* ALGO on the encoders (an engine with nine: drum_has_algo): ALGORITHM steps the algorithm (its mode kept), SELECT
- * the mode (within its algorithm); as K4 does (a step held: its lock; the chosen instruments of the same engine) */
-static int on_algo_page(void)
-{
-    return ui.screen == SCR_PAGE && ui.page == PG_ENGINE && drum_has_algo(lead_inst());
-}
-
-static void algo_turn(int32_t da, int32_t dm)
-{
-    uint32_t m = edit_mask(), lead = lead_inst(), i;
-    for (i = 0; i < NINST; i++)
-        if ((m >> i & 1u) && drum_same_engine(i, lead)) {
-            int32_t idx = (int32_t)algo_index((uint32_t)param_now(i, P_ALGO));
-            int32_t a = clamp(idx / 3 + (da > 0 ? 1 : da < 0 ? -1 : 0), 0, 2);
-            int32_t mo = clamp(idx % 3 + (dm > 0 ? 1 : dm < 0 ? -1 : 0), 0, 2);
-            param_put(i, P_ALGO, (int32_t)algo_value((uint32_t)(a * 3 + mo)));
-        }
-    {
-        uint8_t pv[NPARAM];
-        pinfo_t pi;
-        for (i = 0; i < NPARAM; i++)
-            pv[i] = (uint8_t)param_now(lead, i);
-        drum_pinfo(lead, P_ALGO, pv, &pi);
-        app_say("ALGO", pi.text ? pi.text : "");
-    }
-    ui.redraw_page = 1;
-}
-
 static int step_has_hit(void)          /* STEP EDIT: the chosen step holds one of the chosen instruments */
 {
     uint32_t i;
@@ -1765,10 +1737,6 @@ static void input(void)
             uint8_t ids[NSLOT + 1];
             ui.br_proj = (uint8_t)clamp(ui.br_proj + d, 0, br_projects(ids));
             ui.redraw_page = 1;
-        } else if (ui.screen == SCR_LFO) {
-            int idx[NLFO], n = lfo_list(idx);
-            ui.lfo_sel = (uint8_t)clamp(ui.lfo_sel + d, 0, n > 0 ? n - 1 : 0);
-            ui.redraw_page = 1;
         } else if (ui.screen == SCR_GLO && ui.glo_page != G_COMP && ui.glo_page != G_MIX) {   /* the send: the
                                                                          * chosen instrument's, or those held */
             if (!held)
@@ -1783,9 +1751,6 @@ static void input(void)
             song.bpm = (uint8_t)clamp(song.bpm + f, 30, 250);
             say_int("BPM", song.bpm, 0);
         } else if (ui.screen == SCR_GLO) {    /* (COMP / DRIVE: none) */
-        } else if (on_algo_page() && !ui.arp) {   /* the ENGINE page of an engine with ALGO: its mode (a step
-                                         * held: the step's lock; the velocity stays on K4 of HOME / SEQ) */
-            algo_turn(0, d);
         } else if (ui.sel_step >= 0 && !ui.arp) {   /* a step held (or STEP EDIT's): its velocity, the chosen on it */
             knob_step(3, f);
             ui.step_used = 1;
@@ -1793,8 +1758,9 @@ static void input(void)
                 const step_t *n = &shown()->n[ui.sel_step][ui.inst];
                 say_int("VELOCITY", n->vel ? n->vel : drum_in_vel[ui.inst], " STEP");
             }
-        } else {                       /* anywhere else: the velocity keys and new steps are played with (the
-                                        * chosen instrument's, or the black keys held) */
+        } else {                       /* anywhere else (HOME, SEQ, the instrument's pages, LFO): the velocity
+                                        * keys and new steps are played with (the chosen instrument's, or the
+                                        * black keys held); the header shows it beside the name */
             if (!held)
                 held = 1u << ui.inst;
             for (i = 0; i < NINST; i++)
@@ -1815,8 +1781,10 @@ static void input(void)
         } else if (ui.screen == SCR_GLO && ui.glo_page == G_MIX) {   /* MIX: the swing (never recorded) */
             song.swing = (uint8_t)clamp(song.swing + d, 50, 75);
             say_int("SWING", song.swing, "%");
-        } else if (on_algo_page() && !ui.arp) {   /* the ENGINE page of an engine with ALGO: its algorithm */
-            algo_turn(d, 0);
+        } else if (ui.screen == SCR_LFO) {   /* LFO: which LFO (SELECT is the velocity there too) */
+            int idx[NLFO], n = lfo_list(idx);
+            ui.lfo_sel = (uint8_t)clamp(ui.lfo_sel + d, 0, n > 0 ? n - 1 : 0);
+            ui.redraw_page = 1;
         } else if (ui.screen != SCR_GLO) {
             say_where("SWING");
         }

@@ -235,6 +235,15 @@ static uint32_t fx_names(char *fx)      /* the effects sounding, "LP SWEEP ROLL+
     return n;
 }
 
+/* the chosen instrument's velocity (SELECT's, the black keys held: the first's), small: "V 112"; returns x after */
+static int32_t head_vel(int32_t x, int32_t y, uint16_t lc, uint16_t vc)
+{
+    char t[8];
+    int_text(drum_in_vel[ui.inst], t);
+    x = cv_text(x, y, &FONT_XS, "V", lc);
+    return cv_text(x + 3, y, &FONT_XS, t, vc);
+}
+
 static void def_header(const char *right, uint16_t right_c)
 {
     char t[24];
@@ -248,6 +257,7 @@ static void def_header(const char *right, uint16_t right_c)
         int_text(ui.inst + 1, t);
         x = cv_text(10, 7, &FONT_B, t, C_GRAY);
         x = cv_text(x + 6, 7, &FONT_B, INST_NAME[ui.inst], (shown()->mute >> ui.inst & 1u) ? C_DIM : C_FG);
+        x = head_vel(x + 7, 10, C_DIM, C_FG);   /* (SELECT's: the velocity, always beside the name) */
         if (shown()->mute >> ui.inst & 1u)
             x = cv_text(x + 6, 10, &FONT_XS, "MUTED", KNOB_RGB[3]);
         if (230 - text_w(&FONT_B, right) > x + 8)  /* (the title where it fits beside the name) */
