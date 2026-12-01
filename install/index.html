@@ -1123,7 +1123,7 @@ const log = (t) => {
   if (atEnd) el.scrollTop = el.scrollHeight;
 };
 let image = null, boot = null, res = null;
-const meta = {"version": "0.42.1", "product": "FM-1_69004201", "pkg": "../firmware/po-77-0.42.1.fwsc", "backup": false, "res": null, "boot": {"pkg": "../firmware/m-bootloader-2.4.fwsc", "version": "2.4", "sha256": "28fb1336dbff22882f545169d57afbb5a732eeb6268331aaa444f1c657b286d3"}};
+const meta = {"version": "0.42.2", "product": "FM-1_69004202", "pkg": "../firmware/po-77-0.42.2.fwsc", "backup": false, "res": null, "boot": {"pkg": "../firmware/m-bootloader-2.4.fwsc", "version": "2.4", "sha256": "28fb1336dbff22882f545169d57afbb5a732eeb6268331aaa444f1c657b286d3"}};
 /* the firmware's own steps around an install (its site's install_app script, or none): before(midi, ui) runs before
    anything is written, may ask (ui.ask) and returns its state, or false to stop there; after(midi, ui, state) once
    the new firmware has started (it waits for it itself). A failure in after is said, the install stays done */
@@ -1137,12 +1137,12 @@ const APP = /* PO-77's own part of the web installer (fm1.toml install_app; fm1-
                   ["lamplight", "LAMPLIGHT", "A dark room lit by what you play"],
                   ["cyber", "CYBER", "Red and cyan, cut corners; all eleven on one stage"]];
   const SOUNDS = [["classic", "CLASSIC", "PO-77's own eleven: membrane kick, 808, tom, clap, snare, hats, cymbal, lo-fi, riser, bass"],
-                  ["perk", "PERK", "Heavier drum voices: folded, wavetable, resonant and complex kick, tom, snare and hats; the rest CLASSIC's"]];
+                  ["perk", "PERK", "Starts with the heavier drum voices: folded, wavetable, resonant and complex kick, tom, snare and hats; the rest CLASSIC's"]];
   const go = $("go");
   const snd = document.createElement("fieldset");
   snd.className = "thpick sndpick";
   snd.innerHTML = "<legend>Sound</legend>" +
-    "<p class=\"small\">One sound pack per firmware. Projects and kits remember each pack's sounds: switch to another pack and back, and they return.</p>" +
+    "<p class=\"small\">The pack is the kit the firmware starts with: every firmware has all sixteen instruments, and ALGORITHM puts any of them in any slot. Projects and kits keep their own, whichever pack you install.</p>" +
     "<div class=\"opts two\">" + SOUNDS.map(([id, name, what], i) =>
       `<label class="th snd ${id}" for="snd_${id}"><input type="radio" name="sound" id="snd_${id}"${i ? "" : " checked"}>` +
       `<strong>${name}</strong><span>${what}</span></label>`).join("") +
