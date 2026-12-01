@@ -107,12 +107,6 @@ typedef struct {
     int trash;
 } metal_run_t;
 
-static inline __attribute__((always_inline)) float metal_sin(float ph)   /* fm_sin_turns, inline for RAM code */
-{
-    float x = ph - (float)(int32_t)(ph + 0.5f);   /* (ph >= 0: [-0.5, 0.5), as fm_sin_turns) */
-    return fm_sin_pi(x * FM_TWO_PI);
-}
-
 PLAT_RAM_CODE static void metal_run(voice_t *v, const metal_run_t *r, float *buf)
 {
     float ph[6], z1 = v->z1, z2 = v->z2, z3 = v->z3, fade = v->fade, fs = v->fade_step, e = r->e, hold = v->hold;
@@ -149,7 +143,7 @@ PLAT_RAM_CODE static void metal_run(voice_t *v, const metal_run_t *r, float *buf
                 ping += r->ring_inc;
                 if (ping >= 1.0f)
                     ping -= 1.0f;
-                y *= 1.0f - r->ring + r->ring * metal_sin(ping);
+                y *= 1.0f - r->ring + r->ring * eng_sin_turns(ping);
             }
         }
         buf[k] += y * 2.5f * e * r->lvl * fade;

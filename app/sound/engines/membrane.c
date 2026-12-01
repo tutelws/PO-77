@@ -91,43 +91,72 @@ static void membrane_at(const voice_t *v, const membrane_ctl_t *c, float t, floa
     *hz = v->f_cur * fm_exp2f(c->pamt_oct * velb * fm_expf(-t / c->ptime_s));
 }
 
-static void membrane_block(voice_t *v, const ctl_t *cc, float *buf)
+/* the per-sample part, from RAM (PLAT_RAM_CODE, out of the XIP cache's way: KICK, 808, TOM, the device showed them
+ * heavy too); it calls nothing */
+typedef struct {
+    float amp, damp, hz, dhz, cl, fold, body, w_imp, w_noise, w_ping;
+} membrane_run_t;
+
+PLAT_RAM_CODE static void membrane_run(voice_t *v, const membrane_run_t *r, float *buf)
 {
     static const float K_IMP = 0.9449f, K_NOISE = 0.99548f, K_PING = 0.99717f;   /* 0.4, 5, 8 ms */
+    float amp = r->amp, hz = r->hz, ph = v->ph[0], pp = v->ping_ph, ci = v->c_imp, cn = v->c_noise, cp = v->c_ping;
+    float prev = v->noise_prev, fade = v->fade, fs = v->fade_step, ping_inc = 2400.0f / SR;
+    uint32_t k, rnd = v->rnd, t0 = v->t;
+    for (k = 0; k < CB; k++) {
+        float s, y, n, click, a = amp;
+        uint32_t t = t0 + k;
+        if (t < 13u)                   /* a 0.3 ms ramp: no click at the very start, the punch stays */
+            a *= (float)t * (1.0f / 13.0f);
+        ph += hz / SR;
+        ph -= (float)(int)ph;
+        s = eng_sin_turns(ph);
+        y = s + r->body * (eng_sin_turns(r->fold * s) - s);
+        rnd = rnd * 1664525u + 1013904223u;    /* (noise(), inline) */
+        n = (float)(int32_t)rnd * (1.0f / 2147483648.0f);
+        click = r->w_imp * ci + r->w_noise * (n - prev) * 0.7f * cn + r->w_ping * eng_sin_turns(pp) * cp;
+        prev = n;
+        pp += ping_inc;
+        pp -= (float)(int)pp;
+        ci *= K_IMP;
+        cn *= K_NOISE;
+        cp *= K_PING;
+        buf[k] += (y * a + click * r->cl * 0.8f) * fade;
+        amp += r->damp;
+        hz += r->dhz;
+        fade -= fs;
+        if (fade < 0.0f)
+            fade = 0.0f;
+    }
+    v->ph[0] = ph;
+    v->ping_ph = pp;
+    v->c_imp = ci;
+    v->c_noise = cn;
+    v->c_ping = cp;
+    v->noise_prev = prev;
+    v->fade = fade;
+    v->rnd = rnd;
+}
+
+static void membrane_block(voice_t *v, const ctl_t *cc, float *buf)
+{
     const membrane_ctl_t *c = ENG_CTL(const membrane_ctl_t, cc);
-    float amp1, hz1, damp, dhz, amp = v->amp, hz = v->hz, cl = c->click * (0.4f + 0.6f * v->vel);
-    float fold = 0.25f * (1.0f + 6.0f * c->body), ping_inc = 2400.0f / SR;
-    uint32_t k;
+    float amp1, hz1;
+    membrane_run_t r;
+    r.amp = v->amp;
+    r.hz = v->hz;
+    r.cl = c->click * (0.4f + 0.6f * v->vel);
+    r.fold = 0.25f * (1.0f + 6.0f * c->body);
+    r.body = c->body;
+    r.w_imp = c->w_imp;
+    r.w_noise = c->w_noise;
+    r.w_ping = c->w_ping;
     if (c->model == MODEL_808)
         v->f_cur += (v->f_tgt - v->f_cur) * cc->glide;
     membrane_at(v, c, (float)(v->t + CB) / SR, &amp1, &hz1);
-    damp = (amp1 - amp) * (1.0f / CB);
-    dhz = (hz1 - hz) * (1.0f / CB);
-    for (k = 0; k < CB; k++) {
-        float s, y, n, click, a = amp;
-        uint32_t t = v->t + k;
-        if (t < 13u)                   /* a 0.3 ms ramp: no click at the very start, the punch stays */
-            a *= (float)t * (1.0f / 13.0f);
-        v->ph[0] += hz / SR;
-        v->ph[0] -= (float)(int)v->ph[0];
-        s = fm_sin_turns(v->ph[0]);
-        y = s + c->body * (fm_sin_turns(fold * s) - s);
-        n = noise(v);
-        click = c->w_imp * v->c_imp + c->w_noise * (n - v->noise_prev) * 0.7f * v->c_noise
-              + c->w_ping * fm_sin_turns(v->ping_ph) * v->c_ping;
-        v->noise_prev = n;
-        v->ping_ph += ping_inc;
-        v->ping_ph -= (float)(int)v->ping_ph;
-        v->c_imp *= K_IMP;
-        v->c_noise *= K_NOISE;
-        v->c_ping *= K_PING;
-        buf[k] += (y * a + click * cl * 0.8f) * v->fade;
-        amp += damp;
-        hz += dhz;
-        v->fade -= v->fade_step;
-        if (v->fade < 0.0f)
-            v->fade = 0.0f;
-    }
+    r.damp = (amp1 - r.amp) * (1.0f / CB);
+    r.dhz = (hz1 - r.hz) * (1.0f / CB);
+    PLAT_FAR(membrane_run)(v, &r, buf);
     v->t += CB;
     v->amp = amp1;
     v->hz = hz1;

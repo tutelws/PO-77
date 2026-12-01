@@ -128,7 +128,8 @@ int drum_has_algo(uint32_t inst);
 
 /* the metronome's click (seq.c), straight to the output after MASTER: no send, no effect, never recorded */
 void drum_click(int accent, float level);
-extern volatile uint16_t drum_solo;         /* EXPORT: the instruments heard (0: all) */
+extern volatile uint16_t drum_solo;
+extern volatile uint8_t drum_prof[NINST + 1];   /* the render's time, % of real time: each instrument, then the master */         /* EXPORT: the instruments heard (0: all) */
 extern volatile int16_t drum_vmod[NINST];
 /* its names for the ENGINE page, at ALGO's value v: the three algorithms, and the three modes of v's (0: none) */
 int drum_algo_names(uint32_t inst, uint32_t v, const char *const **algos, const char *const **modes);

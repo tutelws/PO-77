@@ -247,6 +247,8 @@ volatile uint8_t drum_in_vel[NINST];
 volatile int16_t drum_mod[NINST][NPARAM];
 volatile int16_t drum_vmod[NINST];
 volatile uint16_t drum_solo;
+volatile uint8_t drum_prof[NINST + 1];   /* the render's time, % of real time: each instrument's, then the rest */
+static uint32_t prof_acc[NINST + 1], prof_n;
 
 void drum_default_inst(uint32_t inst)  /* the knobs of the instrument the slot holds */
 {
@@ -525,6 +527,7 @@ void drum_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         for (i = 0; i < NINST; i++) {
             inst_t *s = &ins[i];
             ctl_t *c = &ctl[i];
+            uint32_t pt0 = plat_ticks24();
             if (!s->v.on && !s->tail.on) {
                 if (fx_inst_ringing(i)) {      /* its chorus still sounding: silence through it */
                     for (k = 0; k < CB; k++)
@@ -562,8 +565,22 @@ void drum_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                                             * play, so the sidechain and the chokes are as in the mix) */
                     buf[k] = 0.0f;
             fx_inst(i, buf, dry, side, CB);   /* to the mix (in stereo), the sends and the sidechain */
+            prof_acc[i] += plat_ticks24() - pt0;
         }
-        fx_master(dry, side, CB);      /* the global effects, the performance effects */
+        {
+            uint32_t pt0 = plat_ticks24();
+            fx_master(dry, side, CB);  /* the global effects, the performance effects */
+            prof_acc[NINST] += plat_ticks24() - pt0;
+        }
+        if ((prof_n += CB) >= 22050u) {   /* (every half second: the shares, % of the time it covered) */
+            uint32_t q, wall = prof_n * (1000000u / 44100u) * PLAT_TICKS_PER_US / 100u;
+            for (q = 0; q <= NINST; q++) {
+                uint32_t pc = prof_acc[q] / (wall ? wall : 1u);
+                drum_prof[q] = (uint8_t)(pc > 255u ? 255u : pc);
+                prof_acc[q] = 0;
+            }
+            prof_n = 0;
+        }
         for (k = 0; k < CB; k++) {
             gain_now += (gain - gain_now) * 0.004f;   /* MASTER glides: no step at a block's edge */
             float c = 0.0f;

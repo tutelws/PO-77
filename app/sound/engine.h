@@ -110,6 +110,15 @@ static inline float u7(uint32_t v) { return (float)v * (1.0f / 127.0f); }
 static float rexp(float lo, float hi, float x) { return lo * fm_powf(hi / lo, x); }
 static float step_s(void) { return 60.0f / ((float)song.bpm * 4.0f); }
 
+/* fm_sin_turns for RAM code (PLAT_RAM_CODE: no calls out of RAM), the same numbers */
+static inline __attribute__((always_inline)) float eng_sin_turns(float ph)
+{
+    float y = ph + 0.5f, f = (float)(int32_t)y;
+    if (f > y)
+        f -= 1.0f;
+    return fm_sin_pi((ph - f) * FM_TWO_PI);
+}
+
 static inline float noise(voice_t *v)
 {
     v->rnd = v->rnd * 1664525u + 1013904223u;

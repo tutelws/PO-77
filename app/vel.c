@@ -110,9 +110,12 @@ static void vg_enter(void)             /* the instrument's settings in this patt
     ui.redraw = 1;
 }
 
-static void vg_close(int keep)         /* kept (one UNDO takes it back) or put back */
+static void vg_close(int keep)         /* kept (one UNDO takes it back) or put back. Kept (OCT+), the screen is written
+                                        * into every hit of the instrument, turned or not (0.42.6): a pattern whose
+                                        * hits were set by hand, here and there, put in order at once; what is changed
+                                        * in the steps after that is theirs (the last change counts) */
 {
-    if (vg.dirty) {
+    if (vg.dirty || keep) {
         if (keep) {
             vgset_t *g;
             vg_back();

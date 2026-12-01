@@ -1,0 +1,25 @@
+# HUMANIZE, OCT+ untouched: the screen written into every hit (velocity and OFFSET), steps set by hand put in order
+wait 700
+tap REC
+tapkey w0
+tapkey w4
+tap REC
+wait 30
+key w4 down
+tap EDIT
+key w4 up
+wait 30
+turn K4 -40
+turn K1 7
+wait 30
+expect vel4.0 70
+expect micro4.0 7
+tap HOME
+wait 30
+tap SAVE
+wait 30
+expect screen 7
+tap OCT+
+wait 30
+expect micro4.0 0
+expect vel4.0 127

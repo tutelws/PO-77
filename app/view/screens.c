@@ -336,6 +336,31 @@ static void home_foot(void)
 {
     char t[24];
     cv_at(206, 34, C_BG);
+    if (play.playing && !ui.arp && !ui.rec) {   /* playing: what the CPU goes on, the two heaviest and the master */
+        uint32_t a = NINST, b = NINST, i;
+        char u[8];
+        for (i = 0; i < NINST; i++)
+            if (a == NINST || drum_prof[i] > drum_prof[a]) {
+                b = a;
+                a = i;
+            } else if (b == NINST || drum_prof[i] > drum_prof[b]) {
+                b = i;
+            }
+        t[0] = 0;
+        text_cat(t, INST_CODE(a));
+        text_cat(t, " ");
+        int_text(drum_prof[a], u);
+        text_cat(t, u);
+        text_cat(t, "  ");
+        text_cat(t, INST_CODE(b));
+        text_cat(t, " ");
+        int_text(drum_prof[b], u);
+        text_cat(t, u);
+        text_cat(t, "  FX ");
+        int_text(drum_prof[NINST], u);
+        text_cat(t, u);
+        cv_text(10, 208, &FONT_XS, t, C_GRAY);
+    } else
     cv_text(10, 208, &FONT_XS, arp_entry() ? "NOTES TO THE CURSOR  SELECT / ALGO" :
                                ui.arp ? (ui.rec ? "ARP: NOTES RECORDED LIVE" : "ARP: KEYS PLAY NOTES") :
                                ui.rec ? (play.playing ? "BLACK KEYS: RECORDED LIVE" : "WHITE KEYS: STEPS") :
@@ -1543,7 +1568,8 @@ void app_frame(void)
         }
         {                              /* the sends as they sound now (automation): the small bars follow */
             static uint32_t sig;
-            uint32_t sg = live_sig(ui.inst, P_SEND0, NSEND);
+            uint32_t sg = live_sig(ui.inst, P_SEND0, NSEND) + (play.playing ? now / 500u : 0u);   /* (and the CPU's
+                                        * figures, twice a second) */
             if (ui.redraw || sg != sig)
                 home_foot();
             sig = sg;
