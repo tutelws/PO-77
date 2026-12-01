@@ -8,12 +8,12 @@
                   ["lamplight", "LAMPLIGHT", "A dark room lit by what you play"],
                   ["cyber", "CYBER", "Red and cyan, cut corners; all eleven on one stage"]];
   const SOUNDS = [["classic", "CLASSIC", "PO-77's own eleven: membrane kick, 808, tom, clap, snare, hats, cymbal, lo-fi, riser, bass"],
-                  ["perk", "PERK", "Heavier drum voices: folded, wavetable, resonant and complex kick, tom, snare and hats; the rest CLASSIC's"]];
+                  ["perk", "PERK", "Starts with the heavier drum voices: folded, wavetable, resonant and complex kick, tom, snare and hats; the rest CLASSIC's"]];
   const go = $("go");
   const snd = document.createElement("fieldset");
   snd.className = "thpick sndpick";
   snd.innerHTML = "<legend>Sound</legend>" +
-    "<p class=\"small\">One sound pack per firmware. Projects and kits remember each pack's sounds: switch to another pack and back, and they return.</p>" +
+    "<p class=\"small\">The pack is the kit the firmware starts with: every firmware has all sixteen instruments, and ALGORITHM puts any of them in any slot. Projects and kits keep their own, whichever pack you install.</p>" +
     "<div class=\"opts two\">" + SOUNDS.map(([id, name, what], i) =>
       `<label class="th snd ${id}" for="snd_${id}"><input type="radio" name="sound" id="snd_${id}"${i ? "" : " checked"}>` +
       `<strong>${name}</strong><span>${what}</span></label>`).join("") +
