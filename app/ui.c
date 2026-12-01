@@ -108,6 +108,9 @@ void app_init(void)
     for (uint32_t i = 0; i < 16u; i++)
         for (uint32_t j = 0; j < 4u; j++)
             ui.pfx_mem[i][j] = 64;
+    ui.pfx_mem[2][0] = 20;             /* (ISOLATOR: the lows taken out, as on a DJ mixer) */
+    ui.pfx_mem[6][1] = 16;             /* (SWEEP: LP CLOSE) */
+    ui.pfx_mem[10][0] = 40;            /* (STUTTER: 1/16) */
     ui.pfx_key = -1;
     ui.kit_src = -1;
     st_init();
@@ -2017,6 +2020,10 @@ static void input(void)
     if (press >> B_EDIT & 1u) {
         ui.edit_used = 0;
         ui.step_used = 1;
+        if (ui.screen == SCR_PFX)      /* PERF FX SEQ: EDIT with a step down is no tap (no STEP EDIT, no leaving) */
+            for (i = 0; i < NSTEP; i++)
+                if (keys >> WHITE[i] & 1u)
+                    ui.edit_used = 1;
         if (ui.hold_step >= 0 && (keys >> WHITE[ui.hold_step] & 1u) && !(btn >> B_SEQ & 1u)) {
             ui.edit_used = 1;          /* a step down + EDIT (HOME or SEQ): its STEP EDIT, at once */
             show_page(PG_STEP);
@@ -2081,6 +2088,10 @@ static void input(void)
                 if (BLACK[i] == k && !ui.arp)
                     drum_release(i);
         }
+    if (ui.screen == SCR_PFX && (btn >> B_EDIT & 1u))   /* (a step tapped while EDIT is down there: no tap either) */
+        for (k = 0; k < NSTEP; k++)
+            if ((keys & ~ui.keys) >> WHITE[k] & 1u)
+                ui.edit_used = 1;
     for (k = 0; k < NSTEP; k++)        /* an effect's key let go; in SEQ, a step */
         if ((ui.keys & ~keys) >> WHITE[k] & 1u) {
             pfx_release(k);
