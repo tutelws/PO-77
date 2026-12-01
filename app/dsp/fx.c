@@ -17,6 +17,7 @@ volatile uint8_t drum_level[NINST];
 volatile uint8_t drum_pan[NINST];
 volatile pfx_t pfx_live[NPROW];
 volatile pfx_t pfx_step[NPROW];
+volatile pfx_t pfx_on[NPROW];
 
 void fx_defaults(void)
 {

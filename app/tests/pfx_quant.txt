@@ -1,0 +1,24 @@
+# Performance FX on the steps: pressed mid-step it sounds from the next step's start (a hair late: at once), even a
+# tap (a step at least), and goes on to the end of the step it was let go in; stopped, at once
+wait 700
+press EDIT
+key w0 down
+wait 20
+expect pfxon0 1
+key w0 up
+wait 20
+expect pfxon0 0
+release EDIT
+tap PLAY
+wait 70
+press EDIT
+key w4 down
+wait 5
+expect pfxon1 0
+wait 300
+expect pfxon1 1
+key w4 up
+wait 300
+expect pfxon1 0
+release EDIT
+tap PLAY

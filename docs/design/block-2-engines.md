@@ -7,7 +7,7 @@ Any slot holds any instrument (ALGORITHM, 0.42.2: sixteen, CLASSIC's eleven and 
 ## 2.0 General
 Each instrument has three pages of 4 knobs: ENGINE (the SEL button), ENV, FX + LFO. Pages may differ between engines and change with the model (a knob's label changes with the model).
 The basic FX page: Filter (left LP / right HP / centre off) · Reso · Drive (saturation after the filter, analog "fat", dry/wet as on the Pērkons) · Chorus (the instrument in stereo: two copies 5–9 ms late, swaying apart, left and right; it took Velocity's place in version 2; the velocity a hit is entered with is IN VEL, K4 on HOME / SEQ; how loud the instrument sits is GLO's MIX).
-Long sounds keep ringing after their step. No overlap: a new hit of the same instrument fades the previous one in 5–10 ms.
+Long sounds keep ringing after their step. A voice heard no more ends (0.42.9): after 0.1 s, under -70 dB of full scale for 120 ms, it fades out in 3 ms (no click) instead of being computed down to -96 dB; a gliding one (808 with GLIDE, BASS's slide) is let ring, its next note goes on from it. No overlap: a new hit of the same instrument fades the previous one in 5–10 ms.
 Velocity "as on a real drum": it changes level and brightness (click, pitch depth, noise/brightness of the attack). Required for MEMBRANE, SNARE and the hats; for all where possible.
 Pitch: the Tune knob sets the base; ARP and a step's pitch transpose from it.
 

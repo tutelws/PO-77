@@ -58,6 +58,7 @@ typedef struct {
     uint8_t alt;                       /* TRASH: this hit is the other sound */
     float gate_s;                      /* BASS: the note held for this long (seconds; 1e9: until its key is let go) */
     float s[8];                        /* scratch for newer engines */
+    uint32_t quiet;                    /* (the core: samples it has stayed under -70 dB: drum.c voice_quiet) */
 } voice_t;
 
 struct engine;

@@ -149,3 +149,4 @@ The black keys choose and play an instrument from any menu but ARP.
 - **What the CPU goes on** (0.42.6): on HOME, playing (no REC, no ARP), the hint line shows the two heaviest instruments and the master's effects, each in % of real time ("CY 22  BD 9  FX 10"), beside the total.
 - **STEP EDIT, one instrument** (0.42.7): it edits one instrument of the step at a time (each has its own OFFSET, roll, pitch, velocity): the chosen one, or the step's first; a black key of one on the step chooses it. Entering it turns REC off.
 - **LFO's way** (0.42.7): on the LFO page ALGORITHM sets the chosen LFO's way, smoothly: all down from the knob's value, both ways (the default, a stop there), all up. Kept with the project.
+- **Black keys** (0.42.9): on HOME (the play mode) a black key plays its instrument at once (and chooses it). Elsewhere a black key of another instrument only chooses it, silently; pressed again, chosen, it plays.

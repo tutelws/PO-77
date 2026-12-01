@@ -32,9 +32,13 @@ typedef struct {
 } pfx_t;
 extern volatile pfx_t pfx_live[NPROW];   /* the main loop: what the player holds */
 extern volatile pfx_t pfx_step[NPROW];   /* the sequencer: the playing step's, recorded */
+extern volatile pfx_t pfx_tap[NPROW];    /* (the main loop: a press, kept until it has sounded: seq.c) */
+extern volatile pfx_t pfx_on[NPROW];     /* the audio: the held one as it sounds, on the steps (0.42.9: playing, an
+                                          * effect starts and stops on a step's start, as the PO-12's; its knobs
+                                          * at once) */
 static inline const volatile pfx_t *pfx_active(uint32_t row)
 {
-    return pfx_live[row].fx ? &pfx_live[row] : &pfx_step[row];
+    return pfx_on[row].fx ? &pfx_on[row] : &pfx_step[row];
 }
 
 extern float fx_rate, fx_swing1;     /* (set by the render before fx_master: seq_step_rate, seq_swing_first) */

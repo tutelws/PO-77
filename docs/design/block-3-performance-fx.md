@@ -5,7 +5,7 @@ Status: agreed 2026-11-26.
 ## 3.1 Controls
 - While playing: hold EDIT + a white key — the effect sounds while the key is held.
 - While an effect is held, the 4 right knobs set its parameters; the values are recorded onto the step with the effect.
-- Quantized to the nearest step (as on the PO-12).
+- Quantized to the steps (as on the PO-12; 0.42.9 for what sounds): playing, an effect pressed sounds from the next step's start (pressed within the first 8 % of a step: from that step, a press a hair late is on the beat), a tap at least a step; let go, it goes on to the end of that step. Recorded on the step it starts on. Its knobs act at once. Stopped: at once.
 - Effects from different rows work together; an effect from the same row replaces the previous one.
 - All effects act on the whole mix (the master). There are no per-instrument effects.
 

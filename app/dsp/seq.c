@@ -308,6 +308,44 @@ static uint32_t next_pat(void)
     return song.chain[(play.chain_i + 1u) % song.chain_len];
 }
 
+/* the Performance FX held, quantized to the steps (0.42.9): playing, one pressed (or let go) sounds from the next
+ * step's start; pressed within PFX_GRACE of a step's start it is that step's (a press a hair late is on the beat).
+ * Its knobs follow at once. Stopped, at once */
+#define PFX_GRACE 0.08f
+volatile pfx_t pfx_tap[NPROW];          /* (a press not yet sounding: it sounds a step at least, even let go before) */
+
+static void pfx_sync(int step_start)
+{
+    uint32_t r, j;
+    for (r = 0; r < NPROW; r++) {
+        const volatile pfx_t *w = pfx_live[r].fx || !pfx_tap[r].fx ? &pfx_live[r] : &pfx_tap[r];
+        if (!play.playing || step_start || (pfx_on[r].fx != w->fx && play.frac < PFX_GRACE)) {
+            for (j = 0; j < 4u; j++)
+                pfx_on[r].v[j] = w->v[j];
+            pfx_on[r].fx = w->fx;
+            pfx_tap[r].fx = 0;
+        } else if (pfx_on[r].fx == pfx_live[r].fx) {
+            for (j = 0; j < 4u; j++)
+                pfx_on[r].v[j] = pfx_live[r].v[j];
+        }
+    }
+}
+
+void seq_pfx_pos(uint32_t *pat, uint32_t *step, int *ahead)   /* where an effect pressed now starts (and is written) */
+{
+    uint32_t s = play.step, p = play.pat;
+    *ahead = 0;
+    if (play.frac >= PFX_GRACE) {
+        *ahead = 1;
+        if (++s >= NSTEP) {
+            s = 0;
+            p = next_pat();
+        }
+    }
+    *pat = p;
+    *step = s;
+}
+
 void seq_quantize(uint32_t *pat, uint32_t *step, int *ahead)
 {
     uint32_t s = play.step, p = play.pat;
@@ -475,7 +513,7 @@ static void fire_window(float from, float n, float len)
         }
     }
     rolling = r->fx == PK_ROLL || r->fx == PK_ROLL3;
-    if (from == 0.0f && play.step == 0u && !pfx_live[ROW_ROLL].fx)
+    if (from == 0.0f && play.step == 0u && !pfx_on[ROW_ROLL].fx)
         roll_was = 0;                  /* (a recorded roll's ramps start again with each pass: they never run away) */
     if (rolling != roll_was) {
         roll_was = (uint8_t)rolling;
@@ -545,6 +583,7 @@ static void next_step(void)
 
 static void step_begins(void)
 {
+    pfx_sync(1);
     load_step_fx();
     click_at(play.step, seq_click_lvl);
 }
@@ -553,6 +592,7 @@ void seq_block(uint32_t frames)
 {
     float left = (float)frames;
     uint32_t i, a = seq_audition;
+    pfx_sync(0);
     if (a) {                           /* a step listened to: its hits as the sequence plays them (locks, pitch, rolls) */
         seq_audition = 0;
         for (i = 0; i < NINST; i++)

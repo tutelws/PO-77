@@ -536,10 +536,13 @@ static void pfx_press(uint32_t k)
     for (j = 0; j < 4u; j++)
         pfx_live[row].v[j] = ui.pfx_mem[k][j];
     pfx_live[row].fx = (uint8_t)(k % 4u + 1u);
-    if (ui.rec && play.playing) {
+    for (j = 0; j < 4u; j++)            /* (a tap sounds a step at least, on the steps) */
+        pfx_tap[row].v[j] = pfx_live[row].v[j];
+    pfx_tap[row].fx = pfx_live[row].fx;
+    if (ui.rec && play.playing) {      /* (written on the step it starts on: seq_pfx_pos) */
         uint32_t pat, step;
         int ahead;
-        seq_quantize(&pat, &step, &ahead);
+        seq_pfx_pos(&pat, &step, &ahead);
         take_mark(pat, ahead && step == 0u);
         pfx_write(row, pat, step);
     }
@@ -1716,10 +1719,13 @@ static void black_key(uint32_t i)
         }
         return;
     }
-    if (ui.inst != i) {
+    if (ui.inst != i) {                /* another instrument: chosen, silently (0.42.9); played from its second press.
+                                        * HOME (the play mode): played at once */
         ui.inst = (uint8_t)i;
         ui.prop_on = 0;
         ui.redraw = 1;
+        if (ui.screen != SCR_HOME)
+            return;
     }
     play_inst(i);
 }
@@ -2433,6 +2439,9 @@ int app_expect(const char *what, int *got)
     else if (!strncmp(what, "pitch", 5)) *got = p->n[arg2(what + 5, 0) % NSTEP][arg2(what + 5, 1) % NINST].pitch;
     else if (!strcmp(what, "autosel")) *got = ui.auto_sel;
     else if (!strcmp(what, "pfxedit")) *got = ui.pfx_edit;
+    else if (!strncmp(what, "pfxon", 5)) *got = pfx_on[atoi(what + 5) % NPROW].fx;   /* pfxonR: row R's sounding */
+    else if (!strcmp(what, "stepnow")) *got = play.step;
+    else if (!strncmp(what, "pfxlive", 7)) *got = pfx_live[atoi(what + 7) % NPROW].fx;
     else if (!strncmp(what, "fxat", 4))   /* fxatS.R.J: step S's effect in row R (J 0: which, 1..4: its knobs) */
         *got = arg2(what + 4, 2) ? p->fx[arg2(what + 4, 0) % NSTEP][arg2(what + 4, 1) % NROW].v[(arg2(what + 4, 2) - 1) % 4]
                                  : p->fx[arg2(what + 4, 0) % NSTEP][arg2(what + 4, 1) % NROW].fx & 0x7F;

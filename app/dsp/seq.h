@@ -113,6 +113,7 @@ uint32_t seq_export_mask(void);        /* the instruments with hits in the chain
 void seq_export(uint32_t mask);
 void seq_export_stop(void);
 void seq_count_in(uint32_t bars);
+void seq_pfx_pos(uint32_t *pat, uint32_t *step, int *ahead);   /* a Performance FX pressed now: its step */
 extern volatile uint16_t seq_count_left;
 /* the metronome: the click's level while the play runs (0 none; the UI sets it: REC on and CLICK set), and during
  * a count-in */

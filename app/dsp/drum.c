@@ -435,6 +435,7 @@ static void hit_start(uint32_t i, float vel, float semis, const ctl_t *c)
     v->rnd = v->rnd ? v->rnd : 0x1234567u + i * 977u;
     v->fade = 1.0f;
     v->fade_step = 0.0f;
+    v->quiet = 0;
     v->cnt = 0;
     v->hold = 0.0f;
     if (c->e->start)
@@ -447,6 +448,31 @@ static void hit_start(uint32_t i, float vel, float semis, const ctl_t *c)
     }
     drum_hit_vel[i] = vel;
     drum_hits[i]++;
+}
+
+/* a voice heard no more ends (0.42.9): after 0.1 s, once it has stayed under -70 dB (of full scale) for 120 ms, it
+ * fades out over 3 ms (no step: no click, and at -70 dB nothing to hear anyway) instead of being computed down to
+ * -96 dB, a long cymbal's or 808's seconds. (120 ms: longer than a stutter's gap or a low note's half-wave) */
+#define QUIET_LVL 0.0003f
+#define QUIET_N (uint32_t)(0.12f * SR)
+static void voice_quiet(voice_t *v, const float *b, const ctl_t *c)
+{
+    float pk = 0.0f;
+    uint32_t k;
+    if (!v->on || v->t < (uint32_t)(0.1f * SR) || c->glide < 1.0f)
+        return;                        /* (a gliding one, the 808: its next note goes on from it, legato) */
+    for (k = 0; k < CB; k++) {
+        float a = b[k] < 0.0f ? -b[k] : b[k];
+        if (a > pk)
+            pk = a;
+    }
+    if (pk >= QUIET_LVL) {
+        v->quiet = 0;
+        return;
+    }
+    v->quiet += CB;
+    if (v->quiet >= QUIET_N && v->fade_step == 0.0f)
+        v->fade_step = 1.0f / (0.003f * SR);
 }
 
 static void voice_block(voice_t *v, const ctl_t *c, float *buf)
@@ -540,10 +566,19 @@ void drum_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                 decode(i, c);
             for (k = 0; k < CB; k++)
                 buf[k] = 0.0f;
-            if (s->v.on)
+            if (s->v.on) {
                 voice_block(&s->v, c, buf);
-            if (s->tail.on)
-                voice_block(&s->tail, c, buf);
+                voice_quiet(&s->v, buf, c);
+            }
+            if (s->tail.on) {          /* (on its own, to be heard alone; then into the instrument's) */
+                float tb[CB];
+                for (k = 0; k < CB; k++)
+                    tb[k] = 0.0f;
+                voice_block(&s->tail, c, tb);
+                voice_quiet(&s->tail, tb, c);
+                for (k = 0; k < CB; k++)
+                    buf[k] += tb[k];
+            }
             for (k = 0; k < CB; k++) {
                 float x = buf[k], bp;
                 if (c->fmode) {        /* the filter */
