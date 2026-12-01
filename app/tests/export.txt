@@ -1,0 +1,41 @@
+# EXPORT (GLO, after SIDECHAIN): the chain played out an instrument at a time, a step's gap before each
+wait 700
+tap REC
+tapkey b0
+tapkey w0
+tapkey w8
+tapkey b4
+tapkey w4
+tapkey w12
+tap REC
+wait 30
+tap GLO
+wait 30
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+wait 30
+tap GLO
+wait 30
+expect screen 10
+shot export.png
+expect hits0 3
+expect hits4 3
+wav export.wav
+tap OCT+
+wait 30
+expect exporting 1
+expect expinst 0
+wait 2200
+expect expinst 4
+shot export_run.png
+expect hits0 6
+wait 2300
+expect exporting 0
+expect hits0 7
+expect hits4 7
+expect playing 0
+wavstop

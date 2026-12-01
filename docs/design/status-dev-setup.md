@@ -20,6 +20,7 @@ Updated: 2026-11-28.
 - 0.42.2 (2026-12-01): every firmware has every instrument and ALGORITHM puts any in any slot (duplicates numbered; the one left kept aside with its knobs; saves keep the slots' instruments, 0.42.1's stash read); SELECT the velocity everywhere, shown in the header; an LFO on the velocity; REC held: REC SETUP (QUANTIZE, WINDOW, COUNT-IN, CLICK), the quick start, the metronome. block-0 0.5 and 0.14.
 - 0.42.3 (2026-12-01): AUTOMATION (REC + PLAY records any knob of the instrument; black key + EDIT: its page, SELECT / OCT−); ROLL on an empty step rolls only the last step's instruments, its ramps bounded (a long recorded roll rolled everything, the device lagged); PERF FX SEQ deletes on overlapping taps; SEQ + white keys: the new pattern shown at once on any screen; METAL / TRASH a little lighter (same sound).
 - 0.42.4 (2026-12-01): automation written on every step the play passes, a hit there or not (acts on what sounds); on LFO and AUTOMATION OCT+ brings back what OCT− deleted.
+- 0.42.5 (2026-12-01): EXPORT (GLO, after SIDECHAIN): the chain played out an instrument at a time for stems, a click then a step's gap before each, in tempo.
 - The device build checked in the cloud sandbox again (2026-12-01): the toolchain's tarball unpacks to `~/.jieli/jieli-linux-toolchains-20260730.1` (link it as `~/.jieli/toolchain`); `git submodule update --init --recursive` for base/bsp.
 
 ### Decided without the user (change if wanted)

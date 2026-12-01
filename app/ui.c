@@ -21,7 +21,7 @@ static uint32_t theme_step(uint32_t id, int d);
 static const char *theme_name(uint32_t id);
 
 /* ----------------------------------------------------------------- state --- */
-enum { SCR_HOME, SCR_PAGE, SCR_SEQ, SCR_GLO, SCR_PFX, SCR_LFO, SCR_BROWSE, SCR_VEL, SCR_KITS, SCR_AUTO };
+enum { SCR_HOME, SCR_PAGE, SCR_SEQ, SCR_GLO, SCR_PFX, SCR_LFO, SCR_BROWSE, SCR_VEL, SCR_KITS, SCR_AUTO, SCR_EXPORT };
 static struct {
     uint8_t inst;                      /* the instrument chosen (lit on its black key) */
     uint8_t screen, page;
@@ -1185,7 +1185,7 @@ static void lights(void)
     bb |= ui.btn;
     if (ui.screen == SCR_PFX)
         bb |= 1u << B_EDIT;
-    if (ui.screen == SCR_GLO)
+    if (ui.screen == SCR_GLO || ui.screen == SCR_EXPORT)
         bb |= 1u << B_GLO;
     if (ui.screen == SCR_LFO)
         bb |= 1u << B_LFO;
@@ -1795,6 +1795,24 @@ static void input(void)
         ui.octdn_used = ui.octup_used = 1;
         press &= ~(1u << B_OCTDN | 1u << B_OCTUP);
     }
+    if (ui.screen == SCR_EXPORT && (press & (1u << B_OCTDN | 1u << B_OCTUP))) {   /* EXPORT: OCT+ starts, OCT- stops */
+        if ((press >> B_OCTUP & 1u) && !seq_exp_on) {
+            uint32_t m = seq_export_mask();
+            if (!m) {
+                app_say("EXPORT", "NOTHING IN THE CHAIN");
+            } else {
+                ui.rec = 0;            /* (played out, never recorded into) */
+                seq_export(m);
+                app_say("EXPORT", "PLAYING OUT");
+            }
+        } else if ((press >> B_OCTDN & 1u) && seq_exp_on) {
+            seq_export_stop();
+            app_say("EXPORT", "STOPPED");
+        }
+        ui.octdn_used = ui.octup_used = 1;
+        press &= ~(1u << B_OCTDN | 1u << B_OCTUP);
+        ui.redraw = 1;
+    }
     if (ui.screen == SCR_BROWSE && (press & (1u << B_OCTDN | 1u << B_OCTUP))) {
         browse_oct(press >> B_OCTUP & 1u);
         ui.octdn_used = ui.octup_used = 1;
@@ -1855,7 +1873,10 @@ static void input(void)
             ui.home_used = 1;
     }
     if (press >> B_PLAY & 1u) {
-        if (play.playing)
+        if (seq_exp_on) {              /* (EXPORT: PLAY stops it) */
+            seq_export_stop();
+            app_say("EXPORT", "STOPPED");
+        } else if (play.playing)
             seq_stop();
         else if (seq_count_left)       /* (counting in: PLAY again stops it) */
             seq_count_in(0);
@@ -1989,8 +2010,12 @@ static void input(void)
             uint32_t o = 0;
             while (o < NGLO && ORDER[o] != ui.glo_page)
                 o++;
-            ui.glo_page = ui.screen == SCR_GLO ? ORDER[(o + 1u) % NGLO] : G_MIX;   /* (in: MIX first) */
-            ui.screen = SCR_GLO;
+            if (ui.screen == SCR_GLO && o + 1u >= NGLO) {   /* (after the last: EXPORT, then MIX again) */
+                ui.screen = SCR_EXPORT;
+            } else {
+                ui.glo_page = ui.screen == SCR_GLO ? ORDER[(o + 1u) % NGLO] : G_MIX;   /* (in: MIX first) */
+                ui.screen = SCR_GLO;
+            }
         } else {                       /* GLO held: the projects */
             st_scan_slots();
             ui.br_proj = 0;
@@ -2190,6 +2215,8 @@ static void input(void)
             vg_knob(k, k ? f : d);
             continue;
         }
+        if (ui.screen == SCR_EXPORT)   /* (EXPORT: no knobs) */
+            continue;
         if (ui.screen == SCR_AUTO) {   /* AUTOMATION: K1 VALUE, K2 TARGET */
             auto_knob(k, d, f);
             continue;
@@ -2294,6 +2321,8 @@ int app_expect(const char *what, int *got)
     else if (!strncmp(what, "bparam", 6)) *got = drum_param[I_BASS][atoi(what + 6) % NPARAM];
     else if (!strncmp(what, "pitch", 5)) *got = p->n[arg2(what + 5, 0) % NSTEP][arg2(what + 5, 1) % NINST].pitch;
     else if (!strcmp(what, "autosel")) *got = ui.auto_sel;
+    else if (!strcmp(what, "exporting")) *got = seq_exp_on;
+    else if (!strcmp(what, "expinst")) *got = seq_exp_inst;
     else if (!strcmp(what, "lfosel")) *got = ui.lfo_sel;
     else if (!strcmp(what, "autostep")) *got = ui.auto_step;
     else if (!strncmp(what, "lock", 4) && what[4] >= '0' && what[4] <= '9')   /* lockS.I.P: a lock's value (-1 none) */

@@ -134,6 +134,106 @@ void seq_count_in(uint32_t bars)
         click_at(0, seq_count_lvl);
 }
 
+/* EXPORT (GLO): the chain played out an instrument at a time, for recording stems. Each instrument with hits in the
+ * chain, in the slots' order: a gap of one (straight) step, then the whole chain with only it heard (the others
+ * still play, unheard: the sidechain and the chokes as in the mix; the master's effects and the recorded
+ * Performance FX as always). At each gap's end everything is silenced (the last one's tails ring through the gap,
+ * then go). It starts with a click (time zero). So in a DAW, at the same tempo, instrument k's (from 0) part
+ * starts exactly k * (chain + 1) + 1 steps after the click */
+volatile uint8_t seq_exp_on, seq_exp_inst = 0xFFu;
+static uint16_t exp_left;              /* the instruments still to play out */
+static float exp_gap;                  /* the gap's samples still to go (0: playing) */
+
+static float straight_step(void) { return SR * 60.0f / ((float)song.bpm * 4.0f); }
+
+uint32_t seq_export_mask(void)         /* the instruments with a hit in the chain (not muted there) */
+{
+    uint32_t c, s, i, m = 0;
+    for (c = 0; c < song.chain_len; c++) {
+        const pattern_t *p = &song.pat[song.chain[c]];
+        for (s = 0; s < NSTEP; s++)
+            for (i = 0; i < NINST; i++)
+                if ((p->n[s][i].flags & N_ON) && !(p->n[s][i].flags & N_TIE) && !(p->mute >> i & 1u))
+                    m |= 1u << i;
+    }
+    return m;
+}
+
+static void exp_next(void)             /* the next instrument's gap (or the end, after one more gap) */
+{
+    uint32_t i;
+    play.playing = 0;
+    for (i = 0; i < NINST; i++)
+        rolls[i].left = 0;
+    for (i = 0; i < NROW; i++)
+        pfx_step[i].fx = 0;
+    exp_gap = straight_step();
+    for (i = 0; i < NINST && !(exp_left >> i & 1u); i++)
+        ;
+    seq_exp_inst = (uint8_t)(i < NINST ? i : 0xFFu);
+    if (i < NINST)
+        exp_left &= (uint16_t)~(1u << i);
+}
+
+void seq_export(uint32_t mask)
+{
+    seq_stop();
+    seq_count_left = 0;
+    if (pend) {                        /* (an order waiting: now) */
+        uint32_t i;
+        for (i = 0; i < pend_len; i++)
+            song.chain[i] = pend_chain[i];
+        song.chain_len = pend_len;
+        pend = 0;
+    }
+    exp_left = (uint16_t)mask;
+    seq_exp_on = mask ? 1u : 0u;
+    if (seq_exp_on) {
+        drum_click(1, 0.6f);           /* (time zero: the first gap starts with a click, to line the take up) */
+        exp_next();
+    }
+}
+
+void seq_export_stop(void)
+{
+    seq_exp_on = 0;
+    seq_exp_inst = 0xFFu;
+    exp_gap = 0.0f;
+    drum_solo = 0;
+    seq_stop();
+}
+
+static void exp_block(float *left)     /* a gap: its samples; at its end, silence, then the next one played out */
+{
+    uint32_t i;
+    if (*left < exp_gap) {
+        exp_gap -= *left;
+        *left = 0.0f;
+        return;
+    }
+    *left -= exp_gap;
+    exp_gap = 0.0f;
+    drum_silence();
+    if (seq_exp_inst == 0xFFu) {       /* (the end) */
+        seq_exp_on = 0;
+        drum_solo = 0;
+        seq_stop();
+        *left = 0.0f;
+        return;
+    }
+    drum_solo = (uint16_t)(1u << seq_exp_inst);
+    for (i = 0; i < NINST; i++)
+        skip_pat[i] = -1;
+    spos = 0.0f;
+    play.step = 0;
+    play.chain_i = 0;
+    play.pat = song.chain[0];
+    play.frac = 0.0f;
+    play.pass++;
+    load_step_fx();
+    play.playing = 1;
+}
+
 void seq_start(void)
 {
     uint32_t i;
@@ -431,6 +531,11 @@ static void next_step(void)
         seq_edit = -1;
     } else if (++play.chain_i >= song.chain_len) {
         play.chain_i = 0;
+        if (seq_exp_on) {              /* EXPORT: the chain played out: the next one's gap */
+            play.pat = song.chain[0];
+            exp_next();
+            return;
+        }
     }
     play.pat = song.chain[play.chain_i];
     play.pass++;
@@ -479,6 +584,11 @@ void seq_block(uint32_t frames)
             }
         }
     }
+    if (seq_exp_on && !play.playing) {   /* EXPORT: a gap */
+        exp_block(&left);
+        if (!play.playing)
+            return;
+    }
     if (!play.playing)
         return;
     while (left > 0.0f) {
@@ -493,6 +603,13 @@ void seq_block(uint32_t frames)
             if (spos < 0.0f)
                 spos = 0.0f;
             next_step();
+            if (!play.playing) {       /* (EXPORT: the chain played out) */
+                if (left > 0.0f)
+                    exp_block(&left);
+                if (!play.playing)
+                    break;
+                continue;
+            }
             step_begins();
         }
     }

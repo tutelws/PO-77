@@ -105,6 +105,11 @@ extern volatile uint16_t seq_audition;  /* (pattern << 4 | step) + 1: the step p
  * step's own hit is then skipped once: it has just sounded) */
 void seq_quantize(uint32_t *pat, uint32_t *step, int *ahead);
 /* the count-in: bars of clicks before the play starts (seq_start then); 0 stops it. Left: steps still to count */
+/* EXPORT (GLO): the chain played out an instrument at a time (stems), a step's gap before each */
+extern volatile uint8_t seq_exp_on, seq_exp_inst;   /* on; the one being played out (0xFF: the last gap) */
+uint32_t seq_export_mask(void);        /* the instruments with hits in the chain */
+void seq_export(uint32_t mask);
+void seq_export_stop(void);
 void seq_count_in(uint32_t bars);
 extern volatile uint16_t seq_count_left;
 /* the metronome: the click's level while the play runs (0 none; the UI sets it: REC on and CLICK set), and during

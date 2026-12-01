@@ -245,6 +245,7 @@ volatile uint8_t drum_lock_val[NINST][NLOCKP];
 volatile uint8_t drum_in_vel[NINST];
 volatile int16_t drum_mod[NINST][NPARAM];
 volatile int16_t drum_vmod[NINST];
+volatile uint16_t drum_solo;
 
 void drum_default_inst(uint32_t inst)  /* the knobs of the instrument the slot holds */
 {
@@ -555,6 +556,10 @@ void drum_render(int32_t *lr, uint32_t n, uint32_t master_q12)
             s->ic2 = fm_flush(s->ic2);
             if (!(s->ic1 == s->ic1 && s->ic2 == s->ic2 && s->ic1 < 1e6f && s->ic1 > -1e6f))
                 s->ic1 = s->ic2 = 0.0f;   /* (an engine gone wrong: its filter not held there for good) */
+            if (drum_solo && !(drum_solo >> i & 1u))
+                for (k = 0; k < CB; k++)   /* (EXPORT: only the one being played out is heard; the others still
+                                            * play, so the sidechain and the chokes are as in the mix) */
+                    buf[k] = 0.0f;
             fx_inst(i, buf, dry, side, CB);   /* to the mix (in stereo), the sends and the sidechain */
         }
         fx_master(dry, side, CB);      /* the global effects, the performance effects */

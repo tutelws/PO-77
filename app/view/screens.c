@@ -1181,6 +1181,86 @@ static void draw_auto(void)
     foot(186, "WHITE: STEP  K1: VALUE  K2: TARGET", "SELECT: LANE  OCT-: DEL  OCT+: BACK");
 }
 
+/* ----------------------------------------------------------- EXPORT --- */
+static void draw_export(void)          /* the chain played out an instrument at a time, for recording stems */
+{
+    uint32_t m = seq_export_mask(), i, n = 0, k = 0, steps = (uint32_t)song.chain_len * NSTEP + 1u;
+    char t[32], u[8];
+    int32_t x, y;
+    cv_begin(240, 144, C_BG);
+    for (i = 0; i < NINST; i++)
+        n += m >> i & 1u;
+    if (seq_exp_on) {                  /* playing out: which one, how far */
+        uint32_t cur = seq_exp_inst;
+        for (i = 0; i < NINST && i <= cur; i++)
+            k += m >> i & 1u;
+        cv_text(10, 6, &FONT_XS, "PLAYING OUT", C_DIM);
+        cv_text(10, 22, &FONT_B, cur < NINST ? INST_NAME[cur] : "THE LAST TAIL", cur < NINST ? KNOB_RGB[0] : C_GRAY);
+        t[0] = 0;
+        text_cat(t, "TRACK ");
+        int_text((int32_t)(cur < NINST ? k : n), u);
+        text_cat(t, u);
+        text_cat(t, " OF ");
+        int_text((int32_t)n, u);
+        text_cat(t, u);
+        cv_text(10, 52, &FONT_T, t, C_FG);
+        {                              /* the chain's progress */
+            uint32_t at = play.playing ? (uint32_t)play.chain_i * NSTEP + play.step + 1u : 0u;
+            cv_rect(10, 72, 220, 6, C_LINE);
+            cv_rect(10, 72, (int32_t)(220u * at / steps), 6, KNOB_RGB[0]);
+        }
+        cv_text(10, 92, &FONT_XS, "KEEP RECORDING UNTIL IT STOPS", C_DIM);
+    } else {
+        uint32_t ms = (uint32_t)(60000.0f / ((float)song.bpm * 4.0f) * (float)(steps * n + 1u));
+        cv_text(10, 4, &FONT_T, "EACH TRACK ALONE, ONE AFTER ANOTHER", C_FG);
+        x = 10;
+        y = 22;
+        for (i = 0; i < NINST; i++) {  /* the ones that will play, in order */
+            const char *nm = INST_NAME[i];
+            int32_t w = text_w(&FONT_T, nm) + 8;
+            if (x + w > 232) {
+                x = 10;
+                y += 13;
+            }
+            cv_text(x, y, &FONT_T, nm, (m >> i & 1u) ? KNOB_RGB[0] : C_DIM);
+            x += w;
+        }
+        y += 18;
+        t[0] = 0;
+        text_cat(t, "CHAIN");
+        for (i = 0; i < song.chain_len && i < 8u; i++) {
+            text_cat(t, " ");
+            int_text(song.chain[i] + 1, u);
+            text_cat(t, u);
+        }
+        if (song.chain_len > 8u)
+            text_cat(t, " ...");
+        cv_text(10, y, &FONT_T, t, C_FG);
+        t[0] = 0;
+        int_text((int32_t)n, u);
+        text_cat(t, u);
+        text_cat(t, n == 1 ? " TRACK, " : " TRACKS, ");
+        int_text((int32_t)(ms / 60000u), u);
+        text_cat(t, u);
+        text_cat(t, ":");
+        if (ms / 1000u % 60u < 10u)
+            text_cat(t, "0");
+        int_text((int32_t)(ms / 1000u % 60u), u);
+        text_cat(t, u);
+        cv_text(10, y + 14, &FONT_T, t, C_FG);
+        cv_text(10, y + 32, &FONT_XS, "CLICK, 1 STEP OF SILENCE, THE CHAIN", C_DIM);
+        t[0] = 0;
+        text_cat(t, "NEW TRACK EVERY ");
+        int_text((int32_t)steps, u);
+        text_cat(t, u);
+        text_cat(t, " STEPS");
+        cv_text(10, y + 46, &FONT_XS, t, C_DIM);
+    }
+    cv_blit(0, 34);
+    foot(186, seq_exp_on ? "OCT- OR PLAY: STOP" : "RECORD THE OUTPUT, THEN OCT+: START",
+         seq_exp_on ? "" : "GLO: NEXT PAGE");
+}
+
 /* ---------------------------------------------------------- VELOCITY --- */
 static void draw_vel(void)
 {
@@ -1451,6 +1531,11 @@ void app_frame(void)
             draw_vel();
         if (ui.redraw || ui.redraw_page || moved)
             bottom_dots();
+    } else if (scr == SCR_EXPORT) {
+        if (ui.redraw)
+            header("EXPORT", KNOB_RGB[0]);
+        if (ui.redraw || ui.redraw_page || moved)
+            draw_export();
     } else if (scr == SCR_AUTO) {
         uint8_t prm[NLOCKP];
         int opening = 0, n = auto_list(prm);
