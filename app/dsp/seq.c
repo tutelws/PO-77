@@ -308,10 +308,11 @@ static uint32_t next_pat(void)
     return song.chain[(play.chain_i + 1u) % song.chain_len];
 }
 
-/* the Performance FX held, quantized to the steps (0.42.9): playing, one pressed (or let go) sounds from the next
- * step's start; pressed within PFX_GRACE of a step's start it is that step's (a press a hair late is on the beat).
+/* the Performance FX held, quantized to the steps (0.42.9): playing, one pressed in a step's first half is that
+ * step's (it sounds at once), in its second half the next one's (it sounds from its start): the nearest step
+ * (0.42.11). Let go, it goes on to the end of its step.
  * Its knobs follow at once. Stopped, at once */
-#define PFX_GRACE 0.08f
+#define PFX_GRACE 0.5f
 volatile pfx_t pfx_tap[NPROW];          /* (a press not yet sounding: it sounds a step at least, even let go before) */
 
 static void pfx_sync(int step_start)
