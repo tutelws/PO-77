@@ -451,7 +451,11 @@ static void arp_enter(void)
     ui.redraw_page = 1;
 }
 
-static int arp_entry(void) { return ui.arp && ui.rec && !play.playing; }   /* ARP + REC, stopped: step entry */
+static int arp_entry(void)             /* ARP + REC, stopped: step entry; on the SEQ screen only (0.42.10: elsewhere
+                                        * the controls it needs are not there; ARP plays notes) */
+{
+    return ui.arp && ui.rec && !play.playing && ui.screen == SCR_SEQ;
+}
 
 static void say_where(const char *what)    /* the tempo / the swing turned elsewhere: where they are, blinking */
 {
@@ -2055,7 +2059,7 @@ static void input(void)
             ui.semis[ui.inst] = (int8_t)((int32_t)k - KEY_C4 + 12 * ui.octave);
             ui.arp_key = (int8_t)k;
             play_inst(ui.inst);
-            if (ui.rec && !play.playing)   /* REC, stopped: to the cursor's step (step entry) */
+            if (arp_entry())           /* REC, stopped, on SEQ: to the cursor's step (step entry) */
                 arp_enter();
             continue;
         }

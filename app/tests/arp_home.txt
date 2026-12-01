@@ -1,0 +1,14 @@
+# ARP + REC, stopped: step entry on the SEQ screen only; on HOME the keys only play notes
+wait 700
+tapkey b10
+tap ARP
+tap REC
+wait 30
+tapkey w5
+wait 30
+expect steps10 0
+tap SEQ
+wait 30
+tapkey w5
+wait 30
+expect steps10 1
