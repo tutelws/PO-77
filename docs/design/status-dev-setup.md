@@ -27,6 +27,7 @@ Updated: 2026-11-28.
 - 0.42.9 (2026-12-01): Performance FX quantized to the steps (pfx_on: the sounding one, set at a step's start; a tap a step at least); voices under -70 dB end (drum.c voice_quiet; the only change in the recorded sounds: the noise's random values at a retrigger, the cut voice's generator no longer running); black keys silent on first press off HOME.
 - 0.42.10 (2026-12-01): ARP + REC step entry (the cursor, ties, the eraser) on the SEQ screen only.
 - 0.42.11 (2026-12-01): Performance FX to the nearest step (first half: that step, at once; second half: the next).
+- 0.42.12 (2026-12-01): EDIT tapped on STEP EDIT opens PERF FX SEQ; on PERF FX SEQ a step held + EDIT opens no STEP EDIT.
 - The device build checked in the cloud sandbox again (2026-12-01): the toolchain's tarball unpacks to `~/.jieli/jieli-linux-toolchains-20260730.1` (link it as `~/.jieli/toolchain`); `git submodule update --init --recursive` for base/bsp.
 
 ### Decided without the user (change if wanted)
