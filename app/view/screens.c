@@ -1082,7 +1082,7 @@ static void draw_lfo(void)
         }
     }
     cv_blit(0, 34);
-    foot(186, "SELECT: CHOOSE   K1-K4: EDIT", "OCT-: DELETE   LFO HELD + KNOB: ADD");
+    foot(186, "SELECT: CHOOSE   K1-K4: EDIT", "OCT-: DELETE   OCT+: BACK");
 }
 
 /* ------------------------------------------------------- AUTOMATION --- */
@@ -1178,7 +1178,7 @@ static void draw_auto(void)
         }
     }
     cv_blit(0, 34);
-    foot(186, "WHITE: STEP  K1: VALUE  K2: TARGET", "SELECT: LANE  OCT-: DEL  +WHITE: ONE");
+    foot(186, "WHITE: STEP  K1: VALUE  K2: TARGET", "SELECT: LANE  OCT-: DEL  OCT+: BACK");
 }
 
 /* ---------------------------------------------------------- VELOCITY --- */

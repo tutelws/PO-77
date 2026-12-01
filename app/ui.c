@@ -695,6 +695,9 @@ static void lfo_knob(uint32_t k, int32_t d, int32_t f)   /* (f: d at the knob's 
     ui.redraw_page = 1;
 }
 
+static lfo_t lfo_gone[NLFO];            /* LFO: the ones deleted, the last on top (OCT+ brings them back) */
+static uint8_t lfo_gone_n;
+
 static void lfo_delete(void)
 {
     int idx[NLFO], n = lfo_list(idx);
@@ -702,10 +705,39 @@ static void lfo_delete(void)
         return;
     if (ui.lfo_sel >= n)
         ui.lfo_sel = (uint8_t)(n - 1);
+    if (lfo_gone_n >= NLFO) {          /* (full: the oldest forgotten) */
+        uint32_t j;
+        for (j = 0; j + 1u < NLFO; j++)
+            lfo_gone[j] = lfo_gone[j + 1u];
+        lfo_gone_n--;
+    }
+    lfo_gone[lfo_gone_n++] = song.lfo[idx[ui.lfo_sel]];
     song.lfo[idx[ui.lfo_sel]].on = 0;
     if (ui.lfo_sel)
         ui.lfo_sel--;
     app_say("LFO", "DELETED");
+}
+
+static void lfo_restore(void)          /* LFO page, OCT+: the last deleted back (its instrument's, chosen) */
+{
+    int i, idx[NLFO], n;
+    if (!lfo_gone_n)
+        return;
+    for (i = 0; i < NLFO && song.lfo[i].on; i++)
+        ;
+    if (i >= NLFO) {
+        app_say("LFO", "ALL USED");
+        return;
+    }
+    song.lfo[i] = lfo_gone[--lfo_gone_n];
+    song.lfo[i].on = 1;
+    ui.inst = song.lfo[i].inst;
+    n = lfo_list(idx);
+    while (n--)
+        if (idx[n] == i)
+            ui.lfo_sel = (uint8_t)n;
+    app_say("LFO", "BACK");
+    ui.redraw = 1;
 }
 
 /* ------------------------------------------------------------ AUTOMATION --- */
@@ -922,13 +954,12 @@ static int send_heard(const pattern_t *p, uint32_t s, uint32_t inst, uint32_t j)
 }
 
 #define REC_TOUCH 300u                 /* REC + PLAY: a knob turned this recently is still being recorded */
-static void rec_send_write(void)       /* the knob being recorded onto the step playing (and heard now): a send on any
-                                        * step; an instrument's parameter on a step it hits (a lock acts from its hit) */
+static void rec_send_write(void)       /* the knob being recorded onto the step playing (and heard now), a hit there
+                                        * or not: on a step with no hit it acts on what is sounding, from there on */
 {
     pattern_t *p = &song.pat[play.pat];
     uint32_t prm = ui.rec_prm, inst = ui.rec_inst;
-    if ((prm >= P_SEND0 || (p->n[play.step][inst].flags & N_ON)) &&
-        seq_lock_set(p, play.step, inst, prm, ui.rec_val))
+    if (seq_lock_set(p, play.step, inst, prm, ui.rec_val))
         app_say("LOCKS", "FULL");
     drum_lock_val[inst][prm] = ui.rec_val;
     drum_lock_mask[inst] |= (uint16_t)(1u << prm);
@@ -1814,7 +1845,11 @@ static void input(void)
             ui.home_used = 1;
     }
     if (rel >> B_OCTUP & 1u) {
-        if (!ui.octup_used && (!ui.arp || (btn >> B_HOME & 1u)))
+        if (!ui.octup_used && ui.screen == SCR_LFO)
+            lfo_restore();             /* (LFO, AUTOMATION: OCT- deletes the chosen folder, OCT+ brings it back) */
+        else if (!ui.octup_used && ui.screen == SCR_AUTO)
+            undo_do(0);
+        else if (!ui.octup_used && (!ui.arp || (btn >> B_HOME & 1u)))
             undo_do(1);
         if (btn >> B_HOME & 1u)
             ui.home_used = 1;
