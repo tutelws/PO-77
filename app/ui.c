@@ -42,6 +42,8 @@ static struct {
                                         * lock number, P_SEND0 + j a send's; its instrument, its value, where last
                                         * written) */
     uint8_t auto_sel, auto_from;       /* AUTOMATION: the one chosen; the screen it was opened from */
+    uint8_t auto_step;                 /* AUTOMATION: the step being edited (white keys choose it) */
+    uint32_t auto_touch;               /* AUTOMATION: the last edit (a stroke within 600 ms is one UNDO) */
     uint32_t rec_until;
     uint32_t lane_until;
     uint8_t pfx_row;                   /* PERF FX SEQ: the row SELECT chose (its steps muted on the white keys) */
@@ -732,8 +734,82 @@ static void auto_open(void)
         ui.auto_from = ui.screen == SCR_PAGE && ui.page == PG_STEP ? SCR_HOME : ui.screen;
         ui.screen = SCR_AUTO;
         ui.auto_sel = 0;
+        ui.auto_step = play.playing ? play.step : 0;
     }
     ui.redraw = 1;
+}
+
+static int auto_base(uint32_t prm)     /* a lane's value where a step has none: the kit's */
+{
+    return prm >= P_SEND0 ? drum_send[ui.inst][prm - P_SEND0] : drum_param[ui.inst][prm];
+}
+
+static void auto_undo_once(void)       /* (a stroke of edits: one UNDO) */
+{
+    uint32_t now = plat_ms();
+    if (now - ui.auto_touch >= 600u)
+        undo_push(seq_shown());
+    ui.auto_touch = now;
+}
+
+/* the knobs: K1 VALUE, the chosen lane's on the chosen step (a step with none gets one, from the kit's value);
+ * K2 TARGET, the parameter the lane is on (as an LFO's: the whole lane moves to another, one with no lane of its
+ * own; the knobs' order, then the sends) */
+static void auto_knob(uint32_t k, int32_t d, int32_t f)
+{
+    uint8_t prm[NLOCKP];
+    int n = auto_list(prm), v;
+    uint32_t a, s, to;
+    pattern_t *p = shown();
+    if (!n)
+        return;
+    if (ui.auto_sel >= n)
+        ui.auto_sel = (uint8_t)(n - 1);
+    a = prm[ui.auto_sel];
+    if (k == 0u) {
+        v = seq_lock_get(p, ui.auto_step, ui.inst, a);
+        v = clamp((v >= 0 ? v : auto_base(a)) + f, 0, 127);
+        auto_undo_once();
+        if (seq_lock_set(p, ui.auto_step, ui.inst, a, (uint32_t)v))
+            app_say("LOCKS", "FULL");
+        ui.redraw_page = 1;
+    } else if (k == 1u) {
+        uint32_t used = 0;
+        int i;
+        for (i = 0; i < n; i++)
+            used |= 1u << prm[i];
+        to = a;
+        do {                           /* the next one with no lane (none free: it stays) */
+            to = (to + (d > 0 ? 1u : NLOCKP - 1u)) % NLOCKP;
+        } while ((used >> to & 1u) && to != a);
+        if (to == a)
+            return;
+        auto_undo_once();
+        for (s = 0; s < NSTEP; s++) {
+            v = seq_lock_get(p, s, ui.inst, a);
+            if (v < 0)
+                continue;
+            seq_lock_del(p, s, ui.inst, a);
+            seq_lock_set(p, s, ui.inst, to, (uint32_t)v);
+        }
+        n = auto_list(prm);
+        for (i = 0; i < n; i++)
+            if (prm[i] == to)
+                ui.auto_sel = (uint8_t)i;
+        ui.redraw_page = 1;
+    }
+}
+
+static void auto_step_del(uint32_t s)  /* AUTOMATION: white + OCT-: the chosen lane's value off that step */
+{
+    uint8_t prm[NLOCKP];
+    int n = auto_list(prm);
+    if (!n)
+        return;
+    undo_push(seq_shown());
+    seq_lock_del(shown(), s, ui.inst, prm[ui.auto_sel < n ? ui.auto_sel : n - 1]);
+    ui.auto_step = (uint8_t)s;
+    ui.redraw_page = 1;
 }
 
 static void auto_delete(void)
@@ -1101,7 +1177,8 @@ static void lights(void)
         for (i = 0; n && i < NSTEP; i++)
             if (seq_lock_get(p, i, ui.inst, prm[ui.auto_sel < n ? ui.auto_sel : n - 1]) >= 0)
                 mk |= 1u << WHITE[i];
-        if (play.playing)
+        bk |= 1u << WHITE[ui.auto_step];
+        if (play.playing && blink)
             bk |= 1u << WHITE[play.step];
         bk |= 1u << BLACK[ui.inst];
     } else if (ui.screen == SCR_PFX) { /* the chosen block's effects' steps: mid (dim when it is muted) */
@@ -1576,6 +1653,16 @@ static void white_key(uint32_t s)
 {
     if (ui.btn >> B_EDIT & 1u) {       /* EDIT held: an effect */
         pfx_press(s);
+        return;
+    }
+    if (ui.screen == SCR_AUTO && !(ui.btn >> B_SEQ & 1u)) {   /* AUTOMATION: the step to edit; with OCT- its value off */
+        if (ui.btn >> B_OCTDN & 1u) {
+            auto_step_del(s);
+            ui.octdn_used = 1;
+        } else {
+            ui.auto_step = (uint8_t)s;
+            ui.redraw_page = 1;
+        }
         return;
     }
     if ((ui.screen == SCR_VEL || ui.screen == SCR_PFX) && !(ui.btn >> B_OCTDN & 1u) && !(ui.btn >> B_SEQ & 1u)) {
@@ -2067,8 +2154,10 @@ static void input(void)
             vg_knob(k, k ? f : d);
             continue;
         }
-        if (ui.screen == SCR_AUTO)     /* AUTOMATION: the knobs do nothing (its lanes are edited where they were made) */
+        if (ui.screen == SCR_AUTO) {   /* AUTOMATION: K1 VALUE, K2 TARGET */
+            auto_knob(k, d, f);
             continue;
+        }
         if (ui.screen == SCR_GLO) {
             if (ui.glo_page == G_MIX && k < 3u) {   /* MIX: the chosen instrument's level, pan (K3: none); the
                                                       * black keys held: theirs */
@@ -2169,6 +2258,10 @@ int app_expect(const char *what, int *got)
     else if (!strncmp(what, "bparam", 6)) *got = drum_param[I_BASS][atoi(what + 6) % NPARAM];
     else if (!strncmp(what, "pitch", 5)) *got = p->n[arg2(what + 5, 0) % NSTEP][arg2(what + 5, 1) % NINST].pitch;
     else if (!strcmp(what, "autosel")) *got = ui.auto_sel;
+    else if (!strcmp(what, "autostep")) *got = ui.auto_step;
+    else if (!strncmp(what, "lock", 4) && what[4] >= '0' && what[4] <= '9')   /* lockS.I.P: a lock's value (-1 none) */
+        *got = seq_lock_get(p, (uint32_t)arg2(what + 4, 0) % NSTEP, (uint32_t)arg2(what + 4, 1) % NINST,
+                            (uint32_t)arg2(what + 4, 2) % NLOCKP);
     else if (!strcmp(what, "autolanes")) {
         uint8_t prm[NLOCKP];
         *got = auto_list(prm);

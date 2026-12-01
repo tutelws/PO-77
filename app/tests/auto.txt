@@ -1,5 +1,6 @@
 # automation: REC + PLAY, a knob of the instrument turned is recorded on the steps it hits as the play passes; a
-# black key held + EDIT opens the instrument's AUTOMATION (SELECT chooses a lane, OCT- deletes it, UNDO back)
+# black key held + EDIT opens the instrument's AUTOMATION (SELECT chooses a lane, OCT- deletes it, UNDO back;
+# a white key the step, K1 its value, K2 the lane's target, white + OCT- the step's value off)
 wait 700
 tap REC
 wait 30
@@ -46,6 +47,33 @@ expect screen 9
 expect autosel 0
 expect autolanes 2
 shot auto.png
+# editing: a white key chooses the step, K1 its value (a step with none: from the kit's), K2 the lane's target
+tapkey w1
+wait 30
+expect autostep 1
+expect lock1.0.0 -1
+turn K1 3
+wait 30
+expect lock1.0.0 43
+shot auto_edit.png
+turn K2 1
+wait 30
+expect lock1.0.0 -1
+expect lock1.0.1 43
+expect autosel 0
+expect autolanes 2
+# white + OCT-: that step's value off
+press OCT-
+tapkey w1
+release OCT-
+wait 30
+expect lock1.0.1 -1
+expect lock0.0.1 52
+expect autolanes 2
+turn K2 -1
+wait 30
+expect lock0.0.0 52
+expect lock0.0.1 -1
 turn SELECT 1
 wait 30
 expect autosel 1
@@ -56,5 +84,3 @@ tap OCT-
 wait 30
 expect autolanes 0
 shot auto_empty.png
-tap OCT+
-wait 30

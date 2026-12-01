@@ -1038,37 +1038,63 @@ static void draw_auto(void)
         cv_text(10, 80, &FONT_XS, "INSTRUMENT (ENGINE / ENV / FX, SENDS):", C_DIM);
         cv_text(10, 96, &FONT_XS, "IT IS WRITTEN ON THE STEPS AS THEY PLAY", C_DIM);
     } else {
-        uint32_t a = prm[sel], s, base = a >= P_SEND0 ? drum_send[ui.inst][a - P_SEND0] : drum_param[ui.inst][a];
+        uint32_t a = prm[sel], s, base = (uint32_t)auto_base(a), st = ui.auto_step % NSTEP;
         uint16_t c = a >= P_SEND0 ? KNOB_RGB[(a - P_SEND0) & 3u] : KNOB_RGB[(a / 4u) & 3u];
-        int32_t by = 66 - (int32_t)(base * 56u / 127u);
-        for (s = 0; s < NSTEP; s++) {  /* the lane: each step's value, the kit's as a line */
-            int32_t x = 8 + (int32_t)s * 14, v = seq_lock_get(p, s, ui.inst, a);
-            if (v >= 0) {
-                int32_t h = 2 + v * 54 / 127;
-                cv_rect(x, 66 - h, 11, h, c);
+        int32_t by = 96 - (int32_t)(base * 40u / 127u), v = seq_lock_get(p, st, ui.inst, a);
+        {                              /* the cards: the step's value, the lane's target */
+            uint8_t pv[NPARAM];
+            pinfo_t pi;
+            uint32_t j, w = v >= 0 ? (uint32_t)v : base;
+            for (j = 0; j < NPARAM; j++)
+                pv[j] = drum_param[ui.inst][j];
+            t[0] = 0;
+            if (a < NPARAM) {
+                pv[a] = (uint8_t)w;
+                drum_pinfo(ui.inst, a, pv, &pi);
+                pinfo_text(&pi, w, t);
             } else {
-                cv_rect(x, by, 11, 1, s % 4u ? C_LINE : C_DIM);
+                pct_text(w, t);
             }
-            if (play.playing && s == play.step)
-                cv_rect(x, 69, 11, 2, C_HIT);
+            if (v < 0)
+                text_cat(t, " KIT");
+            card(0, "VALUE", t, w, 0);
+            card(1, "TARGET", auto_name(a), a * 127u / (NLOCKP - 1u), 0);
+            t[0] = 0;
+            text_cat(t, "STEP ");
+            int_text((int32_t)st + 1, u);
+            text_cat(t, u);
+            cv_text(124, 8, &FONT_XS, t, C_FG);
         }
-        first = sel > 3 ? sel - 3 : 0; /* the list */
-        for (i = first; i < n && i < first + 4; i++) {
-            int32_t y = 78 + (i - first) * 16, cnt = 0;
+        for (s = 0; s < NSTEP; s++) {  /* the lane: each step's value, the kit's as a line; the chosen step framed */
+            int32_t x = 8 + (int32_t)s * 14, w = seq_lock_get(p, s, ui.inst, a);
+            if (w >= 0) {
+                int32_t h = 2 + w * 38 / 127;
+                cv_rect(x, 96 - h, 11, h, s == st ? C_FG : c);
+            } else {
+                cv_rect(x, by, 11, 1, s == st ? C_FG : s % 4u ? C_LINE : C_DIM);
+            }
+            if (s == st)
+                cv_rect(x, 98, 11, 2, C_FG);
+            if (play.playing && s == play.step)
+                cv_rect(x, 101, 11, 2, C_HIT);
+        }
+        first = sel > 1 ? sel - 1 : 0; /* the list */
+        for (i = first; i < n && i < first + 3; i++) {
+            int32_t y = 106 + (i - first) * 13, cnt = 0;
             for (s = 0; s < NSTEP; s++)
                 cnt += seq_lock_get(p, s, ui.inst, prm[i]) >= 0;
-            cv_text(16, y, &FONT_XS, auto_name(prm[i]), i == sel ? C_FG : C_GRAY);
+            cv_text(16, y, &FONT_T, auto_name(prm[i]), i == sel ? C_FG : C_GRAY);
             t[0] = 0;
             int_text(cnt, u);
             text_cat(t, u);
             text_cat(t, cnt == 1 ? " STEP" : " STEPS");
-            cv_text(150, y, &FONT_XS, t, i == sel ? c : C_DIM);
+            cv_text(150, y, &FONT_T, t, i == sel ? c : C_DIM);
             if (i == sel)
-                cv_rect(8, y + 2, 3, 10, C_ON);
+                cv_rect(8, y + 2, 3, 9, C_ON);
         }
     }
     cv_blit(0, 34);
-    foot(186, "SELECT: CHOOSE   OCT-: DELETE", "BLACK KEY + EDIT: BACK");
+    foot(186, "WHITE: STEP  K1: VALUE  K2: TARGET", "SELECT: LANE  OCT-: DEL  +WHITE: ONE");
 }
 
 /* ---------------------------------------------------------- VELOCITY --- */
