@@ -1,12 +1,16 @@
-# step 3 (CLASSIC's again), the flash of step 2: KICK's own knobs are back; CLAP's as they were
+# sound packs, step 3 (CLASSIC's firmware again): as PERK's left it
 flash_load app/build/packs/B.bin
 reboot
 wait 700
 tapkey b0
 wait 30
-expect param0 50
+expect type0 0
+expect param0 55
 expect param1 55
-expect param3 0
+expect type2 12
+tapkey b2
+wait 30
+expect param0 23
 tapkey b3
 wait 30
 expect param0 73

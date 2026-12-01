@@ -3,7 +3,7 @@
 /* What every theme draws with: values as text, shapes, colours, the canvas a band of the screen at a time, the plain
  * pieces (a theme's NULL ones), and the Performance FX on HOME's picture. Included by view/views.c. */
 
-static const char *const INST_CODE[NINST] = {"BD", "8B", "7T", "CP", "SD", "CH", "OH", "CY", "LF", "RS", "BS"};
+#define INST_CODE(i) drum_inst_code(i)   /* each slot's two letters: its instrument's (sound/types.h) */
 static const char *const INST_SHORT[NINST] = {"KCK", "808", "TOM", "CLP", "SNR", "CH", "OH", "CYM", "LOF", "RSR",
                                               "BAS"};
 static const char *const PFX_NAME[16] = {"LO-RATE", "DRIVE", "CRUSH", "THROW", "LP", "LP SWEEP", "HP", "HP SWEEP",

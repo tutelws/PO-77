@@ -32,7 +32,7 @@ static const float PH_RATIO[3][6] = {
 static float ph_decay(uint32_t inst, uint32_t v)
 {
     float d = u7(v);
-    return inst == I_CH ? rexp(0.02f, 0.6f, d) : rexp(0.1f, 2.5f, d);
+    return slot_role[inst] == R_CH ? rexp(0.02f, 0.6f, d) : rexp(0.1f, 2.5f, d);
 }
 static float ph_attack(uint32_t v) { float a = u7(v); return 0.3f * a * a; }
 

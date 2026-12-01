@@ -1,0 +1,101 @@
+# ALGORITHM on HOME and the instrument's pages: which instrument the chosen slot holds (sound/types.h, any in any
+# slot); the same in two slots numbers their names; the one left, if its knobs were turned, comes back as it was
+wait 700
+tapkey b5
+wait 30
+expect inst 5
+expect type5 5
+expect namenum5 0
+# C.HAT to O.HAT: two O.HATs, numbered in the slots' order; untouched, nothing kept aside
+turn ALGO 1
+wait 30
+expect type5 6
+expect xtype5 255
+expect namenum5 1
+expect namenum6 2
+expect param4 60
+shot inst_two.png
+# back: one C.HAT, one O.HAT, no numbers
+turn ALGO -1
+wait 30
+expect type5 5
+expect namenum5 0
+expect namenum6 0
+# turned, then away through several and back: its knobs again
+tap SEL
+wait 30
+turn K1 5
+wait 30
+expect param0 69
+turn ALGO 6
+wait 30
+expect type5 11
+expect xtype5 5
+expect param0 40
+expect param1 70
+turn ALGO -6
+wait 30
+expect type5 5
+expect param0 69
+expect xtype5 255
+# the PK KICK in the 808's slot, its knob turned; the 808 back, then the PK KICK again with its knob
+tapkey b1
+wait 30
+turn ALGO 10
+wait 30
+expect type1 11
+turn K2 4
+wait 30
+expect param1 74
+turn ALGO -10
+wait 30
+expect type1 1
+expect xtype1 11
+expect param0 80
+turn ALGO 10
+wait 30
+expect param1 74
+expect xtype1 255
+# kept: in the work and in a kit
+tap HOME
+wait 3500
+reboot
+wait 700
+expect type1 11
+expect type5 5
+tapkey b1
+wait 30
+expect param1 74
+# two PK SNAREs (the CLAP's and the SNARE's slots): the header's name in each theme
+tapkey b3
+wait 30
+turn ALGO 10
+wait 30
+tapkey b4
+wait 30
+turn ALGO 9
+wait 30
+expect type3 13
+expect type4 13
+expect namenum4 2
+tap SEL
+wait 2500
+shot inst_hdr_const.png
+tap HOME
+wait 30
+press HOME
+turn SELECT 1
+release HOME
+wait 30
+tap SEL
+wait 2500
+shot inst_hdr_1.png
+tap HOME
+wait 30
+press HOME
+turn SELECT 1
+release HOME
+wait 30
+tap SEL
+wait 2500
+shot inst_hdr_2.png

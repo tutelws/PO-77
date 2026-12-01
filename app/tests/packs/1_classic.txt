@@ -1,5 +1,6 @@
 # sound packs, step 1 (CLASSIC's firmware): KICK's TUNE and CLICK turned, a CLAP knob too, kept as kit 1 and
-# loaded again; the work saves itself. Then 2_perk.txt under PERK's (tools/test_packs.sh)
+# loaded again; the TOM's slot made a PK TOM (ALGORITHM), its TUNE turned; the work saves itself. Then
+# 2_perk.txt under PERK's (tools/test_packs.sh): every firmware has every instrument, a project keeps its own
 wait 700
 tapkey b0
 tap SEL
@@ -35,6 +36,16 @@ expect param0 73
 tapkey b0
 wait 30
 expect param0 50
+tapkey b2
+wait 30
+turn ALGO 10
+wait 30
+expect type2 12
+tap SEL
+wait 30
+turn K1 4
+wait 30
+expect param0 23
 tap HOME
 wait 3500
 flash_dump app/build/packs/A.bin

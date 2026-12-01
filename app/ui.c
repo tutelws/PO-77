@@ -7,6 +7,7 @@
 #include "dsp/drum.h"
 #include "dsp/seq.h"
 #include "dsp/fx.h"
+#include "sound/types.h"
 
 #define INST_NAME drum_inst_name        /* the slots' names: the sound pack's (dsp/drum.h) */
 static const uint8_t BLACK[NINST] = PLAT_BLACK_KEYS;
@@ -1284,7 +1285,6 @@ static void dialog_answer(int yes)
                 break;                 /* (the library full: no new kit, nothing lost) */
         }
         drum_defaults();
-        stash_clear();
         ui.kit_src = -1;
         ui.kit_crc = kit_now_crc();
         app_say("NEW KIT", "");
@@ -1399,6 +1399,21 @@ static void step_pick_all(uint32_t s)  /* SEQ: the step's instruments, all chose
 }
 
 static int on_step_edit(void) { return ui.screen == SCR_PAGE && ui.page == PG_STEP; }
+
+/* ALGORITHM on HOME and the instrument's pages (not STEP EDIT): which instrument the chosen slot holds, any of
+ * them (sound/types.h), the same in several if wished (the names then numbered). The one it leaves, if its knobs
+ * were turned, comes back as it was when the slot goes back to it (drum_switch_type) */
+static int on_inst_pick(void) { return ui.screen == SCR_HOME || (ui.screen == SCR_PAGE && ui.page != PG_STEP); }
+static void inst_turn(int32_t d)
+{
+    uint32_t i = ui.inst;
+    int32_t t = clamp((int32_t)drum_type[i] + d, 0, (int32_t)NTYPE - 1);
+    if ((uint32_t)t == drum_type[i])
+        return;
+    drum_switch_type(i, (uint32_t)t);
+    app_say("INSTRUMENT", INST_NAME[i]);
+    ui.redraw = 1;
+}
 
 /* SELECT and ALGORITHM are the tempo and the swing unless either has another job here: then neither is (they go
  * together). With REC, never */
@@ -1874,8 +1889,8 @@ static void input(void)
             ui.redraw_page = 1;
         }
     }
-    if ((d = plat_enc(EN_ALGO)) != 0) {       /* ALGORITHM: the swing; in ARP + SEQ, the eraser; PERF FX SEQ: the
-                                               * row on / off */
+    if ((d = plat_enc(EN_ALGO)) != 0) {       /* ALGORITHM: the instrument in the slot; in ARP + SEQ, the eraser;
+                                               * PERF FX SEQ: the row on / off; MIX: the swing */
         if (ui.screen == SCR_PFX && !(btn >> B_EDIT & 1u)) {
             pfx_row_toggle();
         } else if (arp_entry()) {     /* ARP + REC, stopped: the eraser */
@@ -1885,6 +1900,8 @@ static void input(void)
         } else if (ui.screen == SCR_GLO && ui.glo_page == G_MIX) {   /* MIX: the swing (never recorded) */
             song.swing = (uint8_t)clamp(song.swing + d, 50, 75);
             say_int("SWING", song.swing, "%");
+        } else if (on_inst_pick()) {  /* HOME, the instrument's pages: which instrument the slot holds */
+            inst_turn(d);
         } else if (ui.screen == SCR_LFO) {   /* LFO: which LFO (SELECT is the velocity there too) */
             int idx[NLFO], n = lfo_list(idx);
             ui.lfo_sel = (uint8_t)clamp(ui.lfo_sel + d, 0, n > 0 ? n - 1 : 0);
@@ -2025,6 +2042,15 @@ int app_expect(const char *what, int *got)
         *got = (p->fx[arg2(what + 6, 0) % NSTEP][arg2(what + 6, 1) % NROW].fx & FX_MUTE) ? 1 : 0;
     else if (!strncmp(what, "bparam", 6)) *got = drum_param[I_BASS][atoi(what + 6) % NPARAM];
     else if (!strncmp(what, "pitch", 5)) *got = p->n[arg2(what + 5, 0) % NSTEP][arg2(what + 5, 1) % NINST].pitch;
+    else if (!strncmp(what, "type", 4)) *got = drum_type[atoi(what + 4) % NINST];
+    else if (!strncmp(what, "xtype", 5)) {   /* xtypeI: slot I's newest kept aside (255: none) */
+        int t = drum_kept((uint32_t)atoi(what + 5) % NINST);
+        *got = t < 0 ? 255 : t;
+    }
+    else if (!strncmp(what, "namenum", 7)) {  /* namenumI: the number after slot I's name (0: none) */
+        const char *nm = INST_NAME[atoi(what + 7) % NINST], *sp = strrchr(nm, ' ');
+        *got = sp && sp[1] >= '0' && sp[1] <= '9' ? atoi(sp + 1) : 0;
+    }
     else if (!strcmp(what, "rec")) *got = ui.rec;
     else if (!strcmp(what, "recq")) *got = song.rec_q;
     else if (!strcmp(what, "recw")) *got = song.rec_w;

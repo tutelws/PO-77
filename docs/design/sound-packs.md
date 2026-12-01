@@ -1,27 +1,34 @@
 # Sound packs
 
-Status: 2026-12-01, branch `sound-packs`. The first pack beside CLASSIC: PERK, its four voices made (KICK, TOM, SNARE, the hats).
+Status: 2026-12-01. The first pack beside CLASSIC: PERK, its four voices made (KICK, TOM, SNARE, the hats). Since 0.42.2 every firmware has every instrument, and any slot holds any of them (ALGORITHM); a pack is only the kit a firmware starts with.
 
 ## What a pack is
 The sound is split the way the screens were split into `view/` and `themes/`:
 
 - **The core** (`app/dsp/drum.c`): the queue of hits, a retriggered hit's fade, the instrument's chain (FILTER, RESO, DRIVE after the engine), the chorus and sends (`fx.c`), the mix, the locks and LFOs (`drum_eff`). It knows no engine.
 - **Engines** (`app/sound/engines/*.c`, the contract `app/sound/engine.h`): each one a table (`engine_t`) of its knobs' names and readings (`pinfo`), the bytes made into numbers (`decode`), the hit's pitch and set-up (`freq`, `start`), the sound itself (`block`), the shape the ENV page draws (`shape`), and how the themes draw it (`look`: one of the existing pictures, `ENG_*`). An engine keeps its own numbers in its part of `ctl_t` (`ENG_CTL`).
-- **Packs** (`app/sound/packs/*.h`): which engine plays in each of the eleven slots (the black keys), with the slot's name, its keys' default velocity and its twelve knobs' defaults: one line a slot.
+- **Instruments** (`app/sound/types.h`): an engine set up as one instrument — its name, its two letters (the slots' row), its engine, its role (a closed hat, an open hat, neither), its keys' default velocity and its twelve knobs' defaults: one line each. Sixteen now: CLASSIC's eleven (KICK, 808, TOM, CLAP, SNARE, C.HAT, O.HAT, CYMBAL, LO-FI, RISER, BASS) and PERK's five (PK KICK, PK TOM, PK SNARE, PK C.HAT, PK O.HAT). Their order is their number in the saves: only ever added to at the end.
+- **Packs** (`app/sound/packs/*.h`): the instrument each of the eleven slots (the black keys) starts with.
 
-The interface (`ui.c`, `view/`, `themes/`) only asks: a slot's name (`drum_inst_name`), its engine's name and look, whether two slots share an engine, a knob's name and reading. Nothing else changed for it.
+The interface (`ui.c`, `view/`, `themes/`) only asks: a slot's name and two letters (`drum_inst_name`, `drum_inst_code`), its engine's name and look, whether two slots share an engine, a knob's name and reading.
 
 **CLASSIC** is PO-77's eleven as they were up to 0.42. Checked: every sound the tests record is byte for byte what 0.42 made.
 
+## Any instrument in any slot
+- **ALGORITHM**, on HOME and the instrument's pages (ENGINE, ENV, FX; not STEP EDIT), steps the chosen slot through the sixteen ("INSTRUMENT PK SNARE" on the screen). Several toms instead of the 808, two closed hats: any, any number of times.
+- The same instrument in several slots numbers their names in the slots' order: C.HAT 1, C.HAT 2 (one alone has no number).
+- Roles, not slots: a slot holding a closed hat (C.HAT, PK C.HAT) chokes every slot holding an open one (when both have CHOKE on); the hats' decays follow the role too.
+- The instrument a slot leaves, if its knobs were turned, is **kept aside** with them (the 8 last such, any slots', saved with the project and with each kit) and comes back as it was when the slot holds it again; untouched, the next one simply starts from its defaults. So stepping ALGORITHM through several and back loses nothing.
+- Locks and LFOs on the slot stay (a knob's number then means the new engine's knob).
+
 ## One pack per firmware
-`build.sh` takes `PO77_SOUND=classic|perk` (default classic). `tools/release.py X.Y` builds every pack with every set of themes (14 packages: CLASSIC with all themes keeps the plain name `po-77-X.Y.fwsc`, PERK's add `-perk`). The installer has a **Sound** choice (radio: one pack) above the theme boxes (any).
+`build.sh` takes `PO77_SOUND=classic|perk` (default classic). `tools/release.py X.Y` builds every pack with every set of themes (14 packages: CLASSIC with all themes keeps the plain name `po-77-X.Y.fwsc`, PERK's add `-perk`). The installer has a **Sound** choice (radio: one pack) above the theme boxes (any). The pack is the kit a firmware starts with (and a new kit's); every firmware plays every instrument.
 
 ## Saves across packs: nothing lost
-- Every save (the work, the kits, the projects) records the pack it was made under (the header's spare byte, so every save before the packs reads as CLASSIC).
-- Opened under another pack, each slot whose engine differs gets this pack's defaults; its own knobs are kept aside in a **stash** saved with the project or kit. Opened again under its own pack, they come back (and the other pack's go aside in turn). Slots with the same engine in both are untouched.
-- Locks and LFOs stay as they are (the packs' engines keep TUNE, DECAY and the FX page where CLASSIC has them, so most read alike).
-- The stash is written after everything an older firmware reads, and the format's version is unchanged: 0.42 still opens these saves (a PERK KICK then reads as a MEMBRANE, and 0.42 drops the stash on its next save).
-- Checked by `tools/test_packs.sh`: a project and a kit made under CLASSIC, opened under PERK, back under CLASSIC and PERK again (`app/tests/packs/`).
+- Every save (the work, the kits, the projects) records the instrument in each slot (after everything an older firmware reads, the format's version unchanged), so it opens the same under any pack's firmware.
+- A save without them (before 0.42.2) records the pack it was made under (the header's spare byte; every save before the packs reads as CLASSIC): its slots get that pack's instruments.
+- 0.42.1 kept, for a project opened under another pack's firmware, the other pack's knobs in a **stash**: read now, each becomes a kept-aside instrument (ALGORITHM brings it back).
+- Checked by `tools/test_packs.sh`: a project and a kit made under CLASSIC (with a PK TOM in it), opened under PERK, back under CLASSIC and PERK again; and a 0.42.1 flash with a stash (`app/tests/packs/`).
 
 ## Tests
 `./build.sh --host` runs `app/tests/*.txt` (any pack) and `app/tests/<pack>/*.txt` (that pack's: what depends on a slot's engine). `PO77_SOUND=perk ./build.sh --host` for PERK's. `tools/test_packs.sh` for the saves across packs.
@@ -36,12 +43,12 @@ After a reference drum synth's four voices (the Pērkons HD-01: its one-shot pac
 | voice 3 (snares, slaps, resonant toms) | SNARE | **PK SNARE** | SNARE, SLAP, TOM |
 | voice 4 (noise, metal and sampled hats) | C.HAT, O.HAT | **PK HAT** | NOISE, METAL, BRIGHT |
 
-808, CLAP, CYMBAL, LO-FI, RISER, BASS stay CLASSIC's. The code: `app/sound/engines/pk_*.c` (shared pieces: `pk_common.c`).
+808, CLAP, CYMBAL, LO-FI, RISER, BASS stay CLASSIC's. The instruments: PK KICK, PK TOM (engine PK DRUM), PK SNARE, PK C.HAT and PK O.HAT (both PK HAT). The code: `app/sound/engines/pk_*.c` (shared pieces: `pk_common.c`).
 
 ### ALGO and MODE
-Each reference voice has 3 algorithms × 3 modes. Ours keep the pair in one knob, **ALGO** (K4 of the ENGINE page; nine choices, a detent each, lockable on a step like any knob). On that page the **ALGORITHM** encoder steps the algorithm (the mode kept) and **SELECT** the mode (within it); a step held: they lock it, as K4 does. Everywhere else SELECT is the velocity, as before; only on this page (of an engine with ALGO) it is the mode, and the velocity is set from any other screen (HOME, the ENV or FX page).
+Each reference voice has 3 algorithms × 3 modes. Ours keep the pair in one knob, **ALGO** (K4 of the ENGINE page; nine choices, a detent each, lockable on a step like any knob). Nothing of the reference's panel needed another control: its knobs are the ENGINE, ENV and FX pages', ALGO + MODE K4. SELECT stays the velocity, ALGORITHM the instrument.
 
-The ENGINE panel shows the choice in every theme (a theme piece, `algo`): the three algorithms along its top (the chosen lit: CONSTELLATION's stars on a line, LAMPLIGHT's warm word with a glow, CYBER's slanted tabs), the three modes along its bottom (stars / bulbs / segments) with the mode's name; the foot says ALGORITHM: ALGO, SELECT: MODE. K4's card shows the short name (FOLD 1 … RES 3).
+The ENGINE panel shows the choice in every theme (a theme piece, `algo`): the three algorithms along its top (the chosen lit: CONSTELLATION's stars on a line, LAMPLIGHT's warm word with a glow, CYBER's slanted tabs), the three modes along its bottom (stars / bulbs / segments) with the mode's name; the foot says K4: ALGO + MODE. K4's card shows the short name (FOLD 1 … RES 3).
 
 ### Every PK engine
 - ENGINE: **TUNE** · **PARAM 1** · **PARAM 2** · **ALGO** (the reference's own controls, PARAM 1 and 2 named by the algorithm)

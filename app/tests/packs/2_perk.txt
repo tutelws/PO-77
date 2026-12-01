@@ -1,15 +1,19 @@
-# step 2 (PERK's firmware), the flash of step 1: KICK is PK KICK now, at its defaults (CLASSIC's knobs kept
-# aside); CLAP, the same engine in both, as it was. KICK turned; the work saves itself
+# sound packs, step 2 (PERK's firmware): the project made under CLASSIC's opens as it was, its KICK (not PERK's)
+# and its PK TOM with their knobs; the kit too. KICK's TUNE turned again
 flash_load app/build/packs/A.bin
 reboot
 wait 700
 tapkey b0
 wait 30
 expect inst 0
-expect param0 40
-expect param1 70
-expect param3 35
+expect type0 0
+expect param0 50
+expect param1 55
+expect type2 12
 expect kits 1
+tapkey b2
+wait 30
+expect param0 23
 tapkey b3
 wait 30
 expect param0 73
@@ -18,7 +22,7 @@ tap SEL
 wait 30
 turn K1 5 10
 wait 30
-expect param0 45
+expect param0 55
 tap HOME
 wait 3500
 flash_dump app/build/packs/B.bin

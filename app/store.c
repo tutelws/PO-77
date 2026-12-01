@@ -37,14 +37,16 @@ typedef struct {                       /* a kit: the eleven instruments' sound *
     int8_t semis[NINST];
     uint8_t level[NINST], pan[NINST];  /* (version 2) */
     uint8_t in_vel[NINST];             /* (version 3) */
-    /* (the flash keeps the above as it is, KIT_STORED bytes a kit (rsv[0]: the pack it was saved under); the stash
-     * after all of them: what is below) */
-    uint8_t xpack[NINST];              /* the stash: other packs' knobs for the slots that differ (drum_pack_adopt) */
-    uint8_t xparam[NINST][NPARAM];
+    /* (the flash keeps the above as it is, KIT_STORED bytes a kit (rsv[0]: the pack it was saved under); the
+     * slots' instruments after all of them: what is below) */
+    uint8_t types[NINST];              /* its slots' instruments (dsp/drum.h drum_type) */
+    keep_t keep[NKEEP];                /* the ones ALGORITHM kept aside, with their knobs (drum_keep) */
 } kit_t;
-#define KIT_STORED __builtin_offsetof(kit_t, xpack)
-#define PK_TAG0 'P'                    /* the stash's mark after a project or the kits: an older firmware reads */
-#define PK_TAG1 'K'                    /* to its own end and never sees it */
+#define KIT_STORED __builtin_offsetof(kit_t, types)
+#define PK_TAG0 'P'                    /* the stash's mark after a project or the kits (0.42.1: other packs' knobs */
+#define PK_TAG1 'K'                    /* for the slots whose engine differed; read, never written now) */
+#define TY_TAG0 'T'                    /* the instruments' mark after a project or the kits: an older firmware */
+#define TY_TAG1 'Y'                    /* reads to its own end and never sees it */
 #define OSEND 3u                       /* the sends before version 6 (no DRIVE) */
 typedef struct {                       /* a kit as versions 3..5 kept it */
     uint8_t used, rsv[3];
@@ -107,10 +109,6 @@ static st_head_t slot_head[NSLOT];
 static uint32_t work_seq, work_crc, kits_seq, work_writes;   /* (work_writes: the saves since boot, for the tests) */
 static uint8_t proj_id;                /* the project being worked on */
 
-/* the work's stash: the knobs of slots another pack's engine had (sound packs: drum_pack_adopt). Saved with it */
-static uint8_t stash_pack[NINST];
-static uint8_t stash[NINST][NPARAM];
-static void stash_clear(void) { memset(stash_pack, 0xFF, sizeof stash_pack); }
 
 static uint32_t crc32(const uint8_t *p, uint32_t n)
 {
@@ -223,13 +221,7 @@ static uint32_t ser_project(void)      /* the project into blob (after the head'
         b = (uint8_t)cnt;
         put(at, &b, 1);
     }
-    {                                  /* the stash (an older firmware reads to here) */
-        static const uint8_t tag[2] = {PK_TAG0, PK_TAG1};
-        n = put(n, tag, 2);
-        n = put(n, stash_pack, sizeof stash_pack);
-        n = put(n, stash, sizeof stash);
-    }
-    {                                  /* REC SETUP (after the stash: an older firmware never reads it) */
+    {                                  /* REC SETUP (an older firmware reads to before here) */
         static const uint8_t tag[2] = {'R', 'S'};
         uint8_t r[4];
         r[0] = song.rec_q;
@@ -239,6 +231,12 @@ static uint32_t ser_project(void)      /* the project into blob (after the head'
         n = put(n, tag, 2);
         n = put(n, r, 4);
     }
+    {                                  /* the slots' instruments, and those ALGORITHM kept aside */
+        static const uint8_t tag[2] = {TY_TAG0, TY_TAG1};
+        n = put(n, tag, 2);
+        n = put(n, drum_type, sizeof drum_type);
+        n = put(n, drum_keep, sizeof drum_keep);
+    }
     return n;
 }
 
@@ -247,11 +245,14 @@ static int de_project(const uint8_t *d, uint32_t len, uint32_t ver, uint32_t pac
 {
     uint32_t n = 0, p, i, cnt;
     uint16_t old_mute = 0;
+    uint8_t sp[NINST], st[NINST][NPARAM];   /* (an older save's stash) */
 #define GET(dst, l) do { if (n + (l) > len) return -1; memcpy((void *)(dst), d + n, (l)); n += (l); } while (0)
     seq_stop();
     drum_silence();
     seq_defaults();
-    stash_clear();
+    drum_set_types(drum_pack_types(pack));   /* (a save without its instruments: its pack's) */
+    drum_keep_clear(drum_keep);
+    memset(sp, 0xFF, sizeof sp);
     GET(&proj_id, 1);
     GET(&song.bpm, 1);
     GET(&song.swing, 1);
@@ -356,10 +357,10 @@ static int de_project(const uint8_t *d, uint32_t len, uint32_t ver, uint32_t pac
             }
         }
     }
-    if (n + 2u + sizeof stash_pack + sizeof stash <= len && d[n] == PK_TAG0 && d[n + 1u] == PK_TAG1) {
+    if (n + 2u + sizeof sp + sizeof st <= len && d[n] == PK_TAG0 && d[n + 1u] == PK_TAG1) {
         n += 2u;
-        GET(stash_pack, sizeof stash_pack);
-        GET(stash, sizeof stash);
+        GET(sp, sizeof sp);
+        GET(st, sizeof st);
     }
     if (n + 6u <= len && d[n] == 'R' && d[n + 1u] == 'S') {   /* REC SETUP (else seq_defaults': 100 %, 0, OFF, 60 %) */
         uint8_t r[4];
@@ -369,6 +370,15 @@ static int de_project(const uint8_t *d, uint32_t len, uint32_t ver, uint32_t pac
         song.rec_w = (uint8_t)(r[1] > 50u ? 50u : r[1]);
         song.rec_cnt = (uint8_t)(r[2] > 2u ? 2u : r[2]);
         song.rec_click = (uint8_t)(r[3] > 101u ? 101u : r[3]);
+    }
+    if (n + 2u + NINST + sizeof drum_keep <= len && d[n] == TY_TAG0 && d[n + 1u] == TY_TAG1) {
+        uint8_t t[NINST];
+        n += 2u;
+        GET(t, sizeof t);
+        drum_set_types(t);
+        GET(drum_keep, sizeof drum_keep);
+    } else {                           /* (0.42.1's: the stash kept aside) */
+        drum_old_stash(drum_type, sp, (const uint8_t (*)[NPARAM])st, drum_keep);
     }
 #undef GET
     if (ver < 4u)                      /* ... and its LFOs */
@@ -383,8 +393,6 @@ static int de_project(const uint8_t *d, uint32_t len, uint32_t ver, uint32_t pac
         return -1;
     play.pat = song.chain[0];
     seq_edit = -1;
-    drum_pack_adopt(pack, (uint8_t (*)[NPARAM])drum_param, stash_pack, stash);   /* (saved under another pack:
-                                        * its slots that differ to this pack's, theirs kept aside) */
     return 0;
 }
 
@@ -406,7 +414,6 @@ static void st_load_work(void)
             drum_defaults();
             seq_defaults();
             fx_defaults();
-            stash_clear();
         }
     }
 }
@@ -438,7 +445,7 @@ static void st_load_kits(void)
     uint32_t at;
     memset(kits, 0, sizeof kits);
     for (i0 = 0; i0 < NKIT; i0++)
-        memset(kits[i0].xpack, 0xFF, sizeof kits[i0].xpack);
+        drum_keep_clear(kits[i0].keep);
     if (!va && !vb)
         return;
     at = va && (!vb || a.seq >= b.seq) ? KITS_A : KITS_B;
@@ -446,15 +453,24 @@ static void st_load_kits(void)
     if ((at == KITS_A ? a.ver : b.ver) >= 6u) {
         const uint8_t *base = plat_data(at) + sizeof(st_head_t);
         uint32_t len = at == KITS_A ? a.len : b.len, n = NKIT * KIT_STORED;
-        for (i0 = 0; i0 < NKIT; i0++)
+        for (i0 = 0; i0 < NKIT; i0++) {
             memcpy(&kits[i0], base + i0 * KIT_STORED, KIT_STORED);
-        if (n + 2u + NKIT * (sizeof kits[0].xpack + sizeof kits[0].xparam) <= len && base[n] == PK_TAG0 &&
-            base[n + 1u] == PK_TAG1)   /* (the stash after them: saved by a firmware with the packs) */
-            for (i0 = 0, n += 2u; i0 < NKIT; i0++) {
-                memcpy(kits[i0].xpack, base + n, sizeof kits[i0].xpack);
-                n += sizeof kits[i0].xpack;
-                memcpy(kits[i0].xparam, base + n, sizeof kits[i0].xparam);
-                n += sizeof kits[i0].xparam;
+            memcpy(kits[i0].types, drum_pack_types(kits[i0].rsv[0]), NINST);   /* (without theirs: the pack's) */
+        }
+        if (n + 2u + NKIT * (NINST + NINST * NPARAM) <= len && base[n] == PK_TAG0 && base[n + 1u] == PK_TAG1) {
+            for (i0 = 0, n += 2u; i0 < NKIT; i0++) {   /* (0.42.1's stash after them) */
+                drum_old_stash(kits[i0].types, base + n, (const uint8_t (*)[NPARAM])(base + n + NINST),
+                               kits[i0].keep);
+                n += NINST + NINST * NPARAM;
+            }
+        }
+        if (n + 2u + NKIT * (sizeof kits[0].types + sizeof kits[0].keep) <= len &&
+            base[n] == TY_TAG0 && base[n + 1u] == TY_TAG1)   /* (their instruments after them) */
+            for (i0 = 0, n += 2u; i0 < NKIT; i0++) {   /* (one this firmware does not know: drum_set_types) */
+                memcpy(kits[i0].types, base + n, sizeof kits[i0].types);
+                n += sizeof kits[i0].types;
+                memcpy(kits[i0].keep, base + n, sizeof kits[i0].keep);
+                n += sizeof kits[i0].keep;
             }
     } else {                           /* versions 1..5's kits, made over field by field (three sends then) */
         uint32_t i, j, ver = at == KITS_A ? a.ver : b.ver;
@@ -473,6 +489,7 @@ static void st_load_kits(void)
                 memcpy(o.in_vel, drum_def_vel, sizeof o.in_vel);
             }
             kits[i].used = o.used;
+            memcpy(kits[i].types, drum_pack_types(0), NINST);   /* (all CLASSIC's then) */
             memcpy(kits[i].param, o.param, sizeof o.param);
             for (j = 0; j < NINST; j++) {
                 memcpy(kits[i].send[j], o.send[j], OSEND);
@@ -493,17 +510,17 @@ static void st_load_kits(void)
     }
 }
 
-static int st_save_kits(void)          /* (through the blob: each kit as it always was, then the stash) */
+static int st_save_kits(void)          /* (through the blob: each kit as it always was, then the instruments) */
 {
-    static const uint8_t tag[2] = {PK_TAG0, PK_TAG1};
+    static const uint8_t tag[2] = {TY_TAG0, TY_TAG1};
     st_head_t h;
     uint32_t i, n = 0;
     for (i = 0; i < NKIT; i++)
         n = put(n, &kits[i], KIT_STORED);
     n = put(n, tag, 2);
     for (i = 0; i < NKIT; i++) {
-        n = put(n, kits[i].xpack, sizeof kits[i].xpack);
-        n = put(n, kits[i].xparam, sizeof kits[i].xparam);
+        n = put(n, kits[i].types, sizeof kits[i].types);
+        n = put(n, kits[i].keep, sizeof kits[i].keep);
     }
     memset(&h, 0, sizeof h);
     h.seq = ++kits_seq;
@@ -521,12 +538,13 @@ static void kit_from_now(kit_t *k)
     memcpy(k->pan, (const void *)drum_pan, sizeof k->pan);
     memcpy(k->in_vel, (const void *)drum_in_vel, sizeof k->in_vel);
     k->rsv[0] = drum_pack_id;
-    memcpy(k->xpack, stash_pack, sizeof k->xpack);
-    memcpy(k->xparam, stash, sizeof k->xparam);
+    memcpy(k->types, drum_type, sizeof k->types);
+    memcpy(k->keep, drum_keep, sizeof k->keep);
 }
 
 static void kit_to_now(const kit_t *k)
 {
+    drum_set_types(k->types);
     memcpy((void *)drum_param, k->param, sizeof k->param);
     memcpy((void *)drum_send, k->send, sizeof k->send);
     memcpy((void *)drum_duck, k->duck, sizeof k->duck);
@@ -534,9 +552,7 @@ static void kit_to_now(const kit_t *k)
     memcpy((void *)drum_level, k->level, sizeof k->level);
     memcpy((void *)drum_pan, k->pan, sizeof k->pan);
     memcpy((void *)drum_in_vel, k->in_vel, sizeof k->in_vel);
-    memcpy(stash_pack, k->xpack, sizeof stash_pack);
-    memcpy(stash, k->xparam, sizeof stash);
-    drum_pack_adopt(k->rsv[0], (uint8_t (*)[NPARAM])drum_param, stash_pack, stash);   /* (a kit from another pack) */
+    memcpy(drum_keep, k->keep, sizeof drum_keep);
 }
 
 static int kit_count(void)
@@ -616,7 +632,6 @@ static void st_delete_slot(int i)
 
 static void st_init(void)
 {
-    stash_clear();
     st_load_kits();
     st_scan_slots();
     st_load_work();

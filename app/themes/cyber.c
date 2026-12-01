@@ -239,10 +239,10 @@ static void cy_codes(int32_t y)         /* the instruments' codes, lit as they h
             x += 6;
         if (e > 0.4f) {
             cv_rect(x - 1, y, 17, 13, CY_YELLOW);
-            cv_text(x + 8 - text_w(&FONT_T, INST_CODE[i]) / 2, y, &FONT_T, INST_CODE[i], C_BG);
+            cv_text(x + 8 - text_w(&FONT_T, INST_CODE(i)) / 2, y, &FONT_T, INST_CODE(i), C_BG);
         } else {
             uint16_t c = (shown()->mute >> i & 1u) ? CY_RED_DD : e > 0.12f ? CY_RED : i == ui.inst ? CY_CYAN : CY_RED_D;
-            cv_text(x + 8 - text_w(&FONT_T, INST_CODE[i]) / 2, y, &FONT_T, INST_CODE[i], c);
+            cv_text(x + 8 - text_w(&FONT_T, INST_CODE(i)) / 2, y, &FONT_T, INST_CODE(i), c);
         }
         x += 19;
     }

@@ -2,7 +2,7 @@
 
 Status: draft 2026-11-26 (rev. 3). MEMBRANE agreed.
 
-Which engine plays in each slot is the firmware's **sound pack** (sound-packs.md): what follows is CLASSIC, the default. PERK replaces five slots' engines (KICK, TOM, SNARE, C.HAT, O.HAT: PK KICK, PK DRUM, PK SNARE, PK HAT).
+Any slot holds any instrument (ALGORITHM, 0.42.2: sixteen, CLASSIC's eleven and PERK's five, sound-packs.md); the firmware's **sound pack** is the kit it starts with. What follows is CLASSIC's eleven, the default kit. PERK's (PK KICK, PK TOM, PK SNARE, PK C.HAT, PK O.HAT; engines PK KICK, PK DRUM, PK SNARE, PK HAT) take the KICK, TOM, SNARE and hats' slots in its kit.
 
 ## 2.0 General
 Each instrument has three pages of 4 knobs: ENGINE (the SEL button), ENV, FX + LFO. Pages may differ between engines and change with the model (a knob's label changes with the model).

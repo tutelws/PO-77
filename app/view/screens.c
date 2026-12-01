@@ -252,7 +252,7 @@ static void inst_codes(int32_t y, int step)
         int32_t cx;
         if (i == 3u || i == 5u || i == 8u || i == 10u)
             x += 6;
-        cx = x + 8 - text_w(&FONT_T, INST_CODE[i]) / 2;
+        cx = x + 8 - text_w(&FONT_T, INST_CODE(i)) / 2;
         if (step) {
             int on = ui.sel_step >= 0 && (p->n[ui.sel_step][i].flags & N_ON), ch = on && (ui.sel_mask >> i & 1u);
             c = ch ? GROUP_RGB[i] : on ? C_GRAY : C_LINE;
@@ -263,7 +263,7 @@ static void inst_codes(int32_t y, int step)
             c = (shown()->mute >> i & 1u) ? C_LINE : e > 0.15f ? mix_rgb(GROUP_RGB[i], C_DIM, fm_minf(1.0f, e * 1.4f)) :
                 i == ui.inst ? C_ON : C_DIM;
         }
-        cv_text(cx, y, &FONT_T, INST_CODE[i], c);
+        cv_text(cx, y, &FONT_T, INST_CODE(i), c);
         x += 19;
     }
 }
@@ -648,8 +648,8 @@ static void draw_page(void)
         inst_codes(6, 1);
     } else {
         cv_text(10, 8, &FONT_XS, ui.page == PG_STEP ? "SELECT / K1: OFFSET   K2-K4: EDIT" :
-                ui.page == PG_ENGINE && drum_has_algo(inst) ? "K4: ALGO (ALGORITHM + MODE)" :
-                "K1-K4: EDIT   BLACK KEYS: PLAY", C_DIM);
+                ui.page == PG_ENGINE && drum_has_algo(inst) ? "K4: ALGO + MODE  ALGORITHM: INST" :
+                "K1-K4: EDIT   ALGORITHM: INSTRUMENT", C_DIM);
     }
     cv_blit(0, 178);
 }
@@ -728,7 +728,7 @@ static void inst_meters(int32_t y, const uint8_t *v, int pans)   /* the eleven, 
             cv_rect(x, y + 54, 16, 1, C_LINE);
             cv_rect(x + (int32_t)(drum_pan[i] * 15u / 127u), y + 52, 2, 5, i == ui.inst ? C_ON : C_GRAY);
         }
-        cv_text(x + 8 - text_w(&FONT_T, INST_CODE[i]) / 2, y + (pans ? 60 : 50), &FONT_T, INST_CODE[i],
+        cv_text(x + 8 - text_w(&FONT_T, INST_CODE(i)) / 2, y + (pans ? 60 : 50), &FONT_T, INST_CODE(i),
                 i == ui.inst ? C_ON : C_DIM);
     }
 }

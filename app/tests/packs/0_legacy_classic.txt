@@ -1,0 +1,32 @@
+# sound packs, step 0: a flash from the firmware of 0.42.1 (one pack per firmware; legacy_0421.bin.gz): a project
+# made under PERK's, its KICK's TUNE 46, then opened under CLASSIC's, which kept PERK's KICK aside (the stash) and
+# turned the CLASSIC KICK's CLICK to 52; kept as kit 1, loaded again, saved. Here (CLASSIC's): the KICK as CLASSIC's
+# left it, PERK's kept aside, back with ALGORITHM; the kit the same
+flash_load app/build/packs/legacy_0421.bin
+reboot
+wait 700
+turn PRESET 1
+wait 30
+expect kitpos 1
+tapkey b0
+wait 30
+expect type0 0
+expect param1 52
+expect xtype0 11
+turn ALGO 11
+wait 30
+expect param0 46
+flash_load app/build/packs/legacy_0421.bin
+reboot
+wait 700
+tapkey b0
+wait 30
+expect type0 0
+expect param1 52
+expect xtype0 11
+turn ALGO 11
+wait 30
+expect type0 11
+expect param0 46
+expect param1 70
+expect xtype0 0

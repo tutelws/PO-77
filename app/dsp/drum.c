@@ -8,6 +8,9 @@
 #include "seq.h"
 #include "fx.h"
 #include "../sound/engine.h"
+#include "../sound/types.h"
+
+static uint8_t slot_role[NINST];       /* each slot's instrument's role (R_CH, R_OH, R_NONE: sound/types.h) */
 
 #include "../sound/engines/membrane.c"
 #include "../sound/engines/clap.c"
@@ -30,76 +33,195 @@
 #endif
 #define PACK_CAT_(a, b) a##b
 #define PACK_CAT(a, b) PACK_CAT_(a, b)
-#define PACK_OF(n) PACK_CAT(PACK_, n)
-#define THE_PACK PACK_OF(PO77_SOUND)
 
 #define TAIL_S 0.006f                  /* a retriggered hit fades out over this while the new one starts */
 
-/* the pack's slots, unrolled */
-#define S_ENG(name, eng, vel, ...) &ENGINE_##eng,
-#define S_LOOK(name, eng, vel, ...) LOOK_##eng,
-#define S_EID(name, eng, vel, ...) EID_##eng,
-#define S_NAME(name, eng, vel, ...) name,
-#define S_VEL(name, eng, vel, ...) vel,
-#define S_DEF(name, eng, vel, ...) {__VA_ARGS__},
-static const engine_t *const ENG[NINST] = {THE_PACK(S_ENG)};
-const uint8_t drum_engine[NINST] = {THE_PACK(S_LOOK)};
-const char *const drum_inst_name[NINST] = {THE_PACK(S_NAME)};
-const uint8_t drum_def_vel[NINST] = {THE_PACK(S_VEL)};
-static const uint8_t DEFAULTS[NINST][NPARAM] = {THE_PACK(S_DEF)};
+/* the instruments (sound/types.h), unrolled */
+#define T_ENG(id, nm, cd, eng, role, vel, ...) &ENGINE_##eng,
+#define T_LOOK(id, nm, cd, eng, role, vel, ...) LOOK_##eng,
+#define T_NAME(id, nm, cd, eng, role, vel, ...) nm,
+#define T_ROLE(id, nm, cd, eng, role, vel, ...) role,
+#define T_CODE(id, nm, cd, eng, role, vel, ...) cd,
+#define T_VEL(id, nm, cd, eng, role, vel, ...) vel,
+#define T_DEF(id, nm, cd, eng, role, vel, ...) {__VA_ARGS__},
+static const engine_t *const TY_ENG[NTYPE] = {SOUND_TYPES(T_ENG)};
+static const uint8_t TY_LOOK[NTYPE] = {SOUND_TYPES(T_LOOK)};
+static const char *const TY_NAME[NTYPE] = {SOUND_TYPES(T_NAME)};
+static const char *const TY_CODE[NTYPE] = {SOUND_TYPES(T_CODE)};
+static const uint8_t TY_ROLE[NTYPE] = {SOUND_TYPES(T_ROLE)};
+static const uint8_t TY_VEL[NTYPE] = {SOUND_TYPES(T_VEL)};
+static const uint8_t TY_DEF[NTYPE][NPARAM] = {SOUND_TYPES(T_DEF)};
 
-/* every pack: its number, its name, its slots' engines (store.c: a project from another pack) */
+/* every pack: its number, its name, the instruments its slots start with */
 #define P_ID(n, id, label) id,
 #define P_LABEL(n, id, label) label,
-#define P_EIDS(n, id, label) {PACK_##n(S_EID)},
+#define P_TYPES(n, id, label) PACK_##n,
 #define P_PID(n, id, label) PID_##n = id,
 #define SP_ENUM(n, id, label) SP_##n,
 enum { SOUND_PACKS(P_PID) PID_END_ };
 enum { SOUND_PACKS(SP_ENUM) SP_N };
 static const uint8_t PACK_ID[SP_N] = {SOUND_PACKS(P_ID)};
 static const char *const PACK_LABEL[SP_N] = {SOUND_PACKS(P_LABEL)};
-static const uint8_t PACK_EIDS[SP_N][NINST] = {SOUND_PACKS(P_EIDS)};
+static const uint8_t PACK_TYPES[SP_N][NINST] = {SOUND_PACKS(P_TYPES)};
+#define THIS_PACK PACK_CAT(SP_, PO77_SOUND)
 const uint8_t drum_pack_id = PACK_CAT(PID_, PO77_SOUND);
-const char *drum_pack_name(void) { return PACK_LABEL[PACK_CAT(SP_, PO77_SOUND)]; }
+const char *drum_pack_name(void) { return PACK_LABEL[THIS_PACK]; }
 
-int drum_pack_same(uint32_t pack_id, uint32_t inst)
+/* the slots: the instrument each holds, and what follows from it */
+static const engine_t *ENG[NINST];
+uint8_t drum_type[NINST];
+uint8_t drum_engine[NINST];
+uint8_t drum_def_vel[NINST];
+static char inst_names[NINST][12];
+const char *drum_inst_name[NINST] = {inst_names[0], inst_names[1], inst_names[2], inst_names[3], inst_names[4],
+                                     inst_names[5], inst_names[6], inst_names[7], inst_names[8], inst_names[9],
+                                     inst_names[10]};
+_Static_assert(NINST == 11, "drum_inst_name's list");
+keep_t drum_keep[NKEEP];
+
+const uint8_t *drum_pack_types(uint32_t pack_id)
 {
     uint32_t k;
-    if (inst >= NINST)
-        return 0;
     for (k = 0; k < SP_N; k++)
         if (PACK_ID[k] == pack_id)
-            return PACK_EIDS[k][inst] == PACK_EIDS[PACK_CAT(SP_, PO77_SOUND)][inst];
-    return 0;                          /* (a pack this firmware does not know: nothing is the same) */
+            return PACK_TYPES[k];
+    return PACK_TYPES[THIS_PACK];      /* (a pack this firmware does not know: its own) */
 }
 
-/* a project's or a kit's knobs, saved under the pack from, made this pack's: each slot whose engine differs gets
- * this pack's defaults, its knobs kept aside in the stash (sp: the pack they are for, 0xFF none); the stash's own,
- * if it holds this pack's, comes back instead. So nothing is lost going from one pack's firmware to another's
- * and back: the stash is saved with the project or kit (store.c) */
-void drum_pack_adopt(uint32_t from, uint8_t (*param)[NPARAM], uint8_t *sp, uint8_t (*st)[NPARAM])
+const char *drum_type_name(uint32_t t) { return t < NTYPE ? TY_NAME[t] : ""; }
+const char *drum_inst_code(uint32_t inst) { return inst < NINST ? TY_CODE[drum_type[inst]] : ""; }
+
+static void names(void)                /* "C.HAT", or "C.HAT 1", "C.HAT 2" when more than one slot holds it */
 {
-    uint32_t i, j;
-    uint8_t t;
-    if (from == drum_pack_id)
-        return;
+    uint32_t i, j, cnt, nth;
     for (i = 0; i < NINST; i++) {
-        if (drum_pack_same(from, i))
-            continue;
-        if (sp[i] == drum_pack_id) {   /* ours were kept aside: back, theirs aside */
-            for (j = 0; j < NPARAM; j++) {
-                t = param[i][j];
-                param[i][j] = st[i][j];
-                st[i][j] = t;
+        char *o = inst_names[i];
+        const char *s = TY_NAME[drum_type[i]];
+        for (cnt = nth = 0, j = 0; j < NINST; j++)
+            if (drum_type[j] == drum_type[i]) {
+                cnt++;
+                if (j < i)
+                    nth++;
             }
-        } else {
-            for (j = 0; j < NPARAM; j++) {
-                st[i][j] = param[i][j];
-                param[i][j] = DEFAULTS[i][j];
-            }
+        for (j = 0; s[j] && j < 9u; j++)
+            o[j] = s[j];
+        if (cnt > 1u) {
+            o[j++] = ' ';
+            if (nth + 1u >= 10u)
+                o[j++] = (char)('0' + (nth + 1u) / 10u);
+            o[j++] = (char)('0' + (nth + 1u) % 10u);
         }
-        sp[i] = (uint8_t)from;
+        o[j] = 0;
     }
+}
+
+static void slot_silence(uint32_t inst);
+
+void drum_set_type(uint32_t inst, uint32_t t)
+{
+    if (inst >= NINST || t >= NTYPE)
+        return;
+    if (ENG[inst] && ENG[inst] != TY_ENG[t])
+        slot_silence(inst);      /* (another engine: its voice's state means nothing to the new one) */
+    drum_type[inst] = (uint8_t)t;
+    drum_engine[inst] = TY_LOOK[t];
+    drum_def_vel[inst] = TY_VEL[t];
+    slot_role[inst] = TY_ROLE[t];
+    ENG[inst] = TY_ENG[t];
+    names();
+}
+
+void drum_set_types(const uint8_t *types)
+{
+    uint32_t i;
+    for (i = 0; i < NINST; i++)
+        drum_set_type(i, types[i] < NTYPE ? types[i] : PACK_TYPES[THIS_PACK][i]);
+}
+
+/* ALGORITHM: the slot holds another instrument. The one it leaves, if its knobs were turned, is kept aside
+ * (drum_keep: the NKEEP last ones, any slots', the newest first, saved with the project and the kits) and comes
+ * back as it was when the slot holds it again; else the new one's defaults */
+static int keep_find(uint32_t slot, uint32_t t)
+{
+    uint32_t k;
+    for (k = 0; k < NKEEP; k++)
+        if (drum_keep[k].slot == slot && drum_keep[k].type == t)
+            return (int)k;
+    return -1;
+}
+
+static void keep_drop(uint32_t k)      /* (the ones after it move up) */
+{
+    for (; k + 1u < NKEEP; k++)
+        drum_keep[k] = drum_keep[k + 1u];
+    drum_keep[NKEEP - 1u].slot = 0xFFu;
+}
+
+void drum_keep_push(keep_t *pool, uint32_t slot, uint32_t t, const uint8_t *p)
+{
+    uint32_t k, j, at = NKEEP - 1u;    /* (the oldest goes, if none is free and none is this one's) */
+    for (k = 0; k < NKEEP; k++)
+        if (pool[k].slot == 0xFFu || (pool[k].slot == slot && pool[k].type == t)) {
+            at = k;
+            break;
+        }
+    for (k = at; k > 0u; k--)
+        pool[k] = pool[k - 1u];
+    pool[0].slot = (uint8_t)slot;
+    pool[0].type = (uint8_t)t;
+    for (j = 0; j < NPARAM; j++)
+        pool[0].p[j] = p[j];
+}
+
+void drum_keep_clear(keep_t *pool)
+{
+    uint32_t k;
+    for (k = 0; k < NKEEP; k++)
+        pool[k].slot = 0xFFu;
+}
+
+int drum_kept(uint32_t slot)
+{
+    uint32_t k;
+    for (k = 0; k < NKEEP; k++)
+        if (drum_keep[k].slot == slot)
+            return drum_keep[k].type;
+    return -1;
+}
+
+void drum_switch_type(uint32_t inst, uint32_t t)
+{
+    uint32_t j, a;
+    int k, fresh = 1;
+    uint8_t cur[NPARAM];
+    if (inst >= NINST || t >= NTYPE || t == drum_type[inst])
+        return;
+    a = drum_type[inst];
+    for (j = 0; j < NPARAM; j++) {
+        cur[j] = drum_param[inst][j];
+        if (cur[j] != TY_DEF[a][j])
+            fresh = 0;
+    }
+    k = keep_find(inst, t);
+    for (j = 0; j < NPARAM; j++)       /* the new one: as it was kept, or as it starts */
+        drum_param[inst][j] = k >= 0 ? drum_keep[k].p[j] : TY_DEF[t][j];
+    if (k >= 0)
+        keep_drop((uint32_t)k);
+    if (!fresh)
+        drum_keep_push(drum_keep, inst, a, cur);
+    drum_set_type(inst, t);
+}
+
+/* an older save's stash (sp: the pack each slot's knobs st were for, 0xFF none; before every firmware had every
+ * instrument, a slot another pack's engine had kept them there): each whose instrument differs from the slot's
+ * (types), kept aside as ALGORITHM's (in pool) */
+void drum_old_stash(const uint8_t *types, const uint8_t *sp, const uint8_t (*st)[NPARAM], keep_t *pool)
+{
+    uint32_t i, k;
+    for (i = 0; i < NINST; i++)
+        for (k = 0; k < SP_N; k++)
+            if (sp[i] == PACK_ID[k] && PACK_TYPES[k][i] != types[i])
+                drum_keep_push(pool, i, PACK_TYPES[k][i], st[i]);
 }
 
 const char *drum_engine_name(uint32_t inst) { return inst < NINST && ENG[inst] ? ENG[inst]->name : ""; }
@@ -124,19 +246,21 @@ volatile uint8_t drum_in_vel[NINST];
 volatile int16_t drum_mod[NINST][NPARAM];
 volatile int16_t drum_vmod[NINST];
 
-void drum_default_inst(uint32_t inst)
+void drum_default_inst(uint32_t inst)  /* the knobs of the instrument the slot holds */
 {
     uint32_t j;
     for (j = 0; j < NPARAM; j++)
-        drum_param[inst][j] = DEFAULTS[inst][j];
+        drum_param[inst][j] = TY_DEF[drum_type[inst]][j];
     drum_in_vel[inst] = drum_def_vel[inst];
 }
 
-void drum_defaults(void)
+void drum_defaults(void)               /* the pack's kit: its instruments, as they start */
 {
     uint32_t i;
+    drum_set_types(PACK_TYPES[THIS_PACK]);
     for (i = 0; i < NINST; i++)
         drum_default_inst(i);
+    drum_keep_clear(drum_keep);
 }
 
 /* ------------------------------------------------------------------ hits --- */
@@ -311,8 +435,11 @@ static void hit_start(uint32_t i, float vel, float semis, const ctl_t *c)
     v->hold = 0.0f;
     if (c->e->start)
         c->e->start(v, c);
-    if (i == I_CH && c->choke > 0.0f && ctl[I_OH].choke > 0.0f && ins[I_OH].v.on) {   /* the closed hat chokes the open */
-        ins[I_OH].v.fade_step = 1.0f / (0.004f * SR);
+    if (slot_role[i] == R_CH && c->choke > 0.0f) {   /* a closed hat chokes the open ones */
+        uint32_t o;
+        for (o = 0; o < NINST; o++)
+            if (slot_role[o] == R_OH && ctl[o].choke > 0.0f && ins[o].v.on)
+                ins[o].v.fade_step = 1.0f / (0.004f * SR);
     }
     drum_hit_vel[i] = vel;
     drum_hits[i]++;
@@ -338,6 +465,13 @@ void drum_silence(void)
         ins[i].ic1 = ins[i].ic2 = 0.0f;
     }
     fx_silence();
+}
+
+static void slot_silence(uint32_t inst)
+{
+    ins[inst].v.on = 0;
+    ins[inst].tail.on = 0;
+    __asm__ volatile("" ::: "memory");   /* (stopped before the engine changes under it) */
 }
 
 void drum_trigger(uint32_t inst, float vel, float semis)

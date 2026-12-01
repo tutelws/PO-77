@@ -36,17 +36,31 @@ enum { I_KICK, I_808, I_TOM, I_CLAP, I_SNARE, I_CH, I_OH, I_CYM, I_TRASH, I_RISE
 
 /* the parameters, 0..127 each: the UI writes, the render reads (a byte is read whole) */
 extern volatile uint8_t drum_param[NINST][NPARAM];
-extern const uint8_t drum_engine[NINST];    /* each slot's look (ENG_*) */
-extern const char *const drum_inst_name[NINST];   /* each slot's name ("KICK") */
-extern const uint8_t drum_def_vel[NINST];   /* the input velocities' defaults */
+/* the slots: any holds any instrument (sound/types.h, the same in several: their names numbered, "C.HAT 1"); the
+ * pack (sound/packs/) is the ones they start with */
+extern uint8_t drum_type[NINST];            /* each slot's instrument (TY_*: kept in the saves) */
+extern uint8_t drum_engine[NINST];          /* each slot's look (ENG_*) */
+extern const char *drum_inst_name[NINST];   /* each slot's name ("KICK", "C.HAT 2") */
+extern uint8_t drum_def_vel[NINST];         /* the input velocities' defaults */
 const char *drum_engine_name(uint32_t inst);   /* the engine's ("MEMBRANE") */
+const char *drum_type_name(uint32_t t);        /* an instrument's ("C.HAT") */
+const char *drum_inst_code(uint32_t inst);     /* a slot's two letters ("CH") */
 int drum_same_engine(uint32_t a, uint32_t b);  /* the same engine in both slots (their knobs mean the same) */
-/* the sound pack in this firmware: its number (kept in the saves) and name; whether a slot has the same engine
- * under another pack (a project saved under it: the slots that differ load this pack's defaults) */
+void drum_set_type(uint32_t inst, uint32_t t);     /* the slot holds it (its knobs as they are) */
+void drum_set_types(const uint8_t *types);         /* every slot's (one this firmware does not know: the pack's) */
+void drum_switch_type(uint32_t inst, uint32_t t);  /* ALGORITHM: it, with its knobs kept aside or its defaults */
+#define NKEEP 8u                       /* the instruments ALGORITHM left with their knobs turned, kept aside */
+typedef struct { uint8_t slot, type, p[NPARAM]; } keep_t;   /* (slot 0xFF: none) */
+extern keep_t drum_keep[NKEEP];             /* the newest first (saved with the project and the kits) */
+void drum_keep_push(keep_t *pool, uint32_t slot, uint32_t t, const uint8_t *p);
+void drum_keep_clear(keep_t *pool);
+int drum_kept(uint32_t slot);               /* the slot's newest kept aside (-1 none) */
+/* the sound pack in this firmware: its number (kept in the saves) and name; a pack's slots' instruments (an
+ * older save keeps only its pack); an older save's stash (other packs' knobs) kept aside as ALGORITHM's */
 extern const uint8_t drum_pack_id;
 const char *drum_pack_name(void);
-int drum_pack_same(uint32_t pack_id, uint32_t inst);
-void drum_pack_adopt(uint32_t from, uint8_t (*param)[NPARAM], uint8_t *sp, uint8_t (*st)[NPARAM]);
+const uint8_t *drum_pack_types(uint32_t pack_id);
+void drum_old_stash(const uint8_t *types, const uint8_t *sp, const uint8_t (*st)[NPARAM], keep_t *pool);
 extern volatile uint8_t drum_in_vel[NINST];  /* IN VEL (K4 on HOME / SEQ): a key's velocity, baked into what is entered;
                                               * a step with none (0) plays at it */
 #define NSENDP 4u                      /* a step can lock the instrument's sends too: DELAY, REVERB, LO-FI, DRIVE */

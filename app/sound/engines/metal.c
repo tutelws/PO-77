@@ -18,7 +18,7 @@ static const float METAL_HZ[6] = {205.3f, 304.4f, 369.6f, 522.7f, 540.0f, 800.0f
 static float metal_decay(uint32_t inst, uint32_t v)
 {
     float d = u7(v);
-    return inst == I_CH ? rexp(0.02f, 0.5f, d) : inst == I_OH ? rexp(0.1f, 2.0f, d) : rexp(0.3f, 4.8f, d);
+    return slot_role[inst] == R_CH ? rexp(0.02f, 0.5f, d) : slot_role[inst] == R_OH ? rexp(0.1f, 2.0f, d) : rexp(0.3f, 4.8f, d);
 }
 
 static void metal_pinfo(uint32_t inst, uint32_t p, const uint8_t *pv, pinfo_t *o)

@@ -1,19 +1,20 @@
-# step 4 (PERK's again), the flash of step 3: KICK as step 2 left it (its knobs kept aside under CLASSIC's).
-# Then kit 1 (saved under CLASSIC): its KICK is this pack's defaults, its CLAP its own
+# sound packs, step 4 (PERK's firmware again): the work as it was; kit 1 (saved under CLASSIC's) as it was kept
 flash_load app/build/packs/C.bin
 reboot
 wait 700
 tapkey b0
 wait 30
-expect param0 45
-expect param3 35
+expect param0 55
+expect type2 12
 tap HOME
 wait 30
 turn PRESET 1
 wait 30
 expect kitpos 1
-expect param0 40
-expect param3 35
+expect type0 0
+expect param0 50
+expect param1 55
+expect type2 2
 tapkey b3
 wait 30
 expect param0 73
