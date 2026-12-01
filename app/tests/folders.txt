@@ -25,6 +25,14 @@ shot lfo_folders_3.png
 turn ALGO 2
 wait 30
 expect lfosel 3
+expect lfodir 72
+turn ALGO -2
+wait 300
+expect lfodir 64
+turn ALGO -20
+wait 300
+expect lfodir 0
+shot lfo_down.png
 # OCT- deletes the chosen, OCT+ brings it back
 tap OCT-
 wait 30

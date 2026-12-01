@@ -532,7 +532,7 @@ void drum_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                 if (fx_inst_ringing(i)) {      /* its chorus still sounding: silence through it */
                     for (k = 0; k < CB; k++)
                         buf[k] = 0.0f;
-                    fx_inst(i, buf, dry, side, CB);
+                    PLAT_FAR(fx_inst)(i, buf, dry, side, CB);
                 }
                 continue;
             }
@@ -564,12 +564,14 @@ void drum_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                 for (k = 0; k < CB; k++)   /* (EXPORT: only the one being played out is heard; the others still
                                             * play, so the sidechain and the chokes are as in the mix) */
                     buf[k] = 0.0f;
-            fx_inst(i, buf, dry, side, CB);   /* to the mix (in stereo), the sends and the sidechain */
+            PLAT_FAR(fx_inst)(i, buf, dry, side, CB);   /* to the mix (in stereo), the sends and the sidechain */
             prof_acc[i] += plat_ticks24() - pt0;
         }
         {
             uint32_t pt0 = plat_ticks24();
-            fx_master(dry, side, CB);  /* the global effects, the performance effects */
+            fx_rate = seq_step_rate();
+            fx_swing1 = seq_swing_first();
+            PLAT_FAR(fx_master)(dry, side, CB);  /* the global effects, the performance effects */
             prof_acc[NINST] += plat_ticks24() - pt0;
         }
         if ((prof_n += CB) >= 22050u) {   /* (every half second: the shares, % of the time it covered) */

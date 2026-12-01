@@ -71,6 +71,8 @@ typedef struct {
     uint8_t rec_w;                     /* WINDOW 0 .. 50 % of a step: hits within it written as played */
     uint8_t rec_cnt;                   /* COUNT-IN: 0 off, 1 or 2 bars */
     uint8_t rec_click;                 /* CLICK: 0 off, 1 .. 101 its level + 1 */
+    uint8_t lfo_dir[NLFO];             /* each LFO's way (ALGORITHM on its page): 0 all down from the knob, 64 both
+                                        * ways (the default), 127 all up; between, smoothly */
     lfo_t lfo[NLFO];
     pattern_t pat[NPAT];
 } song_t;

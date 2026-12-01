@@ -864,6 +864,30 @@ static void draw_glo(void)
             text_cat(t, n);
         }
         cv_text(8, 62, &FONT_XS, t, GROUP_RGB[ui.inst]);
+        if (g == G_SC) {               /* SIDECHAIN: how far each is turned down on the trigger's hit (AMOUNT x its
+                                        * own), as a level pushed down from the top: all the way down, silent; its own
+                                        * setting a line (heard once AMOUNT is up) */
+            uint32_t tr = glo_param[G_SC][3] < NINST ? glo_param[G_SC][3] : 0u;
+            for (i = 0; i < NINST; i++) {
+                int32_t x = 8 + (int32_t)i * 21, y = 82, h = 50;
+                uint32_t dep = (uint32_t)glo_param[G_SC][0] * drum_duck[i] / 127u;
+                int32_t fh = (int32_t)(dep * (uint32_t)h / 127u), mh = (int32_t)(drum_duck[i] * (uint32_t)h / 127u);
+                frame(x, y, 16, h, i == ui.inst ? C_ON : C_LINE);
+                if (i == tr) {
+                    cv_text(x + 8 - text_w(&FONT_T, "T") / 2, y + h / 2 - 6, &FONT_T, "T", GROUP_RGB[i]);
+                } else {
+                    if (fh > 0)
+                        cv_rect(x + 1, y + 1, 14, fh > h - 2 ? h - 2 : fh, GROUP_RGB[i]);
+                    if (mh > 0)
+                        cv_rect(x + 1, y + (mh >= h ? h - 2 : mh), 14, 1, i == ui.inst ? C_FG : C_GRAY);
+                }
+                cv_text(x + 8 - text_w(&FONT_T, INST_CODE(i)) / 2, y + h, &FONT_T, INST_CODE(i),
+                        i == ui.inst ? C_ON : C_DIM);
+            }
+            cv_blit(0, 34);
+            foot(186, "GLO: NEXT PAGE   K1-K4: EDIT", "SELECT: HOW MUCH IT DUCKS");
+            return;
+        }
         for (i = 0; i < NINST; i++)
             v[i] = (uint8_t)(g == G_SC ? (i == (glo_param[G_SC][3] < NINST ? glo_param[G_SC][3] : 0u) ? 0u :
                                           drum_duck[i]) : drum_send[i][glo_send(g)]);   /* (the trigger: never ducked) */
@@ -897,13 +921,21 @@ static void draw_pfx(void)
     const pattern_t *p = shown();
     char t[16];
     uint32_t r, s;
-    int held = (ui.btn >> B_EDIT & 1u) && ui.pfx_key >= 0;
+    const fxstep_t *ed = ui.pfx_edit >= 0 && !(ui.btn >> B_EDIT & 1u) ? &p->fx[ui.pfx_edit][ui.pfx_row] : 0;
+    int held = ed && (ed->fx & 0x7Fu);   /* (0.42.7: a step's effect opened, its knobs; a live one held: the blocks
+                                        * stay, the header names it) */
     cv_begin(240, 144, C_BG);
-    if (held) {                        /* an effect held: its name and knobs */
-        uint32_t key = (uint32_t)ui.pfx_key, row = key / 4u, k;
+    if (held) {                        /* a step's effect: its name and knobs */
+        uint32_t key = ui.pfx_row * 4u + (ed->fx & 0x7Fu) - 1u, k;
+        char st[16], sn[4];
+        st[0] = 0;
+        text_cat(st, "STEP ");
+        int_text(ui.pfx_edit + 1, sn);
+        text_cat(st, sn);
+        cv_text(10, 96, &FONT_XS, st, C_DIM);
         cv_text(10, 64, &FONT_M, PFX_NAME[key], C_FG);
         for (k = 0; k < 4u; k++) {
-            uint32_t v = pfx_live[row].v[k];
+            uint32_t v = ed->v[k];
             static const char *const NOTE[6] = {"2 BARS", "1 BAR", "1/2", "1/4", "1/8", "1/16"};
             const char *note = 0;
             if (k == 0u && (key == 5u || key == 7u))          /* the sweeps' SPEED: 2 bars .. 1/8, in time */
@@ -930,9 +962,7 @@ static void draw_pfx(void)
             }
             card((int32_t)k, PFX_KNOB[key][k], t, v, 0);
         }
-        if (ui.rec && play.playing)
-            cv_text(10, 100, &FONT_XS, "RECORDING ONTO THE STEPS", TH->rec);
-    } else if (ui.btn >> B_EDIT & 1u) {   /* EDIT held: the sixteen, as the keys */
+    } else if ((ui.btn >> B_EDIT & 1u) && ui.pfx_key < 0) {   /* EDIT held, none played yet: the sixteen, as the keys */
         for (s = 0; s < 16u; s++) {
             int32_t x = 6 + (int32_t)(s % 4u) * 58, y = 8 + (int32_t)(s / 4u) * 32;
             const volatile pfx_t *a = pfx_active(s / 4u);
@@ -986,11 +1016,13 @@ static void draw_pfx(void)
         }
     }
     cv_blit(0, 34);
-    if (held || (ui.btn >> B_EDIT & 1u))
-        foot(186, held ? "K1-K4: THE EFFECT'S KNOBS" : "EDIT HELD + WHITE KEY: PLAY AN FX",
-             held ? (ui.rec ? "REC: WRITTEN ON THE STEPS" : "REC ON TO RECORD") : "SELECT: A BLOCK");
+    if (held)
+        foot(186, "K1-K4: THIS STEP'S KNOBS", "SAME STEP OR OCT+: CLOSE");
+    else if (ui.btn >> B_EDIT & 1u)
+        foot(186, "EDIT HELD + WHITE KEY: PLAY AN FX", ui.rec ? "REC: WRITTEN ON THE STEPS" : "REC ON TO RECORD");
     else
-        foot(186, "SELECT: BLOCK   WHITE: DELETE ITS FX", "ALGO: MUTE BLOCK   EDIT HELD: PLAY");
+        foot(186, ui.rec ? "SELECT: BLOCK   WHITE: DELETE ITS FX" : "SELECT: BLOCK   WHITE: OPEN ITS FX",
+             "ALGO: MUTE BLOCK   EDIT HELD: PLAY");
 }
 
 /* ------------------------------------------------ folders (LFO, AUTOMATION) --- */
@@ -1112,9 +1144,25 @@ static void draw_lfo(void)
                 } else {               /* open: the wave, and RATE SHAPE DEPTH TARGET in the knobs' colours */
                     int32_t mid = y + 44, amp = (int32_t)(4 + l->depth * 18u / 127u);
                     static const char *const LBL[4] = {"RATE", "SHAPE", "DEPTH", "TARGET"};
-                    cv_rect(10, mid, 116, 1, C_LINE);
+                    uint32_t dir = song.lfo_dir[idx[i]];
+                    float b = l->shape == SH_ENV ? 0.0f : ((float)dir - 64.0f) * (1.0f / 63.0f);
+                    b = b > 1.0f ? 1.0f : b < -1.0f ? -1.0f : b;
+                    cv_rect(10, mid, 116, 1, C_LINE);   /* (the knob's value: the line; the wave around it, its way) */
+                    t[0] = 0;
+                    if (dir == 64u)
+                        text_cat(t, "BOTH WAYS");
+                    else {
+                        text_cat(t, dir < 64u ? "DOWN " : "UP ");
+                        int_text((int32_t)((dir < 64u ? 64u - dir : dir - 64u) * 100u / 63u), u);
+                        if ((dir < 64u ? 64u - dir : dir - 64u) >= 63u)
+                            u[0] = 0, text_cat(t, "ONLY");
+                        else
+                            text_cat(t, u), text_cat(t, "%");
+                    }
+                    cv_text(10, y + 66, &FONT_T, t, KNOB_RGB[1]);
                     for (x = 0; x <= 116; x++) {
                         float w = lfo_wave(l->shape, (float)x / 58.0f - (float)(x / 58), (uint32_t)x / 14u);
+                        w = w * (1.0f - 0.5f * (b < 0.0f ? -b : b)) + 0.5f * b;
                         int32_t wy = mid - (int32_t)(w * (float)amp);
                         if (x && wy > y + 14 && py > y + 14)
                             cv_line(10 + x - 1, py, 10 + x, wy, KNOB_RGB[1]);
@@ -1140,7 +1188,7 @@ static void draw_lfo(void)
         }
     }
     cv_blit(0, 34);
-    foot(186, "SELECT: CHOOSE   K1-K4: EDIT", "OCT-: DELETE   OCT+: BACK");
+    foot(186, "SELECT: LFO  K1-K4: EDIT  ALGO: WAY", "OCT-: DELETE   OCT+: BACK");
 }
 
 /* ------------------------------------------------------- AUTOMATION --- */
@@ -1512,6 +1560,29 @@ void app_frame(void)
         lcd_fill(0, 0, 240, 240, C_BG);
         ui.redraw = 1;
     }
+    {                                  /* REC held: REC SETUP alone, the screen under it left as it was (redrawn,
+                                        * it flickered under the panel as the knobs turned); the panel again only when
+                                        * a value changes, the header for the messages */
+        static int panel_was;
+        static uint32_t panel_sig;
+        if (!dlg.id && rec_panel_on()) {
+            uint32_t sg = (uint32_t)song.rec_q | (uint32_t)song.rec_w << 7 | (uint32_t)song.rec_cnt << 14 |
+                          (uint32_t)song.rec_click << 16 | (uint32_t)play.playing << 24 | (uint32_t)ui.arp << 25;
+            if (!panel_was || ui.redraw)
+                header("REC SETUP", RGB(255, 70, 70));
+            if (!panel_was || sg != panel_sig)
+                draw_rec_setup();
+            panel_sig = sg;
+            panel_was = 1;
+            ui.redraw = ui.redraw_page = 0;
+            return;
+        }
+        if (panel_was) {               /* (gone: the screen again, whole) */
+            panel_was = 0;
+            lcd_fill(0, 0, 240, 240, C_BG);
+            ui.redraw = 1;
+        }
+    }
     scr = ui.screen;                   /* (EDIT held: the effects on the screen one is on; the header names them) */
     if (dlg.id)
         scr = 0x80u;
@@ -1685,9 +1756,7 @@ void app_frame(void)
             header(head_right ? head_right : "", head_c);
         }
     }
-    if (scr != 0x80u && rec_panel_on())   /* REC held: REC SETUP (drawn last: on top) */
-        draw_rec_setup();
-    else if (scr != 0x80u)             /* a held button's hint (drawn last: on top) */
+    if (scr != 0x80u)                  /* a held button's hint (drawn last: on top) */
         draw_hint();
     ui.redraw = ui.redraw_page = 0;
 }

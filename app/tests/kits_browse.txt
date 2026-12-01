@@ -1,0 +1,52 @@
+# PRESET: the working kit the middle; right, the library heard at once; kept by doing anything else (the working
+# kit's unkept changes go into the library); a knob turned on a library kit keeps it and edits it; kits never copied
+# over one another
+wait 700
+tap SEL
+turn K1 10
+wait 30
+expect param0 50
+turn PRESET -1
+wait 30
+tap OCT+
+wait 30
+tap OCT+
+wait 30
+expect kits 1
+expect param0 40
+tap SEL
+wait 30
+turn K1 5
+wait 30
+expect param0 45
+turn PRESET 1
+wait 30
+expect kitpos 1
+expect param0 50
+tap HOME
+wait 30
+expect kitpos 0
+expect kits 2
+expect param0 50
+tap SEL
+wait 30
+turn PRESET 2
+wait 30
+expect kitpos 2
+expect param0 45
+turn K1 2
+wait 30
+expect kitpos 0
+expect param0 47
+turn PRESET 1
+wait 30
+expect param0 50
+turn PRESET 1
+wait 30
+expect param0 45
+turn PRESET -2
+wait 30
+expect param0 47
+tap HOME
+wait 30
+expect kits 2

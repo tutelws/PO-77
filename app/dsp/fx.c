@@ -3,6 +3,7 @@
 /* PO-77's effects (an -O2 unit): the sends (DELAY, REVERB, LO-FI), the master (COMP / DRIVE), the kick's SIDECHAIN,
  * and the Performance FX. The long buffers live in the platform's pool section. */
 #include "fx.h"
+#include "plat.h"
 #include "seq.h"
 #include "fastmath.h"
 
@@ -48,6 +49,8 @@ void fx_defaults(void)
 }
 
 static inline float u7(uint32_t v) { return (float)v * (1.0f / 127.0f); }
+float fx_rate, fx_swing1;             /* (the sequencer's step rate and swung first step, set before fx_master: it
+                                        * runs from RAM and calls nothing outside) */
 static float rexp(float lo, float hi, float x) { return lo * fm_powf(hi / lo, x); }
 static float beat_s(void) { return 60.0f / (float)song.bpm; }
 
@@ -166,7 +169,7 @@ static inline float ch_read(const int16_t *b, float pos)   /* (CH_N a power of t
     return from16(b[(uint32_t)i0 & (CH_N - 1u)]) * (1.0f - fr) + from16(b[(uint32_t)(i0 + 1) & (CH_N - 1u)]) * fr;
 }
 
-void fx_inst(uint32_t inst, const float *x, float *mid, float *side, uint32_t n)
+PLAT_RAM_CODE __attribute__((flatten)) void fx_inst(uint32_t inst, const float *x, float *mid, float *side, uint32_t n)
 {
     float g1 = duck_gain(inst), g0 = sc_g[inst], dg, s[NSEND], lv = u7(drum_level[inst]) * 1.27f, p, gl, gr, c;
     int16_t *b = chl[inst];
@@ -223,7 +226,7 @@ static float delay_time(uint32_t v, float *t2)
     static const uint8_t STEPS[6] = {1, 2, 3, 4, 6, 8};
     uint32_t st = STEPS[v * 6u / 128u];
     float pair = 2.0f * SR * beat_s() * 0.25f, lim = (float)(DLY_N - 64u);
-    float t = (float)(st / 2u) * pair + ((st & 1u) ? seq_swing_first() : 0.0f);
+    float t = (float)(st / 2u) * pair + ((st & 1u) ? fx_swing1 : 0.0f);
     *t2 = (st & 1u) && (float)st * pair <= lim ? (float)st * pair : 0.0f;
     return fm_minf(t, lim);
 }
@@ -241,7 +244,7 @@ static float dly_read(float dt)        /* the delay line dt samples back */
     return a + fr * (b - a);
 }
 
-void fx_master(float *mix, float *side, uint32_t n)
+PLAT_RAM_CODE __attribute__((flatten)) void fx_master(float *mix, float *side, uint32_t n)
 {
     const volatile pfx_t *pc = pfx_active(ROW_COLOR), *pf = pfx_active(ROW_FILTER), *pr = pfx_active(ROW_ROLL),
                          *ph = pfx_active(ROW_CHAOS);
@@ -262,7 +265,7 @@ void fx_master(float *mix, float *side, uint32_t n)
     float s_want = 2.0f * u7(glo_param[G_MIX][3]);   /* WIDTH */
     static float s_gain = 1.0f;
     uint32_t k, row;
-    float mrate = seq_step_rate();     /* steps a sample (the tempo, and the swing of the step playing) */
+    float mrate = fx_rate;             /* steps a sample (the tempo, and the swing of the step playing) */
     /* the performance effects: how long each has been on */
     const volatile pfx_t *rows[NPROW] = {pc, pf, pr, ph};
     for (row = 0; row < NPROW; row++) {

@@ -95,7 +95,7 @@ static float pk_hat_freq(uint32_t i, const ctl_t *cc)
     return c->algo == PH_NOISE ? (c->mode == 1 ? c->tune : 1.0f) : 205.3f * c->tune;
 }
 
-static void pk_hat_block(voice_t *v, const ctl_t *cc, float *buf)
+PLAT_RAM_CODE __attribute__((flatten)) static void pk_hat_block(voice_t *v, const ctl_t *cc, float *buf)
 {
     const pk_hat_ctl_t *c = ENG_CTL(const pk_hat_ctl_t, cc);
     float t1 = (float)(v->t + CB) / SR + c->start_s, lvl = v->vel * (0.3f + 0.7f * v->vel), e1, de, e = v->amp;

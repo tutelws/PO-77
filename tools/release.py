@@ -16,7 +16,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 THEMES = ["constellation", "lamplight", "cyber"]
-SOUNDS = ["classic", "perk"]        # the first is the default: no word for it in the names
+SOUNDS = ["classic"]                # (0.42.7: one; every firmware has every instrument. The first: no word for it
+                                    # in the names; build.sh PO77_SOUND=perk still builds PERK's starting kit)
 
 if len(sys.argv) != 2:
     sys.exit(__doc__)

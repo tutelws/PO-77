@@ -7,7 +7,7 @@
  * clap bars and the snare wires over all, the riser a curtain climbing, LO-FI tearing the frame. The engines:
  * design/anim.py. */
 
-#define CY_PANEL RGB(30, 8, 11)
+#define CY_PANEL RGB(15, 4, 6)       /* (0.42.7: half as bright, for contrast) */
 #define CY_RED RGB(255, 78, 72)
 #define CY_RED_D RGB(122, 30, 30)
 #define CY_RED_DD RGB(60, 15, 17)
@@ -69,7 +69,7 @@ static void cy_header(const char *right, uint16_t rc)
             else
                 muted_word = 0;        /* (no room: the name red says it) */
         }
-        chamfer(2, 3, w + 12, 24, 6, mix_rgb(CY_CYAN, C_BG, 0.12f), muted ? CY_RED_D : CY_CYAN);
+        chamfer(2, 3, w + 12, 24, 6, mix_rgb(CY_CYAN, C_BG, 0.06f), muted ? CY_RED_D : CY_CYAN);
         x = cv_text(9, 6, &FONT_B, t, CY_CYAN_D);
         x = cv_text(x + 4, 6, &FONT_B, INST_NAME[ui.inst], muted ? CY_RED_D : CY_CYAN);
         x = head_vel(x + 8, 9, CY_CYAN_D, CY_YELLOW);   /* (the velocity, in the tab after the name) */
@@ -208,11 +208,11 @@ static void cy_dialog(void)
     cv_begin(240, 144, C_BG);
     frame(8, 4, 22, 26, CY_CYAN);
     cv_text(16, 6, &FONT_B, "!", CY_CYAN);
-    chamfer(36, 4, 198, 26, 6, mix_rgb(CY_CYAN, C_BG, 0.12f), CY_CYAN);
+    chamfer(36, 4, 198, 26, 6, mix_rgb(CY_CYAN, C_BG, 0.06f), CY_CYAN);
     cv_text(44, 7, &FONT_B, dlg.l1, CY_CYAN);
     cv_text(8, 36, &FONT_T, "PROTOCOL", CY_CYAN_D);
     cv_text(8, 52, &FONT_XS, dlg.l2, CY_RED_D);
-    chamfer(36, 78, 198, 24, 6, mix_rgb(CY_CYAN, C_BG, 0.12f), CY_CYAN);
+    chamfer(36, 78, 198, 24, 6, mix_rgb(CY_CYAN, C_BG, 0.06f), CY_CYAN);
     cv_text(44, 81, &FONT_B, "YES", CY_CYAN);
     cv_text(226 - text_w(&FONT_XS, "OCT+"), 84, &FONT_XS, "OCT+", CY_YELLOW);
     cv_rect(36, 110, 3, 22, CY_RED);
@@ -223,7 +223,7 @@ static void cy_dialog(void)
 
 static void cy_row(int32_t y, int sel, const char *a, const char *b, uint16_t bc)
 {
-    chamfer(4, y - 2, 232, 17, 5, sel ? mix_rgb(CY_CYAN, C_BG, 0.12f) : CY_PANEL, sel ? CY_CYAN : CY_PANEL);
+    chamfer(4, y - 2, 232, 17, 5, sel ? mix_rgb(CY_CYAN, C_BG, 0.06f) : CY_PANEL, sel ? CY_CYAN : CY_PANEL);
     cv_text(10, y, &FONT_XS, a, sel ? CY_CYAN : CY_RED);
     if (b)
         cv_text(228 - text_w(&FONT_XS, b), y, &FONT_XS, b, bc == C_DIM ? CY_RED_D : CY_YELLOW);
@@ -510,7 +510,7 @@ static void cy_engine(const anim_t *a)
 static const theme_t THEME_CYBER = {
     .id = TH_CYBER,
     .name = "CYBER",
-    .bg = RGB(10, 4, 6), .fg = CY_WHITE, .line = CY_RED_DD, .dim = CY_RED_D, .gray = CY_RED, .hi = CY_CYAN,
+    .bg = RGB(5, 2, 3), .fg = CY_WHITE, .line = CY_RED_DD, .dim = CY_RED_D, .gray = CY_RED, .hi = CY_CYAN,
     .hit = CY_YELLOW, .rec = CY_YELLOW,
     .knob = {CY_CYAN, CY_YELLOW, RGB(255, 92, 140), RGB(64, 255, 170)},
     .group = {CY_RED, CY_RED, CY_RED, CY_RED, CY_RED, CY_RED, CY_RED, CY_RED, CY_RED, CY_RED, CY_RED},

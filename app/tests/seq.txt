@@ -223,7 +223,8 @@ wait 20
 expect mute 4
 expect seqmode 0
 expect screen 0
-# REC: a step put on / taken off as its key goes down (no waiting for the release)
+# REC: a step put on as its key goes down (no waiting for the release); taken off as it is let go (0.42.7: held
+# and EDIT pressed, it stays, for its STEP EDIT)
 tap HOME
 wait 30
 tapkey b0
@@ -238,10 +239,26 @@ wait 20
 expect flags9.0 1
 key w9 down
 wait 30
-expect flags9.0 0
+expect flags9.0 1
 key w9 up
-tap REC
 wait 20
+expect flags9.0 0
+key w9 down
+wait 30
+key w9 up
+wait 20
+expect flags9.0 1
+key w9 down
+wait 30
+tap EDIT
+wait 30
+key w9 up
+wait 20
+expect flags9.0 1
+expect rec 0
+expect screen 1
+tap HOME
+wait 30
 # mutes are the pattern's: another pattern has its own, a cleared pattern none
 press SEQ
 tapkey b0

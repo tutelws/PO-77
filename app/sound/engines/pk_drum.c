@@ -82,7 +82,7 @@ static float pk_drum_freq(uint32_t i, const ctl_t *cc)
     return rexp(cfg->tune_lo, cfg->tune_hi, u7(drum_eff(i, 0)));
 }
 
-static void pk_drum_block(voice_t *v, const ctl_t *cc, float *buf)
+PLAT_RAM_CODE __attribute__((flatten)) static void pk_drum_block(voice_t *v, const ctl_t *cc, float *buf)
 {
     const pk_drum_ctl_t *c = ENG_CTL(const pk_drum_ctl_t, cc);
     float t0 = (float)v->t / SR, t1 = (float)(v->t + CB) / SR, lvl = v->vel * (0.3f + 0.7f * v->vel);

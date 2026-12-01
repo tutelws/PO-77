@@ -77,6 +77,11 @@ void lfo_block(uint32_t frames)
                 hold_seed[i]++;
         }
         w = l->shape == SH_SH ? lfo_wave(SH_SH, 0.0f, hold_seed[i] + i * 7919u) : lfo_wave(l->shape, phase[i], 0);
+        if (l->shape != SH_ENV && song.lfo_dir[i] != 64u) {   /* its way: down, both, up (smoothly) */
+            float b = ((float)song.lfo_dir[i] - 64.0f) * (1.0f / 63.0f);
+            b = b > 1.0f ? 1.0f : b < -1.0f ? -1.0f : b;
+            w = w * (1.0f - 0.5f * (b < 0.0f ? -b : b)) + 0.5f * b;
+        }
         hold_v[i] = w;
         if (l->param == P_VELMOD)
             vacc[l->inst] += w * (float)l->depth;

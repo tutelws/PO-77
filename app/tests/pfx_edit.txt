@@ -1,0 +1,41 @@
+# PERF FX SEQ: without REC a step tapped opens its effect (the chosen block's): K1-K4 its knobs, the same step or
+# OCT+ closes; with REC a step tapped deletes it. A live effect held shows no popup there
+wait 700
+tap REC
+tap PLAY
+wait 60
+press EDIT
+key w0 down
+wait 600
+key w0 up
+release EDIT
+tap PLAY
+tap REC
+wait 30
+expect fxat1.0.0 1
+tap EDIT
+wait 300
+expect screen 4
+tapkey w1
+wait 30
+expect pfxedit 1
+shot pfx_step.png
+turn K1 5
+wait 30
+expect fxat1.0.1 69
+tapkey w1
+wait 30
+expect pfxedit -1
+tapkey w2
+wait 30
+expect pfxedit 2
+tap OCT+
+wait 30
+expect pfxedit -1
+expect fxat2.0.0 1
+tap REC
+tapkey w2
+wait 30
+expect fxat2.0.0 0
+expect pfxedit -1
+tap REC

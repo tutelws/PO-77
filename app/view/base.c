@@ -257,9 +257,25 @@ static void def_header(const char *right, uint16_t right_c)
         int_text(ui.inst + 1, t);
         x = cv_text(10, 7, &FONT_B, t, C_GRAY);
         x = cv_text(x + 6, 7, &FONT_B, INST_NAME[ui.inst], (shown()->mute >> ui.inst & 1u) ? C_DIM : C_FG);
-        x = head_vel(x + 7, 10, C_DIM, C_FG);   /* (SELECT's: the velocity, always beside the name) */
-        if (shown()->mute >> ui.inst & 1u)
-            x = cv_text(x + 6, 10, &FONT_XS, "MUTED", KNOB_RGB[3]);
+        {                              /* (SELECT's: the velocity, beside the name; "VEL" if the title would not fit,
+                                        * none if it still would not: the page's name comes first) */
+            char v[8];
+            int muted = shown()->mute >> ui.inst & 1u;
+            int32_t vw, mw = muted ? 6 + text_w(&FONT_XS, "MUTED") : 0, tw = text_w(&FONT_XS, right);
+            const char *lbl = "VELOCITY";
+            int_text(drum_in_vel[ui.inst], v);
+            vw = 7 + text_w(&FONT_XS, lbl) + 3 + text_w(&FONT_XS, v);
+            if (x + vw + mw + 8 > 230 - tw) {
+                lbl = "VEL";
+                vw = 7 + text_w(&FONT_XS, lbl) + 3 + text_w(&FONT_XS, v);
+            }
+            if (x + vw + mw + 8 <= 230 - tw || !right[0]) {
+                x = cv_text(x + 7, 10, &FONT_XS, lbl, C_DIM);
+                x = cv_text(x + 3, 10, &FONT_XS, v, C_FG);
+            }
+            if (muted)
+                x = cv_text(x + 6, 10, &FONT_XS, "MUTED", KNOB_RGB[3]);
+        }
         if (230 - text_w(&FONT_B, right) > x + 8)  /* (the title where it fits beside the name) */
             cv_text(230 - text_w(&FONT_B, right), 7, &FONT_B, right, right_c);
         else if (230 - text_w(&FONT_XS, right) > x + 8)

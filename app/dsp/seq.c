@@ -43,6 +43,8 @@ void seq_defaults(void)
     song.rec_w = 0;
     song.rec_cnt = 0;
     song.rec_click = 61;
+    for (uint32_t li = 0; li < NLFO; li++)
+        song.lfo_dir[li] = 64;
     song.chain_len = 1;
     song.chain[0] = 0;
     play.pat = 0;

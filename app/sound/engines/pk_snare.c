@@ -91,7 +91,7 @@ static float slap_bursts(const pk_snare_ctl_t *c, float tms)
     return e;
 }
 
-static void pk_snare_block(voice_t *v, const ctl_t *cc, float *buf)
+PLAT_RAM_CODE __attribute__((flatten)) static void pk_snare_block(voice_t *v, const ctl_t *cc, float *buf)
 {
     const pk_snare_ctl_t *c = ENG_CTL(const pk_snare_ctl_t, cc);
     float t1 = (float)(v->t + CB) / SR, lvl = v->vel * (0.3f + 0.7f * v->vel), bright = 0.6f + 0.4f * v->vel;

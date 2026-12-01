@@ -37,6 +37,7 @@ static inline const volatile pfx_t *pfx_active(uint32_t row)
     return pfx_live[row].fx ? &pfx_live[row] : &pfx_step[row];
 }
 
+extern float fx_rate, fx_swing1;     /* (set by the render before fx_master: seq_step_rate, seq_swing_first) */
 void fx_silence(void);
 void fx_hit(uint32_t inst, float vel);                 /* a hit: the kick starts the sidechain */
 void fx_bus_clear(void);

@@ -42,15 +42,13 @@ tap OCT+
 wait 30
 expect dialog 0
 expect kits 1
-# change the kick, then PRESET: asks to save, no; to kit 1, then back
+# change the kick, then PRESET: kit 1 heard at once (nothing asked); back to the middle: the working kit
 tap SEL
 turn K1 10 10
 wait 30
 turn PRESET 1
 wait 30
-expect dialog 5
-tap OCT-
-wait 30
+expect dialog 0
 expect kitpos 1
 expect param0 40
 shot kits.png

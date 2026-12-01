@@ -48,7 +48,7 @@ static void clap_start(voice_t *v, const ctl_t *cc)
     v->tail = 0.0f;
 }
 
-static void clap_block(voice_t *v, const ctl_t *cc, float *buf)
+PLAT_RAM_CODE __attribute__((flatten)) static void clap_block(voice_t *v, const ctl_t *cc, float *buf)
 {
     const clap_ctl_t *c = ENG_CTL(const clap_ctl_t, cc);
     uint32_t k, h, hands = (uint32_t)c->hands;

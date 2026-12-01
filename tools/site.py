@@ -55,8 +55,8 @@ shutil.copy(app / "site" / "START-INSTALLER.bat", out)   # Windows: serves the s
 variants = sorted((app / "build").glob(f"po-77-{version}-*.fwsc"))   # the other packs and sets of themes
 for v in variants:                                                     # (tools/release.py)
     shutil.copy(v, out / "firmware" / v.name)
-if len(variants) != 13:
-    print(f"warning: {len(variants)} of the 13 packages beside the full one (2 sound packs x 7 sets of themes): run "
+if len(variants) != 6:
+    print(f"warning: {len(variants)} of the 6 packages beside the full one (7 sets of themes): run "
           f"tools/release.py {version} first")
 if stand_in:
     shutil.rmtree(out / "emu")

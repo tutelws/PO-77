@@ -13,7 +13,7 @@ Status: agreed 2026-11-26.
 - EDIT + REC: effects are recorded onto the steps. Recording over a step replaces the block's effect there entirely.
 - Without REC — a pure jam, nothing is saved or changed.
 - Tap EDIT — the "PERFORMANCE FX SEQ" screen: the four blocks (COLOR, FILTER, ROLL, CHAOS). SELECT chooses a block; it opens (in a moment, the others closing to a lane each) into a lane for each of its four effects, by name, its steps lit where that effect is. A closed block shows its effects in one lane, each its own shade.
-- One effect a block a step: recording another in the block replaces it. A white key deletes the chosen block's effect from the step as it is let go (UNDO brings it back); quick taps that overlap each count (0.42.3). ALGORITHM mutes the whole block in this pattern (grey; nothing of it plays), or unmutes it. The white keys' lights show the chosen block's steps.
+- One effect a block a step: recording another in the block replaces it. With REC on, a white key deletes the chosen block's effect from the step as it is let go (UNDO brings it back; quick taps that overlap each count, 0.42.3). Without REC (0.42.7), a white key opens the step's effect of the chosen block: its name and four knobs, K1–K4 change them (a stroke one UNDO); the same step or OCT+ closes it, another block too. A live effect held on this screen opens nothing over it (the header names it). ALGORITHM mutes the whole block in this pattern (grey; nothing of it plays), or unmutes it. The white keys' lights show the chosen block's steps.
 - No per-step mute any more (0.18): a step's effect is there or deleted; a whole block is muted or not. A step muted in an earlier version is dropped when the project loads (it was silent).
 
 ## 3.3 Effects (white keys)

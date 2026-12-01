@@ -43,6 +43,9 @@ static struct {
                                         * written) */
     uint8_t auto_sel, auto_from;       /* AUTOMATION: the one chosen; the screen it was opened from */
     uint8_t auto_step;                 /* AUTOMATION: the step being edited (white keys choose it) */
+    int8_t rec_off_step;               /* REC: the step whose hit goes as its key is let go (-1 none) */
+    int8_t pfx_edit;                   /* PERF FX SEQ, no REC: the step whose effect (the chosen block's) is open */
+    uint32_t pfx_touch;                /* (its knobs: a stroke within 600 ms is one UNDO) */
     uint32_t auto_touch;               /* AUTOMATION: the last edit (a stroke within 600 ms is one UNDO) */
     uint32_t rec_until;
     uint32_t lane_until;
@@ -119,6 +122,8 @@ void app_init(void)
     ui.sel_step = -1;
     ui.hold_step = -1;
     ui.pfx_del = 0;
+    ui.rec_off_step = -1;
+    ui.pfx_edit = -1;
     ui.tie_inst = -1;
     ui.ent_step = -1;
 }
@@ -648,6 +653,7 @@ static void lfo_turn(uint32_t param, int32_t d)
         l->rate = 32;                  /* a cycle a beat */
         l->shape = SH_SINE;
         l->depth = 0;
+        song.lfo_dir[free_i] = 64;     /* (both ways) */
         l->on = 1;
     }
     l->depth = (uint8_t)clamp(l->depth + d * 3, 0, 127);   /* (right: more, left: less; to 0: the LFO gone) */
@@ -696,7 +702,7 @@ static void lfo_knob(uint32_t k, int32_t d, int32_t f)   /* (f: d at the knob's 
 }
 
 static lfo_t lfo_gone[NLFO];            /* LFO: the ones deleted, the last on top (OCT+ brings them back) */
-static uint8_t lfo_gone_n;
+static uint8_t lfo_gone_dir[NLFO], lfo_gone_n;
 
 static void lfo_delete(void)
 {
@@ -707,10 +713,13 @@ static void lfo_delete(void)
         ui.lfo_sel = (uint8_t)(n - 1);
     if (lfo_gone_n >= NLFO) {          /* (full: the oldest forgotten) */
         uint32_t j;
-        for (j = 0; j + 1u < NLFO; j++)
+        for (j = 0; j + 1u < NLFO; j++) {
             lfo_gone[j] = lfo_gone[j + 1u];
+            lfo_gone_dir[j] = lfo_gone_dir[j + 1u];
+        }
         lfo_gone_n--;
     }
+    lfo_gone_dir[lfo_gone_n] = song.lfo_dir[idx[ui.lfo_sel]];
     lfo_gone[lfo_gone_n++] = song.lfo[idx[ui.lfo_sel]];
     song.lfo[idx[ui.lfo_sel]].on = 0;
     if (ui.lfo_sel)
@@ -730,6 +739,7 @@ static void lfo_restore(void)          /* LFO page, OCT+: the last deleted back 
         return;
     }
     song.lfo[i] = lfo_gone[--lfo_gone_n];
+    song.lfo_dir[i] = lfo_gone_dir[lfo_gone_n];
     song.lfo[i].on = 1;
     ui.inst = song.lfo[i].inst;
     n = lfo_list(idx);
@@ -1156,6 +1166,21 @@ static void knob_step(uint32_t k, int32_t d)   /* STEP EDIT: micro, roll, pitch,
 
 static void show_page(uint32_t page)
 {
+    if (page == PG_STEP) {             /* STEP EDIT (0.42.7): one instrument at a time (each has its own OFFSET, roll,
+                                        * pitch, velocity: the chosen one's, or the step's first); REC goes off */
+        uint32_t m = ui.sel_mask, i;
+        if (!(m >> ui.inst & 1u))
+            for (i = 0; i < NINST; i++)
+                if (m >> i & 1u) {
+                    ui.inst = (uint8_t)i;
+                    break;
+                }
+        ui.sel_mask = (uint16_t)(1u << ui.inst);
+        if (ui.rec) {
+            ui.rec = 0;
+            app_say("REC", "OFF: STEP EDIT");
+        }
+    }
     ui.screen = SCR_PAGE;
     ui.page = (uint8_t)page;
     ui.prop_on = 0;
@@ -1353,20 +1378,35 @@ static void kit_overwrite(int i)
     say_int("SAVED KIT", i + 1, 0);
 }
 
-static void kit_go(int pos)            /* PRESET: the kit at pos (0: the kit as it was before browsing) */
+/* PRESET (0.42.7): the kit being worked on is the knob's middle. Right: the library, each kit heard as it is reached
+ * (at once, nothing asked); back to the middle: the working kit as it was. Left of the middle: a new kit (this one
+ * kept first, if wished). Anything else done on a library kit (a button, a key, a knob) keeps it: it is the working
+ * kit now, and the one left, if it had changes not kept, goes into the library as a new kit (nothing lost) */
+static kit_t kit_before;
+static int8_t kit_before_src;
+static uint32_t kit_before_crc;
+
+static void kit_go(int pos)            /* PRESET: the kit at pos (0: the working kit, as it was before browsing) */
 {
-    static kit_t before;
     char t[16];
-    if (ui.kit_pos == 0 && pos != 0)
-        kit_from_now(&before);
+    if (ui.kit_pos == 0 && pos != 0) { /* (leaving the middle: the working kit kept aside, and what it came from) */
+        memset(&kit_before, 0, sizeof kit_before);
+        kit_from_now(&kit_before);
+        kit_before_src = ui.kit_src;
+        kit_before_crc = ui.kit_crc;
+    }
     if (pos == 0) {
-        kit_to_now(&before);
+        kit_to_now(&kit_before);
+        ui.kit_src = kit_before_src;
+        ui.kit_crc = kit_before_crc;
         app_say("KIT", "AS IT WAS");
     } else {
         int i = kit_nth(pos - 1);
         if (i < 0)
             return;
         kit_to_now(&kits[i]);
+        ui.kit_src = (int8_t)i;        /* (from now on that kit is the one a save would go back to) */
+        ui.kit_crc = kit_now_crc();
         t[0] = 0;
         int_text(i + 1, t);
         app_say("KIT", t);
@@ -1375,7 +1415,7 @@ static void kit_go(int pos)            /* PRESET: the kit at pos (0: the kit as 
     ui.redraw_page = 1;
 }
 
-static void kit_commit(void)           /* browsing ends where it is: that kit is the project's now; the list goes */
+static void kit_commit(void)           /* browsing ends where it is: that kit is the working one now; the list goes */
 {
     if (ui.screen == SCR_KITS) {
         ui.screen = ui.kit_from;
@@ -1383,13 +1423,26 @@ static void kit_commit(void)           /* browsing ends where it is: that kit is
     }
     if (!ui.kit_pos)
         return;
-    ui.kit_src = (int8_t)kit_nth(ui.kit_pos - 1);
-    ui.kit_crc = kit_now_crc();
     ui.kit_pos = 0;
+    if (crc32((const uint8_t *)&kit_before, sizeof kit_before) != kit_before_crc) {   /* the working kit left:
+                                        * its changes not kept yet, into the library */
+        int i;
+        for (i = 0; i < (int)NKIT && kits[i].used; i++)
+            ;
+        if (i < (int)NKIT) {
+            kits[i] = kit_before;
+            if (!st_save_kits())
+                say_int("CHANGES KEPT: KIT", i + 1, 0);
+            else
+                kits[i].used = 0;
+        } else {
+            app_say("LIBRARY FULL", "THE CHANGES ARE GONE");
+        }
+    }
 }
 
 static void preset_turn(int32_t d)     /* PRESET: the kits' list over the screen: right the library (each heard as it
-                                        * is reached), left of the first: a new kit */
+                                        * is reached), left of the middle: a new kit */
 {
     int32_t pos = clamp(ui.kit_pos + d, -1, kit_count());
     if (ui.screen != SCR_KITS) {
@@ -1404,10 +1457,6 @@ static void preset_turn(int32_t d)     /* PRESET: the kits' list over the screen
     }
     if (pos < 0)
         pos = 0;
-    if (ui.kit_pos == 0 && pos > 0 && kit_now_crc() != ui.kit_crc) {   /* changed: keep it first? */
-        dialog(DLG_KIT_LEAVE, "SAVE THE KIT?", "IT HAS CHANGED", (int)pos);
-        return;
-    }
     if (pos != ui.kit_pos)
         kit_go((int)pos);
 }
@@ -1646,7 +1695,17 @@ static void black_key(uint32_t i)
         ui.octdn_used = 1;
         return;
     }
-    if (ui.sel_step >= 0) {            /* a step chosen (held, or STEP EDIT's): its instruments, tapped in turn */
+    if (ui.sel_step >= 0 && on_step_edit()) {   /* STEP EDIT: the instrument edited, one at a time (one not on the
+                                                 * step: nothing chosen) */
+        ui.step_used = 1;
+        if (shown()->n[ui.sel_step][i].flags & N_ON) {
+            ui.sel_mask = (uint16_t)(1u << i);
+            ui.inst = (uint8_t)i;
+            ui.redraw = 1;
+        }
+        return;
+    }
+    if (ui.sel_step >= 0) {            /* a step chosen (held): its instruments, tapped in turn */
         ui.step_used = 1;
         if (shown()->n[ui.sel_step][i].flags & N_ON) {
             ui.sel_mask ^= (uint16_t)(1u << i);
@@ -1704,8 +1763,15 @@ static void white_key(uint32_t s)
         step_pick_all(s);
         if (ui.screen == SCR_VEL)
             listen_step(vg.pat, s);
-        else
+        else if (ui.rec)               /* PERF FX SEQ: with REC its effect deleted (as the key is let go) */
             ui.pfx_del |= (uint16_t)(1u << s);
+        else if (ui.pfx_edit == (int8_t)s)   /* without: its effect opened (its knobs), or closed again */
+            ui.pfx_edit = -1;
+        else if (shown()->fx[s][ui.pfx_row].fx & 0x7Fu)
+            ui.pfx_edit = (int8_t)s;
+        else
+            app_say(PFX_ROW[ui.pfx_row], "NOTHING ON THIS STEP");
+        ui.redraw_page = 1;
         return;
     }
     if (ui.btn >> B_SEQ & 1u) {        /* SEQ held: the chain */
@@ -1724,13 +1790,17 @@ static void white_key(uint32_t s)
     ui.hold_at = plat_ms();
     ui.step_used = 0;
     ui.sel_step = (int8_t)s;
-    if (ui.rec) {
+    if (ui.rec) {                      /* put there at once (heard); taken off as the key is let go, unless it was used
+                                        * meanwhile (EDIT: its STEP EDIT; a knob: a lock) (0.42.7: it was gone at once) */
         pattern_t *p = shown();
         int on = !(p->n[s][ui.inst].flags & N_ON);
-        undo_push(seq_shown());
-        step_set(p, s, ui.inst, on);
-        if (on)
+        if (on) {
+            undo_push(seq_shown());
+            step_set(p, s, ui.inst, 1);
             drum_hit(ui.inst, vel_of(ui.inst), (float)ui.semis[ui.inst]);
+        } else {
+            ui.rec_off_step = (int8_t)s;
+        }
     }
     step_pick_all(s);
     ui.redraw = 1;
@@ -1745,6 +1815,14 @@ static void home_step_up(uint32_t s)   /* a step let go (HOME and SEQ alike): no
         ui.pfx_del &= (uint16_t)~(1u << s);
         if (!(ui.step_used && ui.hold_step == (int8_t)s) && ui.screen == SCR_PFX)
             pfx_step_del(s);
+    }
+    if (ui.rec_off_step == (int8_t)s) {   /* (REC: the hit off, now, if the key was only tapped) */
+        ui.rec_off_step = -1;
+        if (!ui.step_used && ui.rec && (shown()->n[s][ui.inst].flags & N_ON)) {
+            undo_push(seq_shown());
+            step_set(shown(), s, ui.inst, 0);
+            ui.redraw = 1;
+        }
     }
     if (ui.hold_step != (int8_t)s)
         return;
@@ -1795,6 +1873,14 @@ static void input(void)
         ui.octdn_used = ui.octup_used = 1;
         press &= ~(1u << B_OCTDN | 1u << B_OCTUP);
     }
+    if (ui.screen == SCR_PFX && ui.pfx_edit >= 0 && (press >> B_OCTUP & 1u)) {   /* (PERF FX SEQ: the step closed) */
+        ui.pfx_edit = -1;
+        ui.octup_used = 1;
+        press &= ~(1u << B_OCTUP);
+        ui.redraw_page = 1;
+    }
+    if (ui.screen != SCR_PFX)
+        ui.pfx_edit = -1;
     if (ui.screen == SCR_EXPORT && (press & (1u << B_OCTDN | 1u << B_OCTUP))) {   /* EXPORT: OCT+ starts, OCT- stops */
         if ((press >> B_OCTUP & 1u) && !seq_exp_on) {
             uint32_t m = seq_export_mask();
@@ -2080,6 +2166,7 @@ static void input(void)
                 held |= 1u << i;
         if (ui.screen == SCR_PFX && !(btn >> B_EDIT & 1u) && !(btn >> B_SEQ & 1u)) {   /* PERF FX SEQ: the row */
             ui.pfx_row = (uint8_t)clamp((int32_t)ui.pfx_row + d, 0, NROW - 1);
+            ui.pfx_edit = -1;
             ui.redraw_page = 1;
         } else if (ui.screen == SCR_LFO && !(btn >> B_LFO & 1u) && !(btn >> B_SEQ & 1u) && !(btn >> B_HOME & 1u)) {
             int idx[NLFO], n = lfo_list(idx);   /* LFO: which LFO (its folder opens) */
@@ -2177,7 +2264,17 @@ static void input(void)
             say_int("SWING", song.swing, "%");
         } else if (on_inst_pick()) {  /* HOME, the instrument's pages: which instrument the slot holds */
             inst_turn(d);
-        } else if (ui.screen == SCR_LFO || ui.screen == SCR_AUTO) {   /* (LFO, AUTOMATION: none; SELECT chooses) */
+        } else if (ui.screen == SCR_LFO) {   /* LFO: the chosen one's way, from all down through both to all up */
+            int idx[NLFO], n = lfo_list(idx);
+            if (n) {
+                uint8_t *w = &song.lfo_dir[idx[ui.lfo_sel < n ? ui.lfo_sel : n - 1]];
+                int32_t nv = clamp(*w + d * 4, 0, 127);
+                if ((*w < 64 && nv > 64) || (*w > 64 && nv < 64))
+                    nv = 64;           /* (a stop at both ways) */
+                *w = (uint8_t)nv;
+                ui.redraw_page = 1;
+            }
+        } else if (ui.screen == SCR_AUTO) {   /* (AUTOMATION: none; SELECT chooses) */
         } else if (ui.screen != SCR_GLO) {
             say_where("SWING");
         }
@@ -2189,6 +2286,8 @@ static void input(void)
         d = plat_enc(EN_K1 + (int)k);
         if (!d)
             continue;
+        if (ui.kit_pos)                /* (a library kit being heard, a knob turned: it is the working kit now) */
+            kit_commit();
         f = fast(EN_K1 + (int)k, d);   /* (a range goes by f, a list by d) */
         if (btn >> B_HOME & 1u)
             ui.home_used = 1;
@@ -2217,6 +2316,18 @@ static void input(void)
         }
         if (ui.screen == SCR_EXPORT)   /* (EXPORT: no knobs) */
             continue;
+        if (ui.screen == SCR_PFX && ui.pfx_edit >= 0 && !(btn >> B_EDIT & 1u)) {   /* a step's effect open */
+            fxstep_t *e = &shown()->fx[ui.pfx_edit][ui.pfx_row];
+            if (e->fx & 0x7Fu) {
+                uint32_t now = plat_ms();
+                if (now - ui.pfx_touch >= 600u)
+                    undo_push(seq_shown());
+                ui.pfx_touch = now;
+                e->v[k] = (uint8_t)clamp(e->v[k] + f, 0, 127);
+                ui.redraw_page = 1;
+            }
+            continue;
+        }
         if (ui.screen == SCR_AUTO) {   /* AUTOMATION: K1 VALUE, K2 TARGET */
             auto_knob(k, d, f);
             continue;
@@ -2321,9 +2432,17 @@ int app_expect(const char *what, int *got)
     else if (!strncmp(what, "bparam", 6)) *got = drum_param[I_BASS][atoi(what + 6) % NPARAM];
     else if (!strncmp(what, "pitch", 5)) *got = p->n[arg2(what + 5, 0) % NSTEP][arg2(what + 5, 1) % NINST].pitch;
     else if (!strcmp(what, "autosel")) *got = ui.auto_sel;
+    else if (!strcmp(what, "pfxedit")) *got = ui.pfx_edit;
+    else if (!strncmp(what, "fxat", 4))   /* fxatS.R.J: step S's effect in row R (J 0: which, 1..4: its knobs) */
+        *got = arg2(what + 4, 2) ? p->fx[arg2(what + 4, 0) % NSTEP][arg2(what + 4, 1) % NROW].v[(arg2(what + 4, 2) - 1) % 4]
+                                 : p->fx[arg2(what + 4, 0) % NSTEP][arg2(what + 4, 1) % NROW].fx & 0x7F;
     else if (!strcmp(what, "exporting")) *got = seq_exp_on;
     else if (!strcmp(what, "expinst")) *got = seq_exp_inst;
     else if (!strcmp(what, "lfosel")) *got = ui.lfo_sel;
+    else if (!strcmp(what, "lfodir")) {
+        int idx[NLFO], n = lfo_list(idx);
+        *got = n ? song.lfo_dir[idx[ui.lfo_sel < n ? ui.lfo_sel : 0]] : -1;
+    }
     else if (!strcmp(what, "autostep")) *got = ui.auto_step;
     else if (!strncmp(what, "lock", 4) && what[4] >= '0' && what[4] <= '9')   /* lockS.I.P: a lock's value (-1 none) */
         *got = seq_lock_get(p, (uint32_t)arg2(what + 4, 0) % NSTEP, (uint32_t)arg2(what + 4, 1) % NINST,

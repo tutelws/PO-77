@@ -237,6 +237,11 @@ static uint32_t ser_project(void)      /* the project into blob (after the head'
         n = put(n, drum_type, sizeof drum_type);
         n = put(n, drum_keep, sizeof drum_keep);
     }
+    {                                  /* the LFOs' ways (0.42.7) */
+        static const uint8_t tag[2] = {'L', 'D'};
+        n = put(n, tag, 2);
+        n = put(n, song.lfo_dir, sizeof song.lfo_dir);
+    }
     return n;
 }
 
@@ -379,6 +384,10 @@ static int de_project(const uint8_t *d, uint32_t len, uint32_t ver, uint32_t pac
         GET(drum_keep, sizeof drum_keep);
     } else {                           /* (0.42.1's: the stash kept aside) */
         drum_old_stash(drum_type, sp, (const uint8_t (*)[NPARAM])st, drum_keep);
+    }
+    if (n + 2u + sizeof song.lfo_dir <= len && d[n] == 'L' && d[n + 1u] == 'D') {   /* (else seq_defaults': both) */
+        n += 2u;
+        GET(song.lfo_dir, sizeof song.lfo_dir);
     }
 #undef GET
     if (ver < 4u)                      /* ... and its LFOs */
