@@ -68,7 +68,7 @@ Pages in turn with GLO taps (GLO from elsewhere opens on MIX):
 Sends: on an effect's page, SELECT (the chosen instrument's, or the black keys held); on HOME / SEQ, K1–K3 as a lane over the steps, lockable per step (block 0).
 
 ## Stereo (version 2)
-The instruments are mono at their source; each one's CHORUS and pan put it in stereo, the REVERB's return is stereo (its combs' difference), DELAY and LO-FI stay mono. The master works mid / side: the Performance FX and COMP act on the mid, the side follows the master's gain and folds to the middle while an effect that bends time or tone is on (filters, REPEAT, TAPE STOP, WARBLE, LO-RATE, CRUSH). Version 1's projects and kits load: their Velocity becomes the MIX level, the chorus off, in the middle (they sound as they did).
+The instruments are mono at their source; each one's CHORUS and pan put it in stereo, the REVERB's return is stereo (its combs' difference), DELAY and LO-FI stay mono. The master works mid / side: the Performance FX and COMP act on the mid, the side follows the master's gain and folds to the middle while an effect that bends time or tone is on (filters, STUTTER, REVERSE, SCATTER, TAPE STOP, LO-FI, TAPE). Version 1's projects and kits load: their Velocity becomes the MIX level, the chorus off, in the middle (they sound as they did).
 
 ## CPU load (watch)
 Reverb, METAL×3 + TRASH, rolls up to 16.

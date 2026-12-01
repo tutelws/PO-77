@@ -18,3 +18,4 @@ install_app = "site/install_app.js"   # the installer's theme boxes: which theme
 screenshot = "docs/img/home.png"
 audio_aside = true            # a late render leaves the half playing whole instead of tearing it (2 KiB of RAM)
 debug_stats = true            # the platform's counters (late halves, longest render) every 5 minutes: tools/fm1_remote.py stats
+ram_layout = "packed"         # one SRAM budget (base device/app_packed.ld): the audio path from RAM needs more than 32 KiB of code

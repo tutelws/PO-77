@@ -6,11 +6,11 @@
 
 static const char *const PAGE_NAME[NPAGE + 1] = {"ENGINE", "ENV", "FX", "STEP EDIT"};
 static const char *const PFX_KNOB[16][4] = {
-    {"DEPTH", "", "", ""}, {"DEPTH", "TONE", "", ""}, {"DEPTH", "", "", ""}, {"TIME", "FEEDBK", "", ""},
-    {"CUTOFF", "RESO", "", ""}, {"SPEED", "DIR", "", ""}, {"CUTOFF", "RESO", "", ""}, {"SPEED", "DIR", "", ""},
+    {"AMOUNT", "TONE", "", ""}, {"DEPTH", "TONE", "", ""}, {"BAND", "DEPTH", "", ""}, {"WOW", "AGE", "", ""},
+    {"CUTOFF", "RESO", "", ""}, {"CUTOFF", "RESO", "", ""}, {"SPEED", "MODE", "", ""}, {"NOTE", "DECAY", "", ""},
     {"RATE", "VEL RMP", "PITCH RMP", "ACCEL"}, {"RATE", "VEL RMP", "PITCH RMP", "ACCEL"}, {"LENGTH", "", "", ""},
-    {"TIME", "DECAY", "", ""}, {"AMOUNT", "", "", ""}, {"DEPTH", "TONE", "", ""}, {"SPEED", "", "", ""},
-    {"RATE", "DEPTH", "", ""}};
+    {"LENGTH", "", "", ""}, {"AMOUNT", "", "", ""}, {"SIZE", "AMOUNT", "", ""}, {"SPEED", "", "", ""},
+    {"TIME", "DECAY", "", ""}};
 static const char *const GLO_NAME[NGLO] = {"DELAY", "REVERB", "LO-FI", "COMP / DRIVE", "SIDECHAIN", "MIX", "DRIVE"};
 static const char *const GLO_KNOB[NGLO][4] = {{"TIME", "FEEDBK", "TONE", "WOW"}, {"SIZE", "DECAY", "DAMP", "PRE"},
                                               {"BITS", "RATE", "WOW", "HISS"}, {"AMOUNT", "RELEASE", "DRIVE", "OUTPUT"},
@@ -938,21 +938,37 @@ static void draw_pfx(void)
             uint32_t v = ed->v[k];
             static const char *const NOTE[6] = {"2 BARS", "1 BAR", "1/2", "1/4", "1/8", "1/16"};
             const char *note = 0;
-            if (k == 0u && (key == 5u || key == 7u))          /* the sweeps' SPEED: 2 bars .. 1/8, in time */
+            if (k == 0u && key == 6u)                         /* SWEEP's SPEED: 2 bars .. 1/8, in time */
                 note = NOTE[v * 5u / 128u];
-            else if (k == 0u && key == 14u)                   /* TAPE STOP: 1 bar .. 1/16 */
+            else if (k == 1u && key == 6u) {                  /* its MODE */
+                static const char *const MD[4] = {"LP CLOSE", "LP OPEN", "HP RISE", "HP FALL"};
+                note = MD[v >> 5];
+            } else if (k == 0u && key == 2u) {                /* ISOLATOR's BAND */
+                static const char *const BD[3] = {"LOW", "MID", "HIGH"};
+                note = BD[v < 43u ? 0 : v < 86u ? 1 : 2];
+            } else if (k == 0u && key == 7u) {                /* RESONATOR's NOTE: C2 .. C6 */
+                static const char *const NN[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+                uint32_t nn = v * 49u / 128u;
+                t[0] = 0;
+                text_cat(t, NN[nn % 12u]);
+                int_text((int32_t)(2u + nn / 12u), t + 8);
+                text_cat(t, t + 8);
+                card((int32_t)k, PFX_KNOB[key][k], t, v, 0);
+                continue;
+            } else if (k == 0u && key == 14u)                 /* TAPE STOP: 1 bar .. 1/16 */
                 note = NOTE[1u + v * 5u / 128u];
-            else if (k == 0u && key == 15u)                   /* WARBLE's RATE: a sway a 1/2 .. 1/16 */
-                note = NOTE[2u + v * 4u / 128u];
-            else if (k == 0u && key == 10u) {                 /* REPEAT 8's LENGTH: 1/8 .. 1/64 */
+            else if (k == 0u && key == 10u) {                 /* STUTTER's LENGTH: 1/8 .. 1/64 */
                 static const char *const R8[4] = {"1/8", "1/16", "1/32", "1/64"};
                 note = R8[v * 4u / 128u];
-            } else if (k == 0u && key == 11u) {               /* ECHO's TIME */
-                static const char *const ET[4] = {"1/16", "1/8", "3/16", "1/4"};
+            } else if (k == 0u && key == 11u) {               /* REVERSE's LENGTH */
+                static const char *const RV[3] = {"1/16", "1/8", "1/4"};
+                note = RV[v * 3u / 128u];
+            } else if (k == 0u && key == 13u) {               /* SCATTER's SIZE */
+                static const char *const SC[3] = {"1/16", "1/32", "1/64"};
+                note = SC[v * 3u / 128u];
+            } else if (k == 0u && key == 15u) {               /* ECHO's TIME */
+                static const char *const ET[4] = {"1/32", "1/16", "1/8", "1/4"};
                 note = ET[v * 4u / 128u];
-            } else if (k == 1u && (key == 5u || key == 7u)) { /* the sweeps' DIR */
-                static const char *const DR[3] = {"CLOSE", "BOTH", "OPEN"};
-                note = DR[v < 43u ? 0 : v < 86u ? 1 : 2];
             }
             if (note) {
                 t[0] = 0;

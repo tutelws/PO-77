@@ -6,9 +6,9 @@
 #define INST_CODE(i) drum_inst_code(i)   /* each slot's two letters: its instrument's (sound/types.h) */
 static const char *const INST_SHORT[NINST] = {"KCK", "808", "TOM", "CLP", "SNR", "CH", "OH", "CYM", "LOF", "RSR",
                                               "BAS"};
-static const char *const PFX_NAME[16] = {"LO-RATE", "DRIVE", "CRUSH", "THROW", "LP", "LP SWEEP", "HP", "HP SWEEP",
-                                         "ROLL", "ROLL 3", "REPEAT 8", "ECHO", "SHUFFLE", "FEEDBACK", "TAPE STOP",
-                                         "WARBLE"};
+static const char *const PFX_NAME[16] = {"LO-FI", "DRIVE", "ISOLATOR", "TAPE", "LP", "HP", "SWEEP", "RESONATOR",
+                                         "ROLL", "ROLL 3", "STUTTER", "REVERSE", "SHUFFLE", "SCATTER", "TAPE STOP",
+                                         "ECHO"};
 
 /* ------------------------------------------------------------- values --- */
 static void note_name(int32_t note, char *b)
@@ -450,23 +450,23 @@ static void look_now(look_t *l, uint32_t now)
                          *h = pfx_active(ROW_CHAOS);
     static uint32_t tape_from, sweep_from;
     memset(l, 0, sizeof *l);
-    l->pix = c->fx == PK_LORATE ? 4 : 0;                                   /* LO-RATE: fewer, bigger pixels */
-    l->crush = c->fx == PK_CRUSH;                                          /* CRUSH: fewer colours */
-    l->drive = c->fx == PK_DRIVE;                                          /* DRIVE: pushed into the hot colours */
-    l->throw_ = c->fx == PK_THROW;                                         /* THROW: echoes to the right */
-    l->dark = f->fx == PK_LP || f->fx == PK_LPSWEEP;                       /* LP: darker, every other row */
-    l->outline = f->fx == PK_HP || f->fx == PK_HPSWEEP;                    /* HP: the outlines only */
-    if (f->fx == PK_LPSWEEP || f->fx == PK_HPSWEEP) {
+    l->pix = c->fx == PK_LOFI ? 4 : 0;                                     /* LO-FI: fewer, bigger pixels, colours */
+    l->crush = c->fx == PK_LOFI;
+    l->drive = c->fx == PK_DRIVE || c->fx == PK_ISO;                       /* DRIVE, ISOLATOR: the hot colours */
+    l->throw_ = r->fx == PK_REVERSE;                                       /* REVERSE: echoes sideways */
+    l->dark = f->fx == PK_LP || (f->fx == PK_SWEEP && f->v[1] < 64u);      /* LP: darker, every other row */
+    l->outline = f->fx == PK_HP || (f->fx == PK_SWEEP && f->v[1] >= 64u);  /* HP: the outlines only */
+    if (f->fx == PK_SWEEP) {
         if (!sweep_from)
             sweep_from = now;
         l->sweep = fm_minf((float)(now - sweep_from) * 0.0008f, 1.0f);
     } else {
         sweep_from = 0;
     }
-    l->freeze = (r->fx == PK_REPEAT8) && ((now / 66u) & 1u);              /* REPEAT: the frame sticks */
+    l->freeze = (r->fx == PK_STUTTER) && ((now / 66u) & 1u);             /* STUTTER: the frame sticks */
     l->roll = r->fx == PK_ROLL || r->fx == PK_ROLL3;                       /* ROLL: the middle band repeated */
-    l->shuffle = h->fx == PK_SHUFFLE;                                      /* SHUFFLE: tiles swapped */
-    l->feedback = h->fx == PK_FEEDBACK || r->fx == PK_ECHO;                /* FEEDBACK, ECHO: the picture under itself */
+    l->shuffle = h->fx == PK_SHUFFLE || h->fx == PK_SCATTER;               /* SHUFFLE, SCATTER: tiles swapped */
+    l->feedback = h->fx == PK_ECHO || f->fx == PK_RESO;                    /* ECHO, RESONATOR: the picture under itself */
     if (h->fx == PK_TAPESTOP) {                                            /* TAPE STOP: it sags and darkens */
         if (!tape_from)
             tape_from = now;
@@ -474,7 +474,7 @@ static void look_now(look_t *l, uint32_t now)
     } else {
         tape_from = 0;
     }
-    l->wob = h->fx == PK_WARBLE ? 7.0f : 0.0f;                             /* WARBLE: the rows swayed */
+    l->wob = c->fx == PK_TAPE ? 5.0f : 0.0f;                               /* TAPE: the rows swayed */
 }
 
 /* the FX on the band just drawn (the canvas: rows y0 .. y0+h-1 of the screen), before it is sent: each one the FM-1

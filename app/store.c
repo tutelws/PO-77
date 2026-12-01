@@ -242,7 +242,71 @@ static uint32_t ser_project(void)      /* the project into blob (after the head'
         n = put(n, tag, 2);
         n = put(n, song.lfo_dir, sizeof song.lfo_dir);
     }
+    {                                  /* the Performance FX set its steps are of (0.43: 2) */
+        static const uint8_t tag[3] = {'F', 'X', 2};
+        n = put(n, tag, 3);
+    }
     return n;
+}
+
+/* a project from before 0.43: its recorded Performance FX to the nearest of the new sixteen. LO-RATE, CRUSH: LO-FI;
+ * LP / HP SWEEP: SWEEP (its LP and HP way); REPEAT 8: STUTTER (1/8); FEEDBACK: ECHO; THROW and ROLL's ECHO: CHAOS's
+ * ECHO, WARBLE: COLOR's TAPE, where that row is free on the step (else they go) */
+static void pfx_old_set(void)
+{
+    uint32_t p, s;
+    for (p = 0; p < NPAT; p++)
+        for (s = 0; s < NSTEP; s++) {
+            fxstep_t *c = &song.pat[p].fx[s][ROW_COLOR], *f = &song.pat[p].fx[s][ROW_FILTER];
+            fxstep_t *r = &song.pat[p].fx[s][ROW_ROLL], *h = &song.pat[p].fx[s][ROW_CHAOS];
+            uint8_t cm = c->fx & FX_MUTE, ce = c->fx & 0x7Fu, fm = f->fx & FX_MUTE, fe = f->fx & 0x7Fu;
+            uint8_t rm = r->fx & FX_MUTE, re = r->fx & 0x7Fu, hm = h->fx & FX_MUTE, he = h->fx & 0x7Fu;
+            static const uint8_t MID[4] = {64, 64, 64, 64};
+            uint32_t j;
+            /* CHAOS: SHUFFLE, FEEDBACK, TAPE STOP, WARBLE */
+            if (he == 2u)
+                h->fx = (uint8_t)(PK_ECHO | hm);
+            else if (he == 4u) {
+                if (!ce) {
+                    *c = *h;
+                    c->fx = (uint8_t)(PK_TAPE | hm);
+                    ce = PK_TAPE;
+                    cm = hm;
+                }
+                h->fx = 0;
+                he = 0;
+            }
+            /* COLOR: LO-RATE, DRIVE, CRUSH, THROW */
+            if (ce == 3u)
+                c->fx = (uint8_t)(PK_LOFI | cm);
+            else if (ce == 4u) {
+                if (!he) {
+                    h->fx = (uint8_t)(PK_ECHO | cm);
+                    for (j = 0; j < 4u; j++)
+                        h->v[j] = MID[j];
+                    he = PK_ECHO;
+                }
+                c->fx = 0;
+            }
+            /* FILTER: LP, LP SWEEP, HP, HP SWEEP */
+            if (fe == 2u || fe == 4u) {
+                f->fx = (uint8_t)(PK_SWEEP | fm);
+                f->v[1] = fe == 2u ? 0u : 64u;   /* (MODE: LP CLOSE, HP RISE) */
+            } else if (fe == 3u)
+                f->fx = (uint8_t)(PK_HP | fm);
+            /* ROLL: ROLL, ROLL 3, REPEAT 8, ECHO */
+            if (re == 3u) {
+                r->fx = (uint8_t)(PK_STUTTER | rm);
+                r->v[0] = 0;                     /* (1/8) */
+            } else if (re == 4u) {
+                if (!he) {
+                    h->fx = (uint8_t)(PK_ECHO | rm);
+                    for (j = 0; j < 4u; j++)
+                        h->v[j] = MID[j];
+                }
+                r->fx = 0;
+            }
+        }
 }
 
 static int de_project(const uint8_t *d, uint32_t len, uint32_t ver, uint32_t pack)   /* a blob's body into the
@@ -389,6 +453,8 @@ static int de_project(const uint8_t *d, uint32_t len, uint32_t ver, uint32_t pac
         n += 2u;
         GET(song.lfo_dir, sizeof song.lfo_dir);
     }
+    if (!(n + 3u <= len && d[n] == 'F' && d[n + 1u] == 'X' && d[n + 2u] >= 2u))
+        pfx_old_set();                 /* (before 0.43: its recorded effects to the new set's nearest) */
 #undef GET
     if (ver < 4u)                      /* ... and its LFOs */
         for (i = 0; i < NLFO; i++)

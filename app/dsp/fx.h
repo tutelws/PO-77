@@ -22,10 +22,11 @@ void fx_defaults(void);
 
 /* Performance FX: four rows of four, one active per row; the player's held one wins over the step's */
 enum { ROW_COLOR, ROW_FILTER, ROW_ROLL, ROW_CHAOS, NPROW };
-enum { PK_LORATE = 1, PK_DRIVE, PK_CRUSH, PK_THROW };       /* ROW_COLOR */
-enum { PK_LP = 1, PK_LPSWEEP, PK_HP, PK_HPSWEEP };         /* ROW_FILTER */
-enum { PK_ROLL = 1, PK_ROLL3, PK_REPEAT8, PK_ECHO };        /* ROW_ROLL (ECHO was REPEAT 6 until 0.42) */
-enum { PK_SHUFFLE = 1, PK_FEEDBACK, PK_TAPESTOP, PK_WARBLE };   /* ROW_CHAOS */
+/* the sixteen (0.43, after the PO-12's, the SP-404's MFX and the MPC's pad FX; block 3): what each row's 1..4 is */
+enum { PK_LOFI = 1, PK_DRIVE, PK_ISO, PK_TAPE };          /* ROW_COLOR */
+enum { PK_LP = 1, PK_HP, PK_SWEEP, PK_RESO };             /* ROW_FILTER */
+enum { PK_ROLL = 1, PK_ROLL3, PK_STUTTER, PK_REVERSE };   /* ROW_ROLL */
+enum { PK_SHUFFLE = 1, PK_SCATTER, PK_TAPESTOP, PK_ECHO }; /* ROW_CHAOS */
 typedef struct {
     uint8_t fx;                        /* 0 none, 1..4 */
     uint8_t v[4];

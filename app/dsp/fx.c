@@ -73,17 +73,28 @@ static float bus[NSEND][16];           /* the sends of this block */
 static float sc_ph = 1.0f, sc_peak;    /* SIDECHAIN: how far through its RELEASE since the trigger's hit (1: done), how
                                         * deep that hit made it */
 static float sc_g[NINST];              /* each instrument's ducking gain as it was last block (ramped from) */
-static float dly_lp1, dly_lp, dly_wow_ph, wow_ph, warble_ph, lofi_hold, lofi_cnt, comp_env, comp_gain = 1.0f;
-static float pk_s1, pk_s2, pk_lorate_hold, pk_lorate_cnt;
+static float dly_lp1, dly_lp, dly_wow_ph, wow_ph, lofi_hold, lofi_cnt, comp_env, comp_gain = 1.0f;
+static float pk_s1, pk_s2;
 static uint32_t rnd = 0x2468ACEu;
 static uint32_t pk_since[NPROW];       /* samples the row's effect has been on */
 static float pk_steps[NPROW];          /* ... in steps of the song (swung): the sweeps, TAPE STOP, WARBLE follow it */
-static uint8_t pk_was[NPROW], rep_started, rep_fb;   /* (the buffer's use: REPEAT 8 or ECHO, 0 none; ECHO's DECAY) */
+static uint8_t pk_was[NPROW], rep_started;   /* (the buffer's use: STUTTER or REVERSE, 0 none) */
 static uint32_t rep_rec;               /* samples caught so far */
-static float pk_fg = 0.07f, pk_fk = 1.6f, pk_wet[NPROW], pk_lc = 6.9f, pk_drv_lp, pk_drv_dc, pk_ech_lp, pk_tape_lp;
+static float pk_fg = 0.07f, pk_fk = 1.6f, pk_wet[NPROW], pk_lc = 6.9f, pk_drv_lp, pk_drv_dc, pk_tape_lp;
 static pfx_t ef[NPROW];                /* each row's effect as last held (it fades out with it) */
-static uint32_t rep_len, rep_pos, rep_start;      /* REPEAT: the loop's length and where it plays */
+static uint32_t rep_len, rep_pos, rep_start;      /* STUTTER, REVERSE: the loop's length and where it plays */
 static float tape_pos, tape_speed;
+/* 0.43's: ECHO's own buffer (the moment before it was pressed, repeated), RESONATOR's line, ISOLATOR's crossovers,
+ * TAPE's sways, SCATTER's slice */
+static int16_t ech[REP_N / 2u] POOL;   /* (ECHO's moment, at half the rate: its repeats are darkened anyway) */
+#define RES_N 1024u
+static float res_line[RES_N] POOL;
+static uint32_t ech_len, ech_pos, res_w;
+static uint8_t ech_on, ech_rk = 0xFFu;
+static float ech_lp, ech_g, ech_a, ech_dr, ech_q, ech_fb;
+static float iso_a, iso_b, tp_ph1, tp_ph2, tp_lp, lf_hold, lf_cnt, lf_lp, res_lp;
+static uint32_t sc_left, sc_src, sc_len, sc_pos;
+static uint8_t sc_on, sc_rev;
 
 static inline float noise(void)
 {
@@ -104,6 +115,9 @@ void fx_silence(void)
         pre[i] = 0;
     for (i = 0; i < WOW_N; i++)
         lofi_wow[i] = warble[i] = 0.0f;
+    for (i = 0; i < RES_N; i++)
+        res_line[i] = 0.0f;
+    ech_on = 0;
     for (i = 0; i < 4u; i++)
         for (j = 0; j < COMB_N[i]; j++)
             comb[i][j] = 0.0f;
@@ -259,7 +273,7 @@ PLAT_RAM_CODE __attribute__((flatten)) void fx_master(float *mix, float *side, u
     float l_wow = 300.0f * u7(glo_param[G_LOFI][2]), l_hiss = 0.03f * u7(glo_param[G_LOFI][3]);
     float c_amt = u7(glo_param[G_COMP][0]), c_rel = fm_expf(-1.0f / (rexp(0.03f, 0.6f, u7(glo_param[G_COMP][1])) * SR));
     float c_drive = u7(glo_param[G_COMP][2]), c_out = 1.4f * u7(glo_param[G_COMP][3]);
-    float throw_amt = 0.0f, fb_extra = 0.0f;
+    const float throw_amt = 0.0f, fb_extra = 0.0f;   /* (0.43: no THROW, no FEEDBACK any more) */
     float dr_g = 1.0f + 20.0f * u7(glo_param[G_DRIVE][0]) * u7(glo_param[G_DRIVE][0]), dr_off = fm_tanhf(0.3f);
     float dr_tone = 0.08f + 0.9f * u7(glo_param[G_DRIVE][1]), dr_lvl = 1.2f * u7(glo_param[G_DRIVE][3]);
     static float dr_lp;
@@ -280,46 +294,61 @@ PLAT_RAM_CODE __attribute__((flatten)) void fx_master(float *mix, float *side, u
             pk_was[row] = rows[row]->fx;
             pk_since[row] = 0;
             pk_steps[row] = 0.0f;
-            if (row == ROW_ROLL && (rows[row]->fx == PK_REPEAT8 || rows[row]->fx == PK_ECHO)) {
-                float len;
-                if (rows[row]->fx == PK_REPEAT8) {
-                    uint32_t div = 1u + rows[row]->v[0] * 4u / 128u;   /* LENGTH: 1/8, 1/16, 1/32, 1/64 */
-                    len = beat_s() * 0.5f / (float)(1u << (div - 1u));
-                } else {               /* ECHO's TIME: 1/16, 1/8, 3/16, 1/4 (it catches that much, and repeats at it) */
-                    len = beat_s() * 0.25f * (float)(1u + rows[row]->v[0] * 4u / 128u);
-                }
-                rep_started = rows[row]->fx;
-                rep_fb = rows[row]->v[1];
+            if (row == ROW_ROLL && rows[row]->fx == PK_STUTTER) {   /* it catches LENGTH from now, then loops it */
+                uint32_t div = 1u + rows[row]->v[0] * 4u / 128u;   /* LENGTH: 1/8, 1/16, 1/32, 1/64 */
+                float len = beat_s() * 0.5f / (float)(1u << (div - 1u));
+                rep_started = PK_STUTTER;
                 rep_rec = 0;
-                pk_ech_lp = 0.0f;
                 rep_len = (uint32_t)fm_minf(len * SR, (float)(REP_N - 1u));
                 if (rep_len < 64u)
                     rep_len = 64u;
                 rep_pos = 0;
                 rep_start = rep_w;
             }
+            if (row == ROW_ROLL && rows[row]->fx == PK_REVERSE) {   /* what just played, LENGTH back, played backwards */
+                static const float LEN[3] = {0.25f, 0.5f, 1.0f};        /* 1/16, 1/8, 1/4 */
+                float len = beat_s() * LEN[rows[row]->v[0] * 3u / 128u];
+                rep_started = PK_REVERSE;
+                rep_len = (uint32_t)fm_minf(len * SR, (float)(REP_N - 1u));
+                if (rep_len < 64u)
+                    rep_len = 64u;
+                rep_rec = rep_len;     /* (nothing to catch: it is already there) */
+                rep_pos = 0;
+                rep_start = (rep_w + REP_N - rep_len) % REP_N;
+            }
+            if (row == ROW_CHAOS && rows[row]->fx == PK_ECHO) {   /* the moment just before (TIME back), repeated from
+                                        * now on, each time quieter, darker and dirtier: the PO-12's delay */
+                uint32_t j0, from;
+                ech_len = (uint32_t)fm_minf(beat_s() * 0.125f * (float)(1u << (rows[row]->v[0] * 4u / 128u)) * SR,
+                                            (float)(REP_N - 1u));
+                ech_len &= ~1u;
+                if (ech_len < 64u)
+                    ech_len = 64u;
+                from = (rep_w + REP_N - ech_len) % REP_N;
+                for (j0 = 0; j0 < ech_len / 2u; j0++)
+                    ech[j0] = (int16_t)(((int32_t)rep[(from + 2u * j0) % REP_N] + rep[(from + 2u * j0 + 1u) % REP_N]) / 2);
+                ech_on = 1;
+                ech_pos = 0;
+                ech_rk = 0xFFu;
+                ech_lp = 0.0f;
+                ech_fb = 0.5f + 0.45f * u7(rows[row]->v[1]);
+            }
             if (row == ROW_CHAOS && rows[row]->fx == PK_TAPESTOP) {
                 tape_pos = 0.0f;
                 tape_speed = 1.0f;
             }
+            if (row == ROW_CHAOS && rows[row]->fx == PK_SCATTER)
+                sc_left = 0;
         } else {
             pk_since[row] += n;
             pk_steps[row] += (float)n * mrate;
         }
     }
-    if (pf->fx || pr->fx == PK_REPEAT8 || ph->fx == PK_TAPESTOP || ph->fx == PK_WARBLE || pc->fx == PK_LORATE ||
-        pc->fx == PK_CRUSH)
+    if (rep_started && rows[ROW_ROLL]->fx != rep_started && pk_wet[ROW_ROLL] <= 0.0f)
+        rep_started = 0;               /* (STUTTER / REVERSE let go and faded: the buffer back to the history) */
+    if (pf->fx || pr->fx == PK_STUTTER || pr->fx == PK_REVERSE || ph->fx == PK_TAPESTOP || ph->fx == PK_SCATTER ||
+        pc->fx == PK_LOFI || pc->fx == PK_TAPE)
         s_want = 0.0f;                 /* an effect on the mid alone: the side folds in (mono while it is on) */
-    if (pc->fx == PK_THROW) {          /* the whole mix into the delay while held */
-        throw_amt = 1.0f;
-        d_time = delay_time(pc->v[0], &d_t2);
-        d_fb = 0.5f + 0.45f * u7(pc->v[1]);
-    }
-    if (ph->fx == PK_FEEDBACK) {       /* the delay on the edge of feeding back */
-        throw_amt = fm_maxf(throw_amt, 0.6f);
-        fb_extra = 0.15f + 0.18f * u7(ph->v[0]);   /* (on the edge, held under 1 by the line's tanh) */
-        d_tone = 0.05f + 0.5f * u7(ph->v[1]);
-    }
     for (k = 0; k < n; k++) {
         float x = mix[k], y, rv, w, rv_side = 0.0f;
         uint32_t j;
@@ -397,25 +426,88 @@ PLAT_RAM_CODE __attribute__((flatten)) void fx_master(float *mix, float *side, u
             float t = rows[row]->fx ? 1.0f : 0.0f;
             pk_wet[row] += fm_clampf(t - pk_wet[row], -1.0f / 220.0f, 1.0f / 220.0f);
         }
-        /* the filter row: LP / HP a cutoff and resonance; the sweeps an LFO in time with the bar (the same on every
-         * pass: phase from the song's position), closing, both ways or opening */
-        if (pk_wet[ROW_FILTER] > 0.0f && ef[ROW_FILTER].fx) {
+        /* COLOR: LO-FI (fewer samples and bits, one knob; TONE smooths it), DRIVE, ISOLATOR (a DJ's kill: the lows,
+         * the mids or the highs out), TAPE (a worn tape: it sways, dulls, hisses and saturates) */
+        warble[wow_w] = x;             /* (TAPE's line, always written: it starts with what just was) */
+        if (pk_wet[ROW_COLOR] > 0.0f && ef[ROW_COLOR].fx) {
+            const pfx_t *e = &ef[ROW_COLOR];
+            float y = x;
+            if (e->fx == PK_LOFI) {
+                float a = u7(e->v[0]), div = 1.0f + 30.0f * a * a, q = fm_exp2f(12.0f - 8.0f * a);
+                if ((lf_cnt += 1.0f) >= div) {
+                    lf_cnt -= div;
+                    lf_hold = fm_floorf(x * q + 0.5f) / q;
+                }
+                lf_lp += (lf_hold - lf_lp) * (0.12f + 0.88f * u7(e->v[1]));
+                y = lf_lp;
+            } else if (e->fx == PK_DRIVE) {    /* DEPTH: how hard; as loud as it went in (a level of 0.3 stays 0.3),
+                                                 * a little lopsided (warmer), TONE a low-pass after it */
+                float pre = 1.0f + 40.0f * u7(e->v[0]) * u7(e->v[0]), comp = 0.3f / fm_tanhf(0.3f * pre);
+                float d = (fm_tanhf(x * pre + 0.2f) - fm_tanhf(0.2f)) * comp;
+                pk_drv_dc += (d - pk_drv_dc) * 0.0005f;
+                d -= pk_drv_dc;
+                pk_drv_lp += (d - pk_drv_lp) * (0.1f + 0.9f * u7(e->v[1]));
+                y = pk_drv_lp;
+            } else if (e->fx == PK_ISO) {      /* BAND: LOW / MID / HIGH (crossovers ~250 Hz, ~2.5 kHz); DEPTH: how far
+                                                 * down (from the middle of the knob on: all of it) */
+                float lo, hi, band, kill = fm_minf(1.0f, 2.0f * u7(e->v[1]));
+                iso_a += (x - iso_a) * 0.035f;
+                iso_b += (x - iso_b) * 0.30f;
+                lo = iso_a;
+                hi = x - iso_b;
+                band = e->v[0] < 43u ? lo : e->v[0] < 86u ? iso_b - iso_a : hi;
+                y = x - kill * band;
+            } else if (e->fx == PK_TAPE) {     /* WOW: how far it sways (a slow drift and a quick flutter); AGE: how dull,
+                                                 * saturated and hissy */
+                float wd = 6.0f + 170.0f * u7(e->v[0]), age = u7(e->v[1]), p, fr, r;
+                uint32_t i0;
+                tp_ph1 += 0.55f / SR;
+                tp_ph1 -= (float)(int)tp_ph1;
+                tp_ph2 += 6.3f / SR;
+                tp_ph2 -= (float)(int)tp_ph2;
+                p = 4.0f + wd * (0.5f + 0.42f * fm_sin_turns(tp_ph1) + 0.08f * fm_sin_turns(tp_ph2));
+                i0 = (uint32_t)p;
+                fr = p - (float)i0;
+                r = warble[(wow_w + WOW_N - i0) % WOW_N] * (1.0f - fr) + warble[(wow_w + WOW_N - i0 - 1u) % WOW_N] * fr;
+                tp_lp += (r - tp_lp) * (0.9f - 0.75f * age);
+                r = fm_tanhf(tp_lp * (1.0f + 1.5f * age)) / (1.0f + 0.6f * age);
+                y = r + 0.006f * age * noise();
+            }
+            x += pk_wet[ROW_COLOR] * (y - x);
+        }
+        /* FILTER: LP / HP a cutoff and resonance; SWEEP an LFO in time with the bar (the same on every pass: phase
+         * from the song's position), MODE: LP closing, LP opening, HP rising, HP falling; RESONATOR: the mix rings at
+         * a note (C2 .. C6), DECAY how long */
+        if (pk_wet[ROW_FILTER] > 0.0f && ef[ROW_FILTER].fx == PK_RESO) {
+            const pfx_t *e = &ef[ROW_FILTER];
+            float f0 = 65.406f * fm_exp2f((float)(e->v[0] * 49u / 128u) / 12.0f), d = SR / f0, fr, r, fb;
+            uint32_t i0 = (uint32_t)d;
+            fb = 0.72f + 0.26f * u7(e->v[1]);
+            fr = d - (float)i0;
+            r = res_line[(res_w + RES_N - i0) % RES_N] * (1.0f - fr) + res_line[(res_w + RES_N - i0 - 1u) % RES_N] * fr;
+            res_lp += (r - res_lp) * 0.6f;     /* (a little darker each time round: a string, not a whistle) */
+            res_line[res_w] = fm_tanhf(x * 0.5f + res_lp * fb);
+            res_w = (res_w + 1u) % RES_N;
+            x += pk_wet[ROW_FILTER] * (0.45f * x + 0.9f * res_lp - x);
+        } else if (pk_wet[ROW_FILTER] > 0.0f && ef[ROW_FILTER].fx) {
             const pfx_t *e = &ef[ROW_FILTER];
             float cut, res, lc, y, bp, lp;
+            int hp;
             if (e->fx == PK_LP || e->fx == PK_HP) {
-                cut = e->fx == PK_LP ? rexp(16000.0f, 90.0f, u7(e->v[0])) : rexp(25.0f, 6000.0f, u7(e->v[0]));
+                hp = e->fx == PK_HP;
+                cut = hp ? rexp(25.0f, 6000.0f, u7(e->v[0])) : rexp(16000.0f, 90.0f, u7(e->v[0]));
                 res = 0.85f * u7(e->v[1]);
-            } else {
+            } else {                   /* SWEEP: SPEED a cycle of 2 bars .. 1/8, MODE */
                 float per = (float)(32u >> (e->v[0] * 5u / 128u)), pos, ph;
+                uint32_t mode = e->v[1] >> 5;  /* 0 LP closing, 1 LP opening, 2 HP rising, 3 HP falling */
                 pos = play.playing ? (float)(play.pass & 1u) * 16.0f + (float)play.step + play.frac + (float)k * mrate
                                    : pk_steps[ROW_FILTER] + (float)k * mrate;
                 ph = pos / per;
                 ph -= (float)(int)ph;
-                if (e->v[1] < 43u)             /* DIR: closing, both ways, opening */
+                hp = mode >= 2u;
+                if (mode == 0u || mode == 3u)
                     ph = 1.0f - ph;
-                else if (e->v[1] < 86u)
-                    ph = ph < 0.5f ? 2.0f * ph : 2.0f - 2.0f * ph;
-                cut = e->fx == PK_LPSWEEP ? rexp(150.0f, 12000.0f, ph) : rexp(4500.0f, 25.0f, ph);
+                cut = hp ? rexp(25.0f, 4500.0f, ph) : rexp(150.0f, 12000.0f, ph);
                 res = 0.55f;
             }
             if (!(k & 3u)) {           /* (every 4th sample: the cutoff glides, so a saw's jump is no click) */
@@ -432,7 +524,7 @@ PLAT_RAM_CODE __attribute__((flatten)) void fx_master(float *mix, float *side, u
                 pk_s2 = 2.0f * v2 - pk_s2;
                 bp = v1;
                 lp = v2;
-                y = (e->fx == PK_LP || e->fx == PK_LPSWEEP) ? lp : x - kq * bp - lp;
+                y = hp ? x - kq * bp - lp : lp;
                 y = fm_tanhf(y * 0.9f) / 0.9f; /* (a resonant peak rounded, never a shriek) */
             }
             x += pk_wet[ROW_FILTER] * (y - x);
@@ -440,38 +532,10 @@ PLAT_RAM_CODE __attribute__((flatten)) void fx_master(float *mix, float *side, u
             pk_s1 = pk_s2 = 0.0f;
             pk_lc = fm_logf(1000.0f);
         }
-        /* the colour row */
-        if (pk_wet[ROW_COLOR] > 0.0f && ef[ROW_COLOR].fx && ef[ROW_COLOR].fx != PK_THROW) {
-            const pfx_t *e = &ef[ROW_COLOR];
-            float y = x;
-            if (e->fx == PK_LORATE) {          /* held samples: 22 kHz down to ~1 kHz */
-                float div = 2.0f + 40.0f * u7(e->v[0]) * u7(e->v[0]);
-                if ((pk_lorate_cnt += 1.0f) >= div) {
-                    pk_lorate_cnt -= div;
-                    pk_lorate_hold = x;
-                }
-                y = pk_lorate_hold;
-            } else if (e->fx == PK_DRIVE) {    /* DEPTH: how hard; as loud as it went in (a level of 0.3 stays 0.3),
-                                                 * a little lopsided (warmer), TONE a low-pass after it */
-                float pre = 1.0f + 40.0f * u7(e->v[0]) * u7(e->v[0]), comp = 0.3f / fm_tanhf(0.3f * pre);
-                float d = (fm_tanhf(x * pre + 0.2f) - fm_tanhf(0.2f)) * comp;
-                pk_drv_dc += (d - pk_drv_dc) * 0.0005f;
-                d -= pk_drv_dc;
-                pk_drv_lp += (d - pk_drv_lp) * (0.1f + 0.9f * u7(e->v[1]));
-                y = pk_drv_lp;
-            } else if (e->fx == PK_CRUSH) {    /* 11 bits down to 3 */
-                float q = fm_exp2f(10.0f - 8.0f * u7(e->v[0]));
-                y = fm_floorf(x * q + 0.5f) / q;
-            }
-            x += pk_wet[ROW_COLOR] * (y - x);
-        }
-        /* the master's buffer: REPEAT 8 loops what it caught while held; ECHO plays the moment it caught again and
-         * again on top, each time quieter, darker and dirtier (PO-12's delay), on after it is let go until it has
-         * died away. Both stop writing while they loop, and fade at the loop's ends (no click) */
+        /* ROLL's buffer: STUTTER loops what it caught from its start (LENGTH); REVERSE plays what just was (LENGTH)
+         * backwards, again and again. Both stop writing while they loop, and fade at the loop's ends (no click) */
         {
             int looping = 0;
-            if (rep_started == PK_REPEAT8 && rows[ROW_ROLL]->fx != PK_REPEAT8 && pk_wet[ROW_ROLL] <= 0.0f)
-                rep_started = 0;
             if (rep_started) {
                 if (rep_rec < rep_len)
                     rep_rec++;         /* (still catching) */
@@ -479,35 +543,46 @@ PLAT_RAM_CODE __attribute__((flatten)) void fx_master(float *mix, float *side, u
                     looping = 1;
             }
             if (looping) {
-                uint32_t pos = rep_pos % rep_len, rk = rep_pos / rep_len;
+                uint32_t pos = rep_pos % rep_len, at = rep_started == PK_REVERSE ? rep_len - 1u - pos : pos;
                 float edge = fm_minf(1.0f, fm_minf((float)pos, (float)(rep_len - pos)) / 96.0f);
-                float l = from16(rep[(rep_start + pos) % REP_N]) * edge;
+                float l = from16(rep[(rep_start + at) % REP_N]) * edge;
                 rep_pos++;
-                if (rep_started == PK_REPEAT8) {
-                    x += pk_wet[ROW_ROLL] * (l - x);
-                } else {
-                    float fb = 0.35f + 0.55f * u7(rep_fb), g = 1.0f, a = 0.75f, dr = 1.0f + 0.9f * (float)rk;
-                    uint32_t r;
-                    for (r = 0; r <= rk && g > 0.003f; r++) {
-                        g *= fb;
-                        a *= 0.72f;
-                    }
-                    if (g > 0.003f) {
-                        float c = fm_tanhf(l * dr) / dr;
-                        pk_ech_lp += (c - pk_ech_lp) * (0.08f + a);
-                        x += g * pk_ech_lp;
-                    } else {
-                        rep_started = 0;       /* (died away: the buffer back to the history) */
-                    }
-                }
+                x += pk_wet[ROW_ROLL] * (l - x);
             } else {
                 rep[rep_w] = to16(x);
                 rep_w = (rep_w + 1u) % REP_N;
             }
         }
-        /* the chaos row */
-        warble[wow_w] = x;                     /* (WARBLE's line, always written: it starts with what just was) */
-        if (pk_wet[ROW_CHAOS] > 0.0f && ef[ROW_CHAOS].fx == PK_TAPESTOP) {
+        /* CHAOS: SCATTER (the beat cut into SIZE slices, AMOUNT of them swapped for others of the last beat, some
+         * backwards), TAPE STOP, ECHO (on top, on after it is let go until it has died away) */
+        if (pk_wet[ROW_CHAOS] > 0.0f && ef[ROW_CHAOS].fx == PK_SCATTER) {
+            const pfx_t *e = &ef[ROW_CHAOS];
+            float y = x;
+            if (!sc_left) {            /* a new slice: kept, or another one */
+                static const float SZ[3] = {0.25f, 0.125f, 0.0625f};   /* 1/16, 1/32, 1/64 */
+                sc_len = (uint32_t)(beat_s() * SZ[e->v[0] * 3u / 128u] * SR);
+                if (sc_len < 64u)
+                    sc_len = 64u;
+                sc_left = sc_len;
+                sc_pos = 0;
+                rnd = rnd * 1664525u + 1013904223u;
+                sc_on = (rnd >> 24) < (uint32_t)e->v[1] * 2u;   /* (AMOUNT: of 256; the middle, half of them) */
+                if (sc_on) {
+                    uint32_t back = (uint32_t)(beat_s() * SR), span = back > REP_N - sc_len - 2u ? REP_N - sc_len - 2u : back;
+                    rnd = rnd * 1664525u + 1013904223u;
+                    sc_src = (rep_w + REP_N - sc_len - 1u - (rnd >> 8) % (span ? span : 1u)) % REP_N;
+                    sc_rev = (rnd & 3u) == 0u;
+                }
+            }
+            if (sc_on) {
+                uint32_t at = sc_rev ? sc_len - 1u - sc_pos : sc_pos;
+                float edge = fm_minf(1.0f, fm_minf((float)sc_pos, (float)(sc_len - sc_pos)) / 48.0f);
+                y = from16(rep[(sc_src + at) % REP_N]) * edge + x * (1.0f - edge);
+            }
+            sc_pos++;
+            sc_left--;
+            x += pk_wet[ROW_CHAOS] * (y - x);
+        } else if (pk_wet[ROW_CHAOS] > 0.0f && ef[ROW_CHAOS].fx == PK_TAPESTOP) {
             const pfx_t *e = &ef[ROW_CHAOS];
             float y, stop = (float)(16u >> (e->v[0] * 5u / 128u));   /* 1 bar .. 1/16, in time */
             if (rows[ROW_CHAOS]->fx == PK_TAPESTOP) {
@@ -528,17 +603,28 @@ PLAT_RAM_CODE __attribute__((flatten)) void fx_master(float *mix, float *side, u
                 y = pk_tape_lp * fm_minf(1.0f, tape_speed * 3.0f);
             }
             x += pk_wet[ROW_CHAOS] * (y - x);
-        } else if (pk_wet[ROW_CHAOS] > 0.0f && ef[ROW_CHAOS].fx == PK_WARBLE) {
-            const pfx_t *e = &ef[ROW_CHAOS];
-            float cyc = (float)(8u >> (e->v[0] * 4u / 128u)), depth = 4.0f + 90.0f * u7(e->v[1]), p, fr, y;
-            uint32_t i0;                /* a sway a 1/2 .. 1/16, in time (swung); read between samples (no zipper) */
-            warble_ph = (pk_steps[ROW_CHAOS] + (float)k * mrate) / cyc;
-            warble_ph -= (float)(int)warble_ph;
-            p = depth * (0.5f + 0.5f * fm_sin_turns(warble_ph)) + 2.0f;
-            i0 = (uint32_t)p;
-            fr = p - (float)i0;
-            y = warble[(wow_w + WOW_N - i0) % WOW_N] * (1.0f - fr) + warble[(wow_w + WOW_N - i0 - 1u) % WOW_N] * fr;
-            x += pk_wet[ROW_CHAOS] * (y - x);
+        }
+        if (ech_on) {                  /* ECHO: the caught moment, repeat after repeat, each quieter (DECAY), darker,
+                                        * more driven and coarser; on until it has died away */
+            uint32_t pos = ech_pos % ech_len, rk = ech_pos / ech_len;
+            if (rk != ech_rk) {        /* (a new repeat: its colour) */
+                ech_rk = (uint8_t)(rk > 250u ? 250u : rk);
+                ech_g = fm_powf(ech_fb, (float)(rk + 1u));
+                ech_a = 0.12f + 0.8f * fm_powf(0.8f, (float)(rk + 1u));
+                ech_dr = 1.0f + 0.9f * (float)rk;
+                ech_q = fm_exp2f(fm_maxf(5.0f, 12.0f - 0.8f * (float)rk));
+            }
+            if (ech_g > 0.003f) {
+                float edge = fm_minf(1.0f, fm_minf((float)pos, (float)(ech_len - pos)) / 96.0f);
+                uint32_t h0 = pos >> 1, h1 = h0 + 1u < ech_len / 2u ? h0 + 1u : 0u;
+                float l = (pos & 1u ? 0.5f * (from16(ech[h0]) + from16(ech[h1])) : from16(ech[h0])) * edge, c = fm_tanhf(l * ech_dr) / ech_dr;
+                c = fm_floorf(c * ech_q + 0.5f) / ech_q;
+                ech_lp += (c - ech_lp) * ech_a;
+                x += ech_g * ech_lp;
+                ech_pos++;
+            } else {
+                ech_on = 0;
+            }
         }
         wow_w = (wow_w + 1u) % WOW_N;
         /* COMP / DRIVE on the master */

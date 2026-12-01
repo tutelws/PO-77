@@ -1,0 +1,167 @@
+# every Performance FX held over a beat, one WAV each (levels, clicks)
+wait 700
+tap REC
+tapkey b0
+tapkey w0
+tapkey w4
+tapkey w8
+tapkey w12
+tapkey b5
+tapkey w2
+tapkey w6
+tapkey w10
+tapkey w14
+tapkey b2
+tapkey w3
+tapkey w11
+tap PLAY
+tap REC
+wait 400
+wav pfx_dry.wav
+wait 1200
+wavstop
+wav pfx_00.wav
+wait 300
+press EDIT
+key w0 down
+wait 1200
+key w0 up
+release EDIT
+wait 500
+wavstop
+wav pfx_01.wav
+wait 300
+press EDIT
+key w1 down
+wait 1200
+key w1 up
+release EDIT
+wait 500
+wavstop
+wav pfx_02.wav
+wait 300
+press EDIT
+key w2 down
+wait 1200
+key w2 up
+release EDIT
+wait 500
+wavstop
+wav pfx_03.wav
+wait 300
+press EDIT
+key w3 down
+wait 1200
+key w3 up
+release EDIT
+wait 500
+wavstop
+wav pfx_04.wav
+wait 300
+press EDIT
+key w4 down
+wait 1200
+key w4 up
+release EDIT
+wait 500
+wavstop
+wav pfx_05.wav
+wait 300
+press EDIT
+key w5 down
+wait 1200
+key w5 up
+release EDIT
+wait 500
+wavstop
+wav pfx_06.wav
+wait 300
+press EDIT
+key w6 down
+wait 1200
+key w6 up
+release EDIT
+wait 500
+wavstop
+wav pfx_07.wav
+wait 300
+press EDIT
+key w7 down
+wait 1200
+key w7 up
+release EDIT
+wait 500
+wavstop
+wav pfx_08.wav
+wait 300
+press EDIT
+key w8 down
+wait 1200
+key w8 up
+release EDIT
+wait 500
+wavstop
+wav pfx_09.wav
+wait 300
+press EDIT
+key w9 down
+wait 1200
+key w9 up
+release EDIT
+wait 500
+wavstop
+wav pfx_10.wav
+wait 300
+press EDIT
+key w10 down
+wait 1200
+key w10 up
+release EDIT
+wait 500
+wavstop
+wav pfx_11.wav
+wait 300
+press EDIT
+key w11 down
+wait 1200
+key w11 up
+release EDIT
+wait 500
+wavstop
+wav pfx_12.wav
+wait 300
+press EDIT
+key w12 down
+wait 1200
+key w12 up
+release EDIT
+wait 500
+wavstop
+wav pfx_13.wav
+wait 300
+press EDIT
+key w13 down
+wait 1200
+key w13 up
+release EDIT
+wait 500
+wavstop
+wav pfx_14.wav
+wait 300
+press EDIT
+key w14 down
+wait 1200
+key w14 up
+release EDIT
+wait 500
+wavstop
+wav pfx_15.wav
+wait 300
+press EDIT
+key w15 down
+wait 1200
+key w15 up
+release EDIT
+wait 500
+wavstop
+tap PLAY
