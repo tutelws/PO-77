@@ -97,6 +97,13 @@ float seq_step_rate(void);
 float seq_swing_first(void);
 /* main loop */
 void seq_start(void);
+/* the tempo as it plays: a followed MIDI clock's (seq_ext_bpm > 0: the app sets it), else song.bpm */
+extern volatile float seq_ext_bpm;
+extern volatile uint32_t seq_steps_done;   /* steps since the start (a followed clock's phase) */
+static inline float seq_tempo(void) { return seq_ext_bpm > 0.0f ? seq_ext_bpm : (float)song.bpm; }   /* (inline: the
+                                        * render's RAM code reaches it) */
+void seq_start_at(uint32_t steps);     /* the play from that many steps in (a MIDI Continue's Song Position) */
+float seq_step_pos(void);              /* steps since the start, with the playing step's fraction */
 void seq_stop(void);
 void seq_set_chain(const uint8_t *pats, uint32_t n);   /* takes over at the end of the playing pattern */
 int seq_pattern_empty(uint32_t p);

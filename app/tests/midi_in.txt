@@ -1,0 +1,43 @@
+# MIDI in (0.47): a clock followed (Start, its tempo, its phase, Stop; gone: on at its tempo), notes played
+wait 700
+expect playing 0
+midi FA
+clock 48 25
+expect playing 1
+# (the host reads the clocks a frame at a time: their tempo within a few bpm; the FM-1 has their own times)
+expect tempo >95
+expect tempo <105
+clock 47 25
+wait 10
+expect stepnow 15
+clock 1 25
+wait 10
+expect stepnow 0
+midi FC
+wait 20
+expect playing 0
+wait 800
+expect bpm >95
+expect bpm <105
+expect seqext 0
+# notes: General MIDI drums onto the slots, C4 up the bass
+midi 99 24 64
+midi 89 24 00
+wait 20
+expect hits0 1
+wait 20
+midi 99 26 50
+wait 20
+expect hits4 1
+midi 99 3C 70
+midi 89 3C 00
+wait 20
+expect hits10 1
+# with REC while it plays: recorded
+tap REC
+tap PLAY
+wait 300
+midi 99 26 7F
+wait 20
+expect stepon2.4 1
+tap PLAY

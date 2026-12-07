@@ -16,6 +16,7 @@ install = "https://tutelws.github.io/PO-77/install/"   # the page that installs 
 site = "https://tutelws.github.io/PO-77/"
 install_app = "site/install_app.js"   # the installer's theme boxes: which themes go into the firmware
 screenshot = "docs/img/home.png"
+midi_stamp = true             # MIDI in stamped as it lands (USB, the TRS jack): a followed clock's tempo from its own times
 audio_aside = true            # a late render leaves the half playing whole instead of tearing it (2 KiB of RAM)
 debug_stats = true            # the platform's counters (late halves, longest render) every 5 minutes: tools/fm1_remote.py stats
 ram_layout = "packed"         # one SRAM budget (base device/app_packed.ld): the audio path from RAM needs more than 32 KiB of code

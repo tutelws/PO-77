@@ -383,7 +383,10 @@ static void take_mark(uint32_t pat, int next_pass)   /* the first write of a tak
     }
 }
 
-static void live_record(uint32_t inst)
+static void live_record_v(uint32_t inst, uint32_t vel, int32_t semis);
+static void live_record(uint32_t inst) { live_record_v(inst, drum_in_vel[inst], ui.semis[inst]); }
+
+static void live_record_v(uint32_t inst, uint32_t vel, int32_t semis)   /* (a MIDI note: its own velocity, pitch) */
 {
     uint32_t pat, step;
     int ahead;
@@ -392,8 +395,8 @@ static void live_record(uint32_t inst)
     take_mark(pat, ahead && step == 0u);
     n = &song.pat[pat].n[step][inst];
     n->flags = N_ON;
-    n->vel = drum_in_vel[inst];        /* (IN VEL, baked) */
-    n->pitch = ui.semis[inst];
+    n->vel = (uint8_t)vel;             /* (IN VEL, baked) */
+    n->pitch = (int8_t)semis;
     n->micro = (int8_t)rec_offset(ahead);
     n->roll = 0;
     if (ahead)
@@ -1914,11 +1917,173 @@ static void home_step_up(uint32_t s)   /* a step let go (HOME and SEQ alike): no
     ui.redraw = 1;
 }
 
+/* ---------------------------------------------------------- MIDI in (0.47) --- */
+/* Whatever comes in, on any port (the TRS jack, USB, Bluetooth), sorted by what it is, no menu: a clock is followed
+ * (its tempo, Start, Stop, Continue from the Song Position), notes are played (a keyboard or pads). The two can come
+ * together on one cable (merged). The clock: its tempo from the clocks' own times (plat_midi_in_t24, smoothed over
+ * ~a beat), the play kept on its phase (6 clocks a step: a little faster or slower, never a jump); gone for 0.6 s,
+ * the play goes on at its last tempo (kept as the song's). Notes: C2 .. B3 the General MIDI drums onto the slots
+ * (36 BD, 35 8B, 38 / 40 SD, 39 CP, 41 .. 50 the toms, their pitches, 42 / 44 CH, 46 OH, 49 .. 59 CY, 37 LF,
+ * 54 / 56 / 58 RS), C4 up the slot BS's notes (60: its pitch as set); ARP on: every note the chosen instrument's,
+ * 60 its pitch. With REC while it plays, recorded as the black keys are (their velocity, their pitch) */
+static struct {
+    uint32_t t, ms;                    /* the last clock: its time (ticks24), plat_ms */
+    float iv;                          /* the clocks' interval, smoothed (ticks24) */
+    uint32_t n;                        /* clocks since the Start (the phase) */
+    uint16_t spp;                      /* the Song Position (steps) */
+    float bpm;                         /* the clock's own tempo (without the phase's nudge) */
+    uint8_t have, run, start_due;
+    uint8_t note[128];                 /* a note held: its slot + 1 (released as it goes) */
+} mc;
+
+static int midi_drum(uint32_t note, int32_t *semis)   /* a General MIDI drum note: the slot (-1: none) */
+{
+    static const int8_t TOM[10] = {-5, 0, -3, 0, 0, 0, 2, 4, 0, 7};   /* 41 .. 50: the toms' pitches */
+    *semis = 0;
+    if (note == 36u) return 0;
+    if (note == 35u) return 1;
+    if (note == 41u || note == 43u || note == 45u || note == 47u || note == 48u || note == 50u) {
+        *semis = TOM[note - 41u];
+        return 2;
+    }
+    if (note == 39u) return 3;
+    if (note == 38u || note == 40u) return 4;
+    if (note == 42u || note == 44u) return 5;
+    if (note == 46u) return 6;
+    if (note == 49u || note == 51u || note == 52u || note == 53u || note == 55u || note == 57u || note == 59u)
+        return 7;
+    if (note == 37u) return 8;
+    if (note == 54u || note == 56u || note == 58u) return 9;
+    return -1;
+}
+
+static void midi_note(uint32_t note, uint32_t vel)   /* vel 0: off */
+{
+    int32_t semis = 0;
+    int inst;
+    note &= 127u;
+    if (!vel) {
+        if (mc.note[note]) {
+            drum_release(mc.note[note] - 1u);
+            mc.note[note] = 0;
+        }
+        return;
+    }
+    if (ui.arp) {                      /* ARP: the chosen instrument, chromatic */
+        inst = (int)ui.inst;
+        semis = (int32_t)note - 60;
+    } else if (note >= 60u) {          /* C4 up: BASS's notes */
+        inst = 10;
+        semis = (int32_t)note - 60;
+    } else {
+        inst = midi_drum(note, &semis);
+        if (inst < 0)
+            return;
+    }
+    semis += ui.semis[inst];
+    semis = semis < -48 ? -48 : semis > 48 ? 48 : semis;
+    mc.note[note] = (uint8_t)(inst + 1);
+    drum_hit_held((uint32_t)inst, (float)vel * (1.0f / 127.0f), (float)semis);
+    if (ui.rec && play.playing)
+        live_record_v((uint32_t)inst, vel, semis);
+}
+
+#ifdef PLAT_HOST                        /* (the host's ticks are the computer's; its scripts run on plat_ms) */
+#define MIDI_NOW24() (plat_ms() * 24000u)
+#define MIDI_IN24() (plat_ms() * 24000u)
+#else
+#define MIDI_NOW24() plat_ticks24()
+#define MIDI_IN24() plat_midi_in_t24()
+#endif
+
+static void midi_clock(uint32_t t)
+{
+    uint32_t now = MIDI_NOW24();
+    float bpm, err, pos, want;
+    if (mc.have) {
+        float dt = (float)(t - mc.t);
+        if (dt > 2000.0f && dt < 24.0e6f * 0.4f)   /* (a clock 0.08 .. 400 ms after the last: 6 .. 30000 bpm) */
+            mc.iv = mc.iv > 0.0f && fm_fabsf(dt - mc.iv) < mc.iv * 0.5f ? mc.iv + (dt - mc.iv) * 0.06f
+                                                                       : (mc.iv > 0.0f ? mc.iv + (dt - mc.iv) * 0.3f : dt);
+    }
+    mc.t = t;
+    mc.ms = plat_ms();
+    mc.have = 1;
+    if (mc.start_due) {                /* (a Start: the play from this clock, the first of its first step) */
+        mc.start_due = 0;
+        seq_start_at(mc.spp);
+        mc.n = 0;
+    } else {
+        mc.n++;
+    }
+    if (mc.iv <= 0.0f)
+        return;
+    bpm = mc.bpm = 6.0e7f / mc.iv;     /* (24 a beat, 24e6 ticks a second) */
+    if (play.playing && mc.run) {      /* the phase: where the clock says the play is, against where it is */
+        float late = (float)(now - t) / mc.iv;   /* (clocks since this one came in) */
+        want = ((float)mc.n + late) / 6.0f + (float)mc.spp;
+        pos = seq_step_pos();
+        err = want - pos;
+        if (err > 4.0f || err < -4.0f) {   /* (far off, a missed Start: the play put where the clock is) */
+            seq_start_at((uint32_t)(want + 0.5f));
+            err = 0.0f;
+        }
+        bpm *= 1.0f + fm_clampf(err * 0.25f, -0.08f, 0.08f);
+    }
+    seq_ext_bpm = fm_clampf(bpm, 20.0f, 400.0f);
+}
+
+static void midi_poll(void)
+{
+    uint32_t pkt;
+    int port, n = 0;
+    while (n++ < 64 && plat_midi_in(&pkt, &port)) {
+        uint32_t st = pkt >> 8 & 0xFFu, d1 = pkt >> 16 & 0x7Fu, d2 = pkt >> 24 & 0x7Fu;
+        (void)port;
+        if (st == 0xF8u)
+            midi_clock(MIDI_IN24());
+        else if (st == 0xFAu) {        /* Start: from the top, at the next clock */
+            mc.spp = 0;
+            mc.run = 1;
+            mc.start_due = 1;
+            if (!mc.have) {            /* (a Start with no clock yet: now) */
+                seq_start();
+                mc.start_due = 0;
+                mc.n = 0xFFFFFFFFu;    /* (the first clock to come: the 0th) */
+            }
+        } else if (st == 0xFBu) {      /* Continue: from the Song Position, at the next clock */
+            mc.run = 1;
+            mc.start_due = 1;
+        } else if (st == 0xFCu) {      /* Stop */
+            mc.run = 0;
+            mc.start_due = 0;
+            if (play.playing)
+                seq_stop();
+            ui.redraw = 1;
+        } else if (st == 0xF2u) {      /* Song Position: in 16ths, the steps */
+            mc.spp = (uint16_t)(d1 | d2 << 7);
+        } else if ((st & 0xF0u) == 0x90u)
+            midi_note(d1, d2);
+        else if ((st & 0xF0u) == 0x80u)
+            midi_note(d1, 0);
+    }
+    if (mc.have && plat_ms() - mc.ms > 600u) {   /* the clock gone: on at its tempo, as the song's */
+        mc.have = 0;
+        mc.iv = 0.0f;
+        if (seq_ext_bpm > 0.0f) {
+            song.bpm = (uint8_t)fm_clampf(mc.bpm + 0.5f, 30.0f, 250.0f);
+            seq_ext_bpm = 0.0f;
+        }
+        ui.redraw = 1;
+    }
+}
+
 static void input(void)
 {
     uint32_t btn = plat_buttons(), keys = plat_keys(), press = btn & ~ui.btn, rel = ui.btn & ~btn;
     uint32_t down = keys & ~ui.keys, k, i;
     int32_t d;
+    midi_poll();
     if (dlg.id) {                      /* a question up: only its answer */
         if (press >> B_OCTUP & 1u)
             dialog_answer(1);
@@ -2579,6 +2744,8 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "editpat")) *got = (int)seq_shown();
     else if (!strcmp(what, "chainlen")) *got = song.chain_len;
     else if (!strcmp(what, "bpm")) *got = song.bpm;
+    else if (!strcmp(what, "tempo")) *got = (int)(seq_tempo() + 0.5f);   /* (as it plays: a followed clock's) */
+    else if (!strcmp(what, "seqext")) *got = seq_ext_bpm > 0.0f;   /* (a clock followed) */
     else if (!strcmp(what, "swing")) *got = song.swing;
     else if (!strcmp(what, "human")) *got = vg.human;
     else if (!strcmp(what, "vshift")) *got = vg.shift;

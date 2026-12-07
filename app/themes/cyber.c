@@ -106,7 +106,7 @@ static void cy_status(int32_t y)
         text_cat(t, n);
     }
     text_cat(t, " // ");
-    int_text(song.bpm, n);
+    int_text((int32_t)(seq_tempo() + 0.5f), n);
     text_cat(t, n);
     text_cat(t, " BPM");
     text_cat(t, " // SW ");            /* (the swing always) */

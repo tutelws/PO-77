@@ -836,7 +836,7 @@ static void draw_mix(void)             /* MIX: the chosen instrument's level and
         char n[8];
         status_text(t);
         text_cat(t, "   ");
-        int_text(song.bpm, n);
+        int_text((int32_t)(seq_tempo() + 0.5f), n);
         text_cat(t, n);
         text_cat(t, " BPM   ");
         int_text(song.swing, n);

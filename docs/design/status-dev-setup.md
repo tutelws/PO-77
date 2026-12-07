@@ -35,6 +35,7 @@ Updated: 2026-11-28.
 - 0.46.1 (2026-12-07): COLOR much stronger: deeper wow and flutter, TAPE darker and saturated with louder hiss, TUBE driven harder, VINYL thinner with more crackle; its AMOUNT starts at 70 %.
 - 0.46.2 (2026-12-07): the effects sounding as a band over the header in every theme ("LP + ROLL"), a second line over the screen when they run over.
 - 0.46.3 (2026-12-07): SPACE (SPRING, ECHO) not quantized: on as pressed, off as let go; with REC, a SPACE effect played again mutes the SPACE effects on the rest of that pass (test space_rec).
+- 0.47.0 (2026-12-07): MIDI in (block 0, 0.16): a clock on any port followed with no menu (Start, Stop, Continue from the Song Position, its tempo from the stamped times, the phase kept by a nudge of the tempo; gone: on at its tempo), notes played (General MIDI drums onto the slots, C4 up the bass, ARP: the chosen instrument), recorded with REC; both on one cable. seq_tempo() (inline: the RAM code) everywhere song.bpm was; test midi_in. SRAM 11 KB free.
 - The device build checked in the cloud sandbox again (2026-12-01): the toolchain's tarball unpacks to `~/.jieli/jieli-linux-toolchains-20260730.1` (link it as `~/.jieli/toolchain`); `git submodule update --init --recursive` for base/bsp.
 
 ### Decided without the user (change if wanted)

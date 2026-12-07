@@ -109,7 +109,7 @@ typedef struct engine {
 /* ---------------------------------------------------------- the helpers --- */
 static inline float u7(uint32_t v) { return (float)v * (1.0f / 127.0f); }
 static float rexp(float lo, float hi, float x) { return lo * fm_powf(hi / lo, x); }
-static float step_s(void) { return 60.0f / ((float)song.bpm * 4.0f); }
+static float step_s(void) { return 60.0f / (seq_tempo() * 4.0f); }
 
 /* fm_sin_turns for RAM code (PLAT_RAM_CODE: no calls out of RAM), the same numbers */
 static inline __attribute__((always_inline)) float eng_sin_turns(float ph)

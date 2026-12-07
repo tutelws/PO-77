@@ -53,7 +53,7 @@ static inline float u7(uint32_t v) { return (float)v * (1.0f / 127.0f); }
 float fx_rate, fx_swing1;             /* (the sequencer's step rate and swung first step, set before fx_master: it
                                         * runs from RAM and calls nothing outside) */
 static float rexp(float lo, float hi, float x) { return lo * fm_powf(hi / lo, x); }
-static float beat_s(void) { return 60.0f / (float)song.bpm; }
+static float beat_s(void) { return 60.0f / seq_tempo(); }
 
 /* ------------------------------------------------------------------ buffers --- */
 #define DLY_N 33075u                   /* 0.75 s */

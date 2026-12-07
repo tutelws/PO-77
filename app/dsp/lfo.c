@@ -17,7 +17,7 @@ float lfo_rate_hz(uint32_t rate)
     /* synced: 4 bars, 2 bars, 1 bar, 1/2, 1/4, 1/8, 1/16, 1/32 (a cycle each) */
     static const float BEATS[8] = {16.0f, 8.0f, 4.0f, 2.0f, 1.0f, 0.5f, 0.25f, 0.125f};
     if (rate < 64u)
-        return (float)song.bpm / 60.0f / BEATS[rate / 8u];
+        return seq_tempo() / 60.0f / BEATS[rate / 8u];
     return 0.05f * fm_powf(400.0f, (float)(rate - 64u) / 63.0f);
 }
 

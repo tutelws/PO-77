@@ -339,7 +339,7 @@ static void def_status(int32_t y)
         text_cpy_edit(t, seq_shown());
         x = cv_text(x + 10, y + 3, &FONT_XS, t, KNOB_RGB[3]);
     }
-    int_text(song.bpm, t);
+    int_text((int32_t)(seq_tempo() + 0.5f), t);
     text_cat(t, " BPM");
     x = cv_text(x + 14, y + 3, &FONT_XS, t, C_GRAY);
     int_text(song.swing, t);           /* (the swing always, beside the tempo) */

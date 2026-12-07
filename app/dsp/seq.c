@@ -148,7 +148,12 @@ volatile uint8_t seq_exp_on, seq_exp_inst = 0xFFu;
 static uint16_t exp_left;              /* the instruments still to play out */
 static float exp_gap;                  /* the gap's samples still to go (0: playing) */
 
-static float straight_step(void) { return SR * 60.0f / ((float)song.bpm * 4.0f); }
+/* the tempo: a MIDI clock's when one is followed (0.47: seq_ext_bpm, set by the app as the clock comes in), else
+ * the song's */
+volatile float seq_ext_bpm;
+volatile uint32_t seq_steps_done;      /* (steps played since the start: a followed clock's phase is kept to it) */
+
+static float straight_step(void) { return SR * 60.0f / (seq_tempo() * 4.0f); }
 
 uint32_t seq_export_mask(void)         /* the instruments with a hit in the chain (not muted there) */
 {
@@ -233,6 +238,7 @@ static void exp_block(float *left)     /* a gap: its samples; at its end, silenc
     play.chain_i = 0;
     play.pat = song.chain[0];
     play.frac = 0.0f;
+    seq_steps_done = 0;
     play.pass++;
     load_step_fx();
     play.playing = 1;
@@ -256,11 +262,24 @@ void seq_start(void)
     play.chain_i = 0;
     play.pat = song.chain[0];
     play.frac = 0.0f;
+    seq_steps_done = 0;
     play.pass++;
     load_step_fx();
     play.playing = 1;
     seq_count_left = 0;
     click_at(0, seq_click_lvl);
+}
+
+void seq_start_at(uint32_t steps)      /* (a MIDI Continue: from the Song Position, in steps) */
+{
+    seq_start();
+    if (!steps)
+        return;
+    play.chain_i = (uint8_t)((steps / NSTEP) % song.chain_len);
+    play.pat = song.chain[play.chain_i];
+    play.step = (uint8_t)(steps % NSTEP);
+    seq_steps_done = steps;
+    load_step_fx();
 }
 
 void seq_stop(void)
@@ -376,15 +395,17 @@ void seq_skip_once(uint32_t inst, uint32_t pat, uint32_t step)
 /* ------------------------------------------------------ audio interrupt --- */
 static float step_len(uint32_t step)   /* swing: the first of each pair longer, the second shorter */
 {
-    float pair = 2.0f * SR * 60.0f / ((float)song.bpm * 4.0f);
+    float pair = 2.0f * SR * 60.0f / (seq_tempo() * 4.0f);
     float first = pair * (float)song.swing * 0.01f;
     return (step & 1u) ? pair - first : first;
 }
 
 float seq_step_rate(void)              /* steps a sample now: the playing step's (swung) length, else straight */
 {
-    return play.playing ? 1.0f / step_len(play.step) : (float)song.bpm * 4.0f / (60.0f * SR);
+    return play.playing ? 1.0f / step_len(play.step) : seq_tempo() * 4.0f / (60.0f * SR);
 }
+
+float seq_step_pos(void) { return (float)seq_steps_done + play.frac; }
 
 float seq_swing_first(void)            /* the first step of a pair, in samples (swing) */
 {
@@ -579,6 +600,7 @@ static void fire_window(float from, float n, float len)
 static void next_step(void)
 {
     uint32_t i;
+    seq_steps_done++;
     play.step++;
     if (play.step < NSTEP)
         return;
@@ -682,7 +704,7 @@ void seq_block(uint32_t frames)
         }
     }
     if (seq_count_left && !play.playing) {   /* the count-in: its clicks, then the play from the start */
-        float len = SR * 60.0f / ((float)song.bpm * 4.0f);
+        float len = SR * 60.0f / (seq_tempo() * 4.0f);
         cpos += left;
         while (cpos >= len && seq_count_left) {
             cpos -= len;
