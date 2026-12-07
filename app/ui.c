@@ -108,14 +108,15 @@ void app_init(void)
     for (uint32_t i = 0; i < 16u; i++)
         for (uint32_t j = 0; j < 4u; j++)
             ui.pfx_mem[i][j] = 64;
-    ui.pfx_mem[2][0] = 10;             /* (COLOR: CASSETTE) */
-    ui.pfx_mem[6][1] = 16;             /* (SWEEP: LP CLOSE) */
-    ui.pfx_mem[8][0] = 20;             /* (ROLL: 1/32) */
-    ui.pfx_mem[9][0] = 40;             /* (ROLL 3: 1/16T) */
-    ui.pfx_mem[10][0] = 40;            /* (SOFT ROLL: 1/8T) */
-    ui.pfx_mem[10][1] = 50;            /* (... each hit ~3/4 of the one before) */
-    ui.pfx_mem[10][3] = 40;            /* (... a little loose) */
-    ui.pfx_mem[11][0] = 40;            /* (STUTTER: 1/16) */
+    ui.pfx_mem[pfx_key(ROW_COLOR, PK_COLOR)][0] = 10;      /* (COLOR: CASSETTE) */
+    ui.pfx_mem[pfx_key(ROW_FILTER, PK_SWEEP)][1] = 16;     /* (SWEEP: LP CLOSE) */
+    ui.pfx_mem[pfx_key(ROW_ROLL, PK_SOFTROLL)][0] = 40;    /* (SOFT ROLL: 1/8T) */
+    ui.pfx_mem[pfx_key(ROW_ROLL, PK_SOFTROLL)][1] = 50;    /* (... each hit ~3/4 of the one before) */
+    ui.pfx_mem[pfx_key(ROW_ROLL, PK_SOFTROLL)][3] = 40;    /* (... a little loose) */
+    ui.pfx_mem[pfx_key(ROW_ROLL, PK_ROLL)][0] = 20;        /* (ROLL: 1/32) */
+    ui.pfx_mem[pfx_key(ROW_ROLL, PK_SHUFFLE)][0] = 10;     /* (SHUFFLE: SCRAMBLE) */
+    ui.pfx_mem[pfx_key(ROW_ROLL, PK_SHUFFLE)][1] = 100;    /* (... nearly every step moved) */
+    ui.pfx_mem[pfx_key(ROW_ROLL, PK_STUTTER)][0] = 40;     /* (STUTTER: 1/16) */
     ui.pfx_key = -1;
     ui.kit_src = -1;
     st_init();
@@ -542,12 +543,12 @@ static void pfx_write(uint32_t row, uint32_t pat, uint32_t step)
 
 static void pfx_press(uint32_t k)
 {
-    uint32_t row = k / 4u, j;
+    uint32_t row = pfx_key_row(k), j;
     ui.edit_used = 1;
     ui.pfx_key = (int8_t)k;
     for (j = 0; j < 4u; j++)
         pfx_live[row].v[j] = ui.pfx_mem[k][j];
-    pfx_live[row].fx = (uint8_t)(k % 4u + 1u);
+    pfx_live[row].fx = (uint8_t)pfx_key_fx(k);
     for (j = 0; j < 4u; j++)            /* (a tap sounds a step at least, on the steps) */
         pfx_tap[row].v[j] = pfx_live[row].v[j];
     pfx_tap[row].fx = pfx_live[row].fx;
@@ -563,8 +564,8 @@ static void pfx_press(uint32_t k)
 
 static void pfx_release(uint32_t k)
 {
-    uint32_t row = k / 4u;
-    if (pfx_live[row].fx == k % 4u + 1u)
+    uint32_t row = pfx_key_row(k);
+    if (pfx_live[row].fx == pfx_key_fx(k))
         pfx_live[row].fx = 0;
     if (ui.pfx_key == (int)k)
         ui.pfx_key = -1;
@@ -593,7 +594,7 @@ static void pfx_follow(void)           /* recording: each new step while held */
 
 static void pfx_knob(uint32_t k, int32_t d)
 {
-    uint32_t key = (uint32_t)ui.pfx_key, row = key / 4u;
+    uint32_t key = (uint32_t)ui.pfx_key, row = pfx_key_row(key);
     int32_t v = clamp(pfx_live[row].v[k] + d, 0, 127);
     pfx_live[row].v[k] = (uint8_t)v;
     ui.pfx_mem[key][k] = (uint8_t)v;
@@ -602,7 +603,7 @@ static void pfx_knob(uint32_t k, int32_t d)
     ui.redraw_page = 1;
 }
 
-static const char *const PFX_ROW[NROW] = {"COLOR", "FILTER", "ROLL", "CHAOS"};
+static const char *const PFX_ROW[NROW] = {"COLOR", "FILTER", "ROLL", "CHAOS", "SPACE"};
 static const char *const PFX_NAME[16];  /* (view/base.c) */
 
 static void pfx_step_del(uint32_t s)   /* PERFORMANCE FX SEQ: a step tapped takes the chosen block's effect off it
@@ -614,7 +615,7 @@ static void pfx_step_del(uint32_t s)   /* PERFORMANCE FX SEQ: a step tapped take
         return;
     undo_push(seq_shown());
     f->fx = 0;
-    say_int(PFX_NAME[ui.pfx_row * 4u + e - 1u], (int32_t)s + 1, " OFF");
+    say_int(PFX_NAME[pfx_key(ui.pfx_row, e)], (int32_t)s + 1, " OFF");
     ui.redraw_page = 1;
 }
 
@@ -1233,10 +1234,10 @@ static void lights(void)
         bb |= 1u << B_EDIT;
     if (ui.btn >> B_EDIT & 1u) {        /* EDIT held: the effects; the held ones bright */
         for (i = 0; i < NSTEP; i++) {
-            const volatile pfx_t *a = pfx_active(i / 4u);
-            if (pfx_live[i / 4u].fx == i % 4u + 1u)
+            const volatile pfx_t *a = pfx_active(pfx_key_row(i));
+            if (pfx_live[pfx_key_row(i)].fx == pfx_key_fx(i))
                 bk |= 1u << WHITE[i];
-            else if (a->fx == i % 4u + 1u)
+            else if (a->fx == pfx_key_fx(i))
                 mk |= 1u << WHITE[i];
             else
                 dk |= 1u << WHITE[i];

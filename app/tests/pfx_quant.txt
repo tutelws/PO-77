@@ -12,10 +12,10 @@ release EDIT
 tap PLAY
 wait 300
 press EDIT
-key w4 down
+key w3 down
 wait 300
 expect pfxon1 1
-key w4 up
+key w3 up
 wait 300
 expect pfxon1 0
 release EDIT

@@ -20,16 +20,30 @@ extern volatile uint8_t drum_pan[NINST];           /* MIX: each one's place, 0 l
 /* the master's stereo WIDTH: glo_param[G_MIX][3] (64 = as it is, 0 mono, 127 twice as wide) */
 void fx_defaults(void);
 
-/* Performance FX: four rows of four, one active per row; the player's held one wins over the step's */
-enum { ROW_COLOR, ROW_FILTER, ROW_ROLL, ROW_CHAOS, NPROW };
-/* the sixteen (0.44, after the PO-12's, the SP-404's MFX and the MPC Sample's pad FX; block 3): what each row's 1..4 is */
-enum { PK_LOFI = 1, PK_DRIVE, PK_COLOR, PK_SPRING };       /* ROW_COLOR */
-enum { PK_LP = 1, PK_HP, PK_SWEEP, PK_RESO };             /* ROW_FILTER */
-enum { PK_ROLL = 1, PK_ROLL3, PK_SOFTROLL, PK_STUTTER };  /* ROW_ROLL */
-enum { PK_REVERSE = 1, PK_SCATTER, PK_TAPESTOP, PK_ECHO }; /* ROW_CHAOS */
+/* Performance FX: five rows (0.45: 3 + 4 + 4 + 3 + 2 on the sixteen white keys, in order), one active per row; the
+ * player's held one wins over the step's */
+enum { ROW_COLOR, ROW_FILTER, ROW_ROLL, ROW_CHAOS, ROW_SPACE, NPROW };
+/* the sixteen (0.45, after the PO-12's, the SP-404's MFX and the MPC Sample's pad FX; block 3): what each row's 1.. is */
+enum { PK_LOFI = 1, PK_DRIVE, PK_COLOR };                    /* ROW_COLOR */
+enum { PK_LP = 1, PK_HP, PK_SWEEP, PK_RESO };               /* ROW_FILTER */
+enum { PK_SOFTROLL = 1, PK_ROLL, PK_SHUFFLE, PK_STUTTER };  /* ROW_ROLL (slow to fast, then the beat shuffled, looped) */
+enum { PK_REVERSE = 1, PK_SCATTER, PK_TAPESTOP };           /* ROW_CHAOS */
+enum { PK_SPRING = 1, PK_ECHO };                            /* ROW_SPACE */
 enum { CM_CASSETTE, CM_FLUTTER, CM_TUBE, CM_VINYL, CM_RADIO, NCOLOR_MODE };   /* COLOR's MODE (K1) */
+enum { SH_SCRAMBLE, SH_BACKWARDS, SH_HALF, SH_DOUBLE, SH_STUMBLE, NSHUF_MODE };   /* SHUFFLE's MODE (K1) */
+/* the keys: row r's effects are white keys PFX_FIRST[r] .. PFX_FIRST[r] + PFX_N[r] - 1 */
+static const uint8_t PFX_FIRST[NPROW] = {0, 3, 7, 11, 14}, PFX_N[NPROW] = {3, 4, 4, 3, 2};
+static inline uint32_t pfx_key_row(uint32_t k)
+{
+    uint32_t r = NPROW - 1u;
+    while (r && k < PFX_FIRST[r])
+        r--;
+    return r;
+}
+static inline uint32_t pfx_key_fx(uint32_t k) { return k - PFX_FIRST[pfx_key_row(k)] + 1u; }   /* 1.. in its row */
+static inline uint32_t pfx_key(uint32_t row, uint32_t fx) { return PFX_FIRST[row] + fx - 1u; }
 typedef struct {
-    uint8_t fx;                        /* 0 none, 1..4 */
+    uint8_t fx;                        /* 0 none, 1.. in its row */
     uint8_t v[4];
 } pfx_t;
 extern volatile pfx_t pfx_live[NPROW];   /* the main loop: what the player holds */

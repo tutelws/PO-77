@@ -8,7 +8,7 @@
 
 #define NSTEP 16
 #define NPAT 16
-#define NROW 4                         /* Performance FX rows: colour, filters, rolls, chaos */
+#define NROW 5                         /* Performance FX rows: colour, filters, rolls, chaos, space (0.45) */
 #define NLOCK 96                       /* parameter locks per pattern */
 #define MICRO_MAX 99                   /* a step's OFFSET: -99 .. +99 % of a step (to the next one's edge) */
 
@@ -21,7 +21,7 @@ typedef struct {
     uint8_t roll;                      /* 0/1: one hit; 2..16: that many in the step */
 } step_t;
 
-#define FX_MUTE 0x80u                  /* fxstep_t.fx: the effect (1..4 in its row, 0 none) | FX_MUTE */
+#define FX_MUTE 0x80u                  /* fxstep_t.fx: the effect (1.. in its row, 0 none) | FX_MUTE */
 typedef struct {
     uint8_t fx;
     uint8_t v[4];                      /* the effect's four knobs */

@@ -300,7 +300,7 @@ static float dly_read(float dt)        /* the delay line dt samples back */
 PLAT_RAM_CODE __attribute__((flatten)) void fx_master(float *mix, float *side, uint32_t n)
 {
     const volatile pfx_t *pc = pfx_active(ROW_COLOR), *pf = pfx_active(ROW_FILTER), *pr = pfx_active(ROW_ROLL),
-                         *ph = pfx_active(ROW_CHAOS);
+                         *ph = pfx_active(ROW_CHAOS), *ps = pfx_active(ROW_SPACE);
     /* the global effects' values */
     float d_t2, d_time = delay_time(glo_param[G_DELAY][0], &d_t2), d_fb = 0.9f * u7(glo_param[G_DELAY][1]);
     float d_tone = 0.05f + 0.6f * u7(glo_param[G_DELAY][2]), d_wow = 40.0f * u7(glo_param[G_DELAY][3]);
@@ -320,7 +320,7 @@ PLAT_RAM_CODE __attribute__((flatten)) void fx_master(float *mix, float *side, u
     uint32_t k, row;
     float mrate = fx_rate;             /* steps a sample (the tempo, and the swing of the step playing) */
     /* the performance effects: how long each has been on */
-    const volatile pfx_t *rows[NPROW] = {pc, pf, pr, ph};
+    const volatile pfx_t *rows[NPROW] = {pc, pf, pr, ph, ps};
     for (row = 0; row < NPROW; row++) {
         if (rows[row]->fx) {               /* (the effect kept, to fade out with when it is let go) */
             uint32_t q;
@@ -356,7 +356,7 @@ PLAT_RAM_CODE __attribute__((flatten)) void fx_master(float *mix, float *side, u
                 rep_pos = 0;
                 rep_start = (rep_w + REP_N - rep_len) % REP_N;
             }
-            if (row == ROW_CHAOS && rows[row]->fx == PK_ECHO) {   /* the moment just before (TIME back), repeated from
+            if (row == ROW_SPACE && rows[row]->fx == PK_ECHO) {   /* the moment just before (TIME back), repeated from
                                         * now on, each time quieter, darker and dirtier: the PO-12's delay. Pressed
                                         * again while its tail still sounds: the tail goes into the new moment, as it
                                         * sounds now, and every repeat from there is a generation dirtier (0.44) */
@@ -482,9 +482,9 @@ PLAT_RAM_CODE __attribute__((flatten)) void fx_master(float *mix, float *side, u
             pk_wet[row] += fm_clampf(t - pk_wet[row], -1.0f / 220.0f, 1.0f / 220.0f);
         }
         /* COLOR: LO-FI (fewer samples and bits, one knob; TONE smooths it), DRIVE (the PO-12's: the quiet hauled up
-         * into a wall), COLOR (old gear: MODE, AMOUNT), SPRING (a spring tank, on after it is let go) */
+         * into a wall), COLOR (old gear: MODE, AMOUNT) */
         warble[wow_w] = x;             /* (COLOR's line, always written: it starts with what just was) */
-        if (pk_wet[ROW_COLOR] > 0.0f && ef[ROW_COLOR].fx && ef[ROW_COLOR].fx != PK_SPRING) {
+        if (pk_wet[ROW_COLOR] > 0.0f && ef[ROW_COLOR].fx) {
             const pfx_t *e = &ef[ROW_COLOR];
             float y = x;
             if (e->fx == PK_LOFI) {
@@ -570,61 +570,6 @@ PLAT_RAM_CODE __attribute__((flatten)) void fx_master(float *mix, float *side, u
                 }
             }
             x += pk_wet[ROW_COLOR] * (y - x);
-        }
-        /* SPRING: the mix (darkened a little, the lows thinned: a spring never had them) into two springs; AMOUNT how
-         * loud the tank comes back, DECAY how long it rings. Its tail rings on after the key is let go */
-        if ((ef[ROW_COLOR].fx == PK_SPRING && pk_wet[ROW_COLOR] > 0.0f) || spr_on) {
-            float in = 0.0f, o0, o1, out, s0, s1;
-            uint32_t j;
-            int feeding = ef[ROW_COLOR].fx == PK_SPRING && pk_wet[ROW_COLOR] > 0.0f;
-            if (feeding) {
-                spr_amt = 0.5f + 3.5f * u7(ef[ROW_COLOR].v[0]);
-                spr_fb = 0.55f + 0.4f * u7(ef[ROW_COLOR].v[1]);
-                spr_hp += (x - spr_hp) * 0.025f;
-                in = (x - spr_hp) * pk_wet[ROW_COLOR];
-                spr_on = 1;
-            }
-            {                          /* (the diffusers: on while it rings, the input 0 once let go) */
-                float b0 = from16(spr_d0[spr_i0]), b1, v;
-                v = in + 0.6f * b0;
-                spr_d0[spr_i0] = to16(v);
-                in = b0 - 0.6f * v;
-                spr_i0 = spr_i0 + 1u < SPR_D0 ? spr_i0 + 1u : 0u;
-                b1 = from16(spr_d1[spr_i1]);
-                v = in + 0.6f * b1;
-                spr_d1[spr_i1] = to16(v);
-                in = b1 - 0.6f * v;
-                spr_i1 = spr_i1 + 1u < SPR_D1 ? spr_i1 + 1u : 0u;
-            }
-            o0 = from16(spr0[spr_w0]);
-            o1 = from16(spr1[spr_w1]);
-            spr_lp[0] += (o0 - spr_lp[0]) * 0.32f;
-            spr_lp[1] += (o1 - spr_lp[1]) * 0.28f;
-            s0 = in + spr_lp[1] * spr_fb;       /* (crossed: the two springs feed each other) */
-            s1 = in - spr_lp[0] * spr_fb;
-            for (j = 0; j < SPR_AP; j++) {      /* the chirp: all-passes (a + z^-1) / (1 + a z^-1), a < 0: the lows ~4
-                                                 * samples late a pass, the highs at once; round and round it drips */
-                float *q = spr_ap[0][j], yy = -0.6f * s0 + q[0] + 0.6f * q[1];
-                q[0] = s0; q[1] = yy; s0 = yy;
-                q = spr_ap[1][j];
-                yy = -0.64f * s1 + q[0] + 0.64f * q[1];
-                q[0] = s1; q[1] = yy; s1 = yy;
-            }
-            spr0[spr_w0] = to16(fm_tanhf(s0));
-            spr1[spr_w1] = to16(fm_tanhf(s1));
-            spr_w0 = spr_w0 + 1u < SPR_N0 ? spr_w0 + 1u : 0u;
-            spr_w1 = spr_w1 + 1u < SPR_N1 ? spr_w1 + 1u : 0u;
-            out = (o0 + o1) * 0.5f;
-            spr_hpx += (out - spr_hpx) * 0.03f;   /* (the tank's own boom out) */
-            out -= spr_hpx;
-            x += out * spr_amt;
-            if (!feeding) {            /* let go: on while it rings */
-                spr_quiet = fm_fabsf(out) < 2e-4f ? spr_quiet + 1u : 0u;
-                if (spr_quiet > 4410u) {
-                    spr_on = 0;
-                    spr_quiet = 0;
-                }
-            }
         }
         /* FILTER: LP / HP a cutoff and resonance; SWEEP an LFO in time with the bar (the same on every pass: phase
          * from the song's position), MODE: LP closing, LP opening, HP rising, HP falling, RESO; RESONATOR: the mix rings at
@@ -754,6 +699,61 @@ PLAT_RAM_CODE __attribute__((flatten)) void fx_master(float *mix, float *side, u
                 y = pk_tape_lp * fm_minf(1.0f, tape_speed * 3.0f);
             }
             x += pk_wet[ROW_CHAOS] * (y - x);
+        }
+        /* SPRING: the mix (darkened a little, the lows thinned: a spring never had them) into two springs; AMOUNT how
+         * loud the tank comes back, DECAY how long it rings. Its tail rings on after the key is let go */
+        if ((ef[ROW_SPACE].fx == PK_SPRING && pk_wet[ROW_SPACE] > 0.0f) || spr_on) {
+            float in = 0.0f, o0, o1, out, s0, s1;
+            uint32_t j;
+            int feeding = ef[ROW_SPACE].fx == PK_SPRING && pk_wet[ROW_SPACE] > 0.0f;
+            if (feeding) {
+                spr_amt = 0.5f + 3.5f * u7(ef[ROW_SPACE].v[0]);
+                spr_fb = 0.55f + 0.4f * u7(ef[ROW_SPACE].v[1]);
+                spr_hp += (x - spr_hp) * 0.025f;
+                in = (x - spr_hp) * pk_wet[ROW_SPACE];
+                spr_on = 1;
+            }
+            {                          /* (the diffusers: on while it rings, the input 0 once let go) */
+                float b0 = from16(spr_d0[spr_i0]), b1, v;
+                v = in + 0.6f * b0;
+                spr_d0[spr_i0] = to16(v);
+                in = b0 - 0.6f * v;
+                spr_i0 = spr_i0 + 1u < SPR_D0 ? spr_i0 + 1u : 0u;
+                b1 = from16(spr_d1[spr_i1]);
+                v = in + 0.6f * b1;
+                spr_d1[spr_i1] = to16(v);
+                in = b1 - 0.6f * v;
+                spr_i1 = spr_i1 + 1u < SPR_D1 ? spr_i1 + 1u : 0u;
+            }
+            o0 = from16(spr0[spr_w0]);
+            o1 = from16(spr1[spr_w1]);
+            spr_lp[0] += (o0 - spr_lp[0]) * 0.32f;
+            spr_lp[1] += (o1 - spr_lp[1]) * 0.28f;
+            s0 = in + spr_lp[1] * spr_fb;       /* (crossed: the two springs feed each other) */
+            s1 = in - spr_lp[0] * spr_fb;
+            for (j = 0; j < SPR_AP; j++) {      /* the chirp: all-passes (a + z^-1) / (1 + a z^-1), a < 0: the lows ~4
+                                                 * samples late a pass, the highs at once; round and round it drips */
+                float *q = spr_ap[0][j], yy = -0.6f * s0 + q[0] + 0.6f * q[1];
+                q[0] = s0; q[1] = yy; s0 = yy;
+                q = spr_ap[1][j];
+                yy = -0.64f * s1 + q[0] + 0.64f * q[1];
+                q[0] = s1; q[1] = yy; s1 = yy;
+            }
+            spr0[spr_w0] = to16(fm_tanhf(s0));
+            spr1[spr_w1] = to16(fm_tanhf(s1));
+            spr_w0 = spr_w0 + 1u < SPR_N0 ? spr_w0 + 1u : 0u;
+            spr_w1 = spr_w1 + 1u < SPR_N1 ? spr_w1 + 1u : 0u;
+            out = (o0 + o1) * 0.5f;
+            spr_hpx += (out - spr_hpx) * 0.03f;   /* (the tank's own boom out) */
+            out -= spr_hpx;
+            x += out * spr_amt;
+            if (!feeding) {            /* let go: on while it rings */
+                spr_quiet = fm_fabsf(out) < 2e-4f ? spr_quiet + 1u : 0u;
+                if (spr_quiet > 4410u) {
+                    spr_on = 0;
+                    spr_quiet = 0;
+                }
+            }
         }
         if (ech_on) {                  /* ECHO: the caught moment, repeat after repeat, each quieter (DECAY), darker,
                                         * more driven, fewer bits and a lower rate (it whistles, as the PO-12's

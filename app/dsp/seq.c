@@ -31,6 +31,7 @@ static uint16_t last_mask;             /* the instruments that hit last (on the 
 static uint16_t last_key = 0xFFFFu;    /* (that step: pattern << 4 | step) */
 static uint32_t rnd = 0x13579BDu;
 static float ramp_vel, ramp_semis;     /* the roll's ramps, from the moment it is held */
+static uint8_t shuf_s, shuf_from, shuf_was;   /* SHUFFLE: the step whose hits play now; where it was pressed */
 static float soft_g = 1.0f;            /* SOFT ROLL: its cycles' first hits (the first one full, then settled) */
 static uint8_t roll_was;
 static void load_step_fx(void);
@@ -451,23 +452,18 @@ static void fire(uint32_t pat, uint32_t step, uint32_t inst, float len)
     }
 }
 
-/* the Performance roll on an instrument from the step's start. ROLL: 1/32 .. 1/128 (RATE), the ramps (VELOCITY,
- * PITCH, ACCEL) carry on while held; ROLL 3: the same in triplets, 1/8T .. 1/64T; SOFT ROLL (0.44, the chilled one):
- * 1/8, 1/8T, 1/16, 1/16T, each hit of a cycle softer than the one before (DECAY), a PITCH drift, the hits LOOSE. Returns the steps its cycle covers (a slower roll is started again only when its cycle is done) */
+/* the Performance roll on an instrument from the step's start. SOFT ROLL (the chilled one): 1/8, 1/8T, 1/16, 1/16T,
+ * each hit of a cycle softer than the one before (DECAY), a PITCH drift, the hits LOOSE; ROLL: 1/32 .. 1/128 (RATE), the
+ * ramps (VELOCITY, PITCH, ACCEL) carry on while held. Returns the steps its cycle covers (a slower roll is started
+ * again only when its cycle is done) */
 static uint32_t perf_roll(uint32_t inst, float vel, float semis, float len)
 {
     const volatile pfx_t *r = pfx_active(ROW_ROLL);
     static const uint8_t RATE[5] = {2, 3, 4, 6, 8};                  /* hits a step: 1/32, 1/48, 1/64, 1/96, 1/128 */
-    static const uint8_t R3N[4] = {3, 3, 3, 6}, R3C[4] = {4, 2, 1, 1};   /* 1/8T, 1/16T, 1/32T, 1/64T: hits a cycle,
-                                                                         * steps a cycle */
     static const uint8_t RSN[4] = {1, 3, 1, 3}, RSC[4] = {2, 4, 1, 2};   /* SOFT: 1/8, 1/8T, 1/16, 1/16T */
     uint32_t cnt, cyc = 1;
     roll_t *q = &rolls[inst];
-    if (r->fx == PK_ROLL3) {
-        uint32_t i = r->v[0] * 4u / 128u;
-        cnt = R3N[i];
-        cyc = R3C[i];
-    } else if (r->fx == PK_SOFTROLL) {
+    if (r->fx == PK_SOFTROLL) {
         uint32_t i = r->v[0] * 4u / 128u;
         cnt = RSN[i];
         cyc = RSC[i];
@@ -545,7 +541,9 @@ static void fire_window(float from, float n, float len)
             }
         }
     }
-    rolling = r->fx == PK_ROLL || r->fx == PK_ROLL3 || r->fx == PK_SOFTROLL;
+    rolling = r->fx == PK_ROLL || r->fx == PK_SOFTROLL;
+    if (r->fx == PK_SHUFFLE)           /* SHUFFLE: another step's hits (shuf_s, set at the step's start) */
+        s = shuf_s;
     if (from == 0.0f && play.step == 0u && !pfx_on[ROW_ROLL].fx)
         roll_was = 0;                  /* (a recorded roll's ramps start again with each pass: they never run away) */
     if (rolling != roll_was) {
@@ -589,12 +587,12 @@ static void fire_window(float from, float n, float len)
     }
     for (i = 0; i < NINST; i++) {
         const step_t *a = &song.pat[p].n[s][i], *b = &song.pat[np].n[ns][i];
-        if ((a->flags & N_ON) && a->micro >= 0) {
-            float t = (float)a->micro * len * (1.0f / 100.0f);
+        if ((a->flags & N_ON) && (a->micro >= 0 || s != play.step)) {
+            float t = s != play.step ? 0.0f : (float)a->micro * len * (1.0f / 100.0f);   /* (another step's: on the beat) */
             if (t >= from && t < from + n)
                 fire(p, s, i, len);
         }
-        if ((b->flags & N_ON) && b->micro < 0 && !rolling) {
+        if ((b->flags & N_ON) && b->micro < 0 && !rolling && r->fx != PK_SHUFFLE) {
             float t = len + (float)b->micro * nlen * (1.0f / 100.0f);
             if (t >= from && t < from + n)
                 fire(np, ns, i, nlen);
@@ -628,10 +626,58 @@ static void next_step(void)
     play.pass++;
 }
 
+/* SHUFFLE (0.45, for fills): which step's hits play now. MODE: SCRAMBLE (any step of the pattern that has hits),
+ * BACKWARDS (the bar from its end), HALF (half time from where it was pressed), DOUBLE (twice as fast from there),
+ * STUMBLE (a step early, late or again); AMOUNT: the chance a step is moved (the middle: most of them) */
+static void shuffle_step(void)
+{
+    const volatile pfx_t *r = pfx_active(ROW_ROLL);
+    uint32_t st = play.step, d, mode, i, k;
+    if (r->fx != PK_SHUFFLE) {
+        shuf_was = 0;
+        shuf_s = (uint8_t)st;
+        return;
+    }
+    if (!shuf_was) {
+        shuf_was = 1;
+        shuf_from = (uint8_t)st;
+    }
+    shuf_s = (uint8_t)st;
+    rnd = rnd * 1664525u + 1013904223u;
+    if ((rnd >> 25) >= 30u + r->v[1])  /* (AMOUNT 0: ~1 in 4 moved; the middle ~3 in 4; full: every one) */
+        return;
+    mode = r->v[0] * NSHUF_MODE / 128u;
+    d = (st + NSTEP - shuf_from) % NSTEP;
+    if (mode == SH_SCRAMBLE) {
+        for (k = 0; k < 6u; k++) {     /* (a step with hits, if one turns up) */
+            uint32_t c;
+            rnd = rnd * 1664525u + 1013904223u;
+            c = (rnd >> 16) % NSTEP;
+            for (i = 0; i < NINST; i++)
+                if ((song.pat[play.pat].n[c][i].flags & N_ON) && !(song.pat[play.pat].n[c][i].flags & N_MUTE))
+                    break;
+            shuf_s = (uint8_t)c;
+            if (i < NINST)
+                break;
+        }
+    } else if (mode == SH_BACKWARDS) {
+        shuf_s = (uint8_t)(NSTEP - 1u - st);
+    } else if (mode == SH_HALF) {
+        shuf_s = (uint8_t)((shuf_from + d / 2u) % NSTEP);
+    } else if (mode == SH_DOUBLE) {
+        shuf_s = (uint8_t)((shuf_from + 2u * d) % NSTEP);
+    } else {
+        static const int8_t OFS[4] = {-1, 0, 1, -2};
+        rnd = rnd * 1664525u + 1013904223u;
+        shuf_s = (uint8_t)(((int32_t)st + OFS[rnd >> 30] + (int32_t)NSTEP) % (int32_t)NSTEP);
+    }
+}
+
 static void step_begins(void)
 {
     pfx_sync(1);
     load_step_fx();
+    shuffle_step();
     click_at(play.step, seq_click_lvl);
 }
 

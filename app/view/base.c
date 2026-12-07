@@ -6,9 +6,9 @@
 #define INST_CODE(i) drum_inst_code(i)   /* each slot's two letters: its instrument's (sound/types.h) */
 static const char *const INST_SHORT[NINST] = {"KCK", "808", "TOM", "CLP", "SNR", "CH", "OH", "CYM", "LOF", "RSR",
                                               "BAS"};
-static const char *const PFX_NAME[16] = {"LO-FI", "DRIVE", "COLOR", "SPRING", "LP", "HP", "SWEEP", "RESONATOR",
-                                         "ROLL", "ROLL 3", "SOFT ROLL", "STUTTER", "REVERSE", "SCATTER", "TAPE STOP",
-                                         "ECHO"};
+static const char *const PFX_NAME[16] = {"LO-FI", "DRIVE", "COLOR", "LP", "HP", "SWEEP", "RESONATOR",
+                                         "SOFT ROLL", "ROLL", "SHUFFLE", "STUTTER", "REVERSE", "SCATTER", "TAPE STOP",
+                                         "SPRING", "ECHO"};   /* (the keys in order, 0.45) */
 
 /* ------------------------------------------------------------- values --- */
 static void note_name(int32_t note, char *b)
@@ -223,7 +223,7 @@ static uint32_t fx_names(char *fx)      /* the effects sounding, "LP SWEEP ROLL+
     fx[0] = 0;
     for (r = 0; r < NPROW; r++)
         if (pfx_active(r)->fx) {
-            const char *nm = PFX_NAME[r * 4u + pfx_active(r)->fx - 1u];
+            const char *nm = PFX_NAME[pfx_key(r, pfx_active(r)->fx)];
             if (n++ && text_w(&FONT_B, fx) + text_w(&FONT_B, nm) > 120) {
                 text_cat(fx, "+");
                 break;
@@ -447,14 +447,14 @@ static void def_row(int32_t y, int sel, const char *a, const char *b, uint16_t b
 static void look_now(look_t *l, uint32_t now)
 {
     const volatile pfx_t *c = pfx_active(ROW_COLOR), *f = pfx_active(ROW_FILTER), *r = pfx_active(ROW_ROLL),
-                         *h = pfx_active(ROW_CHAOS);
+                         *h = pfx_active(ROW_CHAOS), *sp = pfx_active(ROW_SPACE);
     static uint32_t tape_from, sweep_from;
     memset(l, 0, sizeof *l);
     l->pix = c->fx == PK_LOFI ? 4 : 0;                                     /* LO-FI: fewer, bigger pixels, colours */
     l->crush = c->fx == PK_LOFI;
     l->drive = c->fx == PK_DRIVE || (c->fx == PK_COLOR && c->v[0] * NCOLOR_MODE / 128u == CM_TUBE);   /* DRIVE, TUBE:
                                                                                   * the hot colours */
-    l->throw_ = h->fx == PK_REVERSE || c->fx == PK_SPRING;                 /* REVERSE, SPRING: echoes sideways */
+    l->throw_ = h->fx == PK_REVERSE || sp->fx == PK_SPRING;                 /* REVERSE, SPRING: echoes sideways */
     l->dark = f->fx == PK_LP || (f->fx == PK_SWEEP && f->v[1] < 64u);      /* LP: darker, every other row */
     l->outline = f->fx == PK_HP || (f->fx == PK_SWEEP && f->v[1] >= 64u);  /* HP: the outlines only */
     if (f->fx == PK_SWEEP) {
@@ -465,9 +465,9 @@ static void look_now(look_t *l, uint32_t now)
         sweep_from = 0;
     }
     l->freeze = (r->fx == PK_STUTTER) && ((now / 66u) & 1u);             /* STUTTER: the frame sticks */
-    l->roll = r->fx == PK_ROLL || r->fx == PK_ROLL3 || r->fx == PK_SOFTROLL;   /* the rolls: the middle band repeated */
-    l->shuffle = h->fx == PK_SCATTER;                                      /* SCATTER: tiles swapped */
-    l->feedback = h->fx == PK_ECHO || f->fx == PK_RESO;                    /* ECHO, RESONATOR: the picture under itself */
+    l->roll = r->fx == PK_ROLL || r->fx == PK_SOFTROLL;                    /* the rolls: the middle band repeated */
+    l->shuffle = h->fx == PK_SCATTER || r->fx == PK_SHUFFLE;               /* SCATTER, SHUFFLE: tiles swapped */
+    l->feedback = sp->fx == PK_ECHO || f->fx == PK_RESO;                    /* ECHO, RESONATOR: the picture under itself */
     if (h->fx == PK_TAPESTOP) {                                            /* TAPE STOP: it sags and darkens */
         if (!tape_from)
             tape_from = now;

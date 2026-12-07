@@ -242,8 +242,8 @@ static uint32_t ser_project(void)      /* the project into blob (after the head'
         n = put(n, tag, 2);
         n = put(n, song.lfo_dir, sizeof song.lfo_dir);
     }
-    {                                  /* the Performance FX set its steps are of (0.43: 2, 0.44: 3) */
-        static const uint8_t tag[3] = {'F', 'X', 3};
+    {                                  /* the Performance FX set its steps are of (0.43: 2, 0.44: 3, 0.45: 4) */
+        static const uint8_t tag[3] = {'F', 'X', 4};
         n = put(n, tag, 3);
     }
     return n;
@@ -265,7 +265,7 @@ static void pfx_old_set(void)
             uint32_t j;
             /* CHAOS: SHUFFLE, FEEDBACK, TAPE STOP, WARBLE */
             if (he == 2u)
-                h->fx = (uint8_t)(PK_ECHO | hm);
+                h->fx = (uint8_t)(4u | hm);
             else if (he == 4u) {
                 if (!ce) {
                     *c = *h;
@@ -278,29 +278,29 @@ static void pfx_old_set(void)
             }
             /* COLOR: LO-RATE, DRIVE, CRUSH, THROW */
             if (ce == 3u)
-                c->fx = (uint8_t)(PK_LOFI | cm);
+                c->fx = (uint8_t)(1u | cm);
             else if (ce == 4u) {
                 if (!he) {
-                    h->fx = (uint8_t)(PK_ECHO | cm);
+                    h->fx = (uint8_t)(4u | cm);
                     for (j = 0; j < 4u; j++)
                         h->v[j] = MID[j];
-                    he = PK_ECHO;
+                    he = 4u;
                 }
                 c->fx = 0;
             }
             /* FILTER: LP, LP SWEEP, HP, HP SWEEP */
             if (fe == 2u || fe == 4u) {
-                f->fx = (uint8_t)(PK_SWEEP | fm);
+                f->fx = (uint8_t)(3u | fm);
                 f->v[1] = fe == 2u ? 0u : 64u;   /* (MODE: LP CLOSE, HP RISE) */
             } else if (fe == 3u)
-                f->fx = (uint8_t)(PK_HP | fm);
+                f->fx = (uint8_t)(2u | fm);
             /* ROLL: ROLL, ROLL 3, REPEAT 8, ECHO */
             if (re == 3u) {
                 r->fx = (uint8_t)(3u | rm);   /* (0.43's STUTTER) */
                 r->v[0] = 0;                     /* (1/8) */
             } else if (re == 4u) {
                 if (!he) {
-                    h->fx = (uint8_t)(PK_ECHO | rm);
+                    h->fx = (uint8_t)(4u | rm);
                     for (j = 0; j < 4u; j++)
                         h->v[j] = MID[j];
                 }
@@ -309,6 +309,7 @@ static void pfx_old_set(void)
         }
 }
 
+/* (the numbers here are the sets' own then, not today's PK_ names) */
 /* a project from 0.43 (or brought up to it): its recorded Performance FX to the 0.44 set. COLOR: TAPE to COLOR
  * (CASSETTE, its AGE the AMOUNT), ISOLATOR gone; ROLL: STUTTER to its new place, REVERSE to CHAOS where that row is
  * free on the step (else it goes); CHAOS: SHUFFLE gone */
@@ -323,7 +324,7 @@ static void pfx_43_set(void)
             if (ce == 3u)              /* ISOLATOR */
                 c->fx = 0;
             else if (ce == 4u) {       /* TAPE */
-                c->fx = (uint8_t)(PK_COLOR | (c->fx & FX_MUTE));
+                c->fx = (uint8_t)(3u | (c->fx & FX_MUTE));
                 c->v[0] = 10;          /* (CASSETTE) */
             }
             if (he == 1u) {            /* SHUFFLE */
@@ -331,14 +332,44 @@ static void pfx_43_set(void)
                 he = 0;
             }
             if (re == 3u)              /* STUTTER */
-                r->fx = (uint8_t)(PK_STUTTER | (r->fx & FX_MUTE));
+                r->fx = (uint8_t)(4u | (r->fx & FX_MUTE));
             else if (re == 4u) {       /* REVERSE */
                 if (!he) {
                     *h = *r;
-                    h->fx = (uint8_t)(PK_REVERSE | (r->fx & FX_MUTE));
+                    h->fx = (uint8_t)(1u | (r->fx & FX_MUTE));
                 }
                 r->fx = 0;
             }
+        }
+}
+
+/* a project from 0.44 (or brought up to it): to the 0.45 set, five rows. COLOR's SPRING and CHAOS's ECHO to SPACE
+ * (ECHO first where both are on a step); ROLL: SOFT ROLL, ROLL, SHUFFLE, STUTTER now (ROLL 3 to ROLL) */
+static void pfx_44_set(void)
+{
+    uint32_t p, s;
+    for (p = 0; p < NPAT; p++)
+        for (s = 0; s < NSTEP; s++) {
+            fxstep_t *c = &song.pat[p].fx[s][ROW_COLOR], *r = &song.pat[p].fx[s][ROW_ROLL];
+            fxstep_t *h = &song.pat[p].fx[s][ROW_CHAOS], *sp = &song.pat[p].fx[s][ROW_SPACE];
+            uint8_t ce = c->fx & 0x7Fu, re = r->fx & 0x7Fu, he = h->fx & 0x7Fu;
+            sp->fx = 0;
+            if (he == 4u) {            /* ECHO */
+                *sp = *h;
+                sp->fx = (uint8_t)(PK_ECHO | (h->fx & FX_MUTE));
+                h->fx = 0;
+            }
+            if (ce == 4u) {            /* SPRING */
+                if (!sp->fx) {
+                    *sp = *c;
+                    sp->fx = (uint8_t)(PK_SPRING | (c->fx & FX_MUTE));
+                }
+                c->fx = 0;
+            }
+            if (re == 1u || re == 2u)  /* ROLL, ROLL 3 */
+                r->fx = (uint8_t)(PK_ROLL | (r->fx & FX_MUTE));
+            else if (re == 3u)         /* SOFT ROLL */
+                r->fx = (uint8_t)(PK_SOFTROLL | (r->fx & FX_MUTE));
         }
 }
 
@@ -492,6 +523,8 @@ static int de_project(const uint8_t *d, uint32_t len, uint32_t ver, uint32_t pac
             pfx_old_set();             /* (before 0.43: its recorded effects to the 0.43 set's nearest) */
         if (set < 3u)
             pfx_43_set();              /* (before 0.44: on to the 0.44 set) */
+        if (set < 4u)
+            pfx_44_set();              /* (before 0.45: five rows) */
     }
 #undef GET
     if (ver < 4u)                      /* ... and its LFOs */
