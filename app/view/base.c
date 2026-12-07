@@ -6,8 +6,8 @@
 #define INST_CODE(i) drum_inst_code(i)   /* each slot's two letters: its instrument's (sound/types.h) */
 static const char *const INST_SHORT[NINST] = {"KCK", "808", "TOM", "CLP", "SNR", "CH", "OH", "CYM", "LOF", "RSR",
                                               "BAS"};
-static const char *const PFX_NAME[16] = {"LO-FI", "DRIVE", "ISOLATOR", "TAPE", "LP", "HP", "SWEEP", "RESONATOR",
-                                         "ROLL", "ROLL 3", "STUTTER", "REVERSE", "SHUFFLE", "SCATTER", "TAPE STOP",
+static const char *const PFX_NAME[16] = {"LO-FI", "DRIVE", "COLOR", "SPRING", "LP", "HP", "SWEEP", "RESONATOR",
+                                         "ROLL", "ROLL 3", "SOFT ROLL", "STUTTER", "REVERSE", "SCATTER", "TAPE STOP",
                                          "ECHO"};
 
 /* ------------------------------------------------------------- values --- */
@@ -452,8 +452,9 @@ static void look_now(look_t *l, uint32_t now)
     memset(l, 0, sizeof *l);
     l->pix = c->fx == PK_LOFI ? 4 : 0;                                     /* LO-FI: fewer, bigger pixels, colours */
     l->crush = c->fx == PK_LOFI;
-    l->drive = c->fx == PK_DRIVE || c->fx == PK_ISO;                       /* DRIVE, ISOLATOR: the hot colours */
-    l->throw_ = r->fx == PK_REVERSE;                                       /* REVERSE: echoes sideways */
+    l->drive = c->fx == PK_DRIVE || (c->fx == PK_COLOR && c->v[0] * NCOLOR_MODE / 128u == CM_TUBE);   /* DRIVE, TUBE:
+                                                                                  * the hot colours */
+    l->throw_ = h->fx == PK_REVERSE || c->fx == PK_SPRING;                 /* REVERSE, SPRING: echoes sideways */
     l->dark = f->fx == PK_LP || (f->fx == PK_SWEEP && f->v[1] < 64u);      /* LP: darker, every other row */
     l->outline = f->fx == PK_HP || (f->fx == PK_SWEEP && f->v[1] >= 64u);  /* HP: the outlines only */
     if (f->fx == PK_SWEEP) {
@@ -464,8 +465,8 @@ static void look_now(look_t *l, uint32_t now)
         sweep_from = 0;
     }
     l->freeze = (r->fx == PK_STUTTER) && ((now / 66u) & 1u);             /* STUTTER: the frame sticks */
-    l->roll = r->fx == PK_ROLL || r->fx == PK_ROLL3;                       /* ROLL: the middle band repeated */
-    l->shuffle = h->fx == PK_SHUFFLE || h->fx == PK_SCATTER;               /* SHUFFLE, SCATTER: tiles swapped */
+    l->roll = r->fx == PK_ROLL || r->fx == PK_ROLL3 || r->fx == PK_SOFTROLL;   /* the rolls: the middle band repeated */
+    l->shuffle = h->fx == PK_SCATTER;                                      /* SCATTER: tiles swapped */
     l->feedback = h->fx == PK_ECHO || f->fx == PK_RESO;                    /* ECHO, RESONATOR: the picture under itself */
     if (h->fx == PK_TAPESTOP) {                                            /* TAPE STOP: it sags and darkens */
         if (!tape_from)
@@ -474,7 +475,7 @@ static void look_now(look_t *l, uint32_t now)
     } else {
         tape_from = 0;
     }
-    l->wob = c->fx == PK_TAPE ? 5.0f : 0.0f;                               /* TAPE: the rows swayed */
+    l->wob = c->fx == PK_COLOR ? 5.0f : 0.0f;                              /* COLOR: the rows swayed */
 }
 
 /* the FX on the band just drawn (the canvas: rows y0 .. y0+h-1 of the screen), before it is sent: each one the FM-1
@@ -513,7 +514,7 @@ static void look_post(const look_t *l, int32_t y0, int32_t h, uint32_t now)
                     memcpy(&cv_px[(uint32_t)(dy + (int32_t)y) * w], &cv_px[(src + y) * w], w * 2u);
         }
     }
-    if (l->shuffle) {                                      /* SHUFFLE: four columns of tiles, swapped, a new order a step */
+    if (l->shuffle) {                                      /* SCATTER: four columns of tiles, swapped, a new order a step */
         uint32_t seed = play.step * 2654435761u + 7u, ord[4] = {0, 1, 2, 3}, k;
         for (k = 3; k > 0; k--) {
             uint32_t j = rnd_next(&seed) % (k + 1u), t = ord[k];

@@ -6,11 +6,11 @@
 
 static const char *const PAGE_NAME[NPAGE + 1] = {"ENGINE", "ENV", "FX", "STEP EDIT"};
 static const char *const PFX_KNOB[16][4] = {
-    {"AMOUNT", "TONE", "", ""}, {"DEPTH", "TONE", "", ""}, {"BAND", "DEPTH", "", ""}, {"WOW", "AGE", "", ""},
-    {"CUTOFF", "RESO", "", ""}, {"CUTOFF", "RESO", "", ""}, {"SPEED", "MODE", "", ""}, {"NOTE", "DECAY", "", ""},
-    {"RATE", "VEL RMP", "PITCH RMP", "ACCEL"}, {"RATE", "VEL RMP", "PITCH RMP", "ACCEL"}, {"LENGTH", "", "", ""},
-    {"LENGTH", "", "", ""}, {"AMOUNT", "", "", ""}, {"SIZE", "AMOUNT", "", ""}, {"SPEED", "", "", ""},
-    {"TIME", "DECAY", "", ""}};
+    {"AMOUNT", "TONE", "", ""}, {"DEPTH", "TONE", "", ""}, {"MODE", "AMOUNT", "", ""}, {"AMOUNT", "DECAY", "", ""},
+    {"CUTOFF", "RESO", "", ""}, {"CUTOFF", "RESO", "", ""}, {"SPEED", "MODE", "RESO", ""}, {"NOTE", "DECAY", "", ""},
+    {"RATE", "VEL RMP", "PITCH RMP", "ACCEL"}, {"RATE", "VEL RMP", "PITCH RMP", "ACCEL"},
+    {"RATE", "DECAY", "PITCH", "LOOSE"}, {"LENGTH", "", "", ""},
+    {"LENGTH", "", "", ""}, {"SIZE", "AMOUNT", "", ""}, {"SPEED", "", "", ""}, {"TIME", "DECAY", "", ""}};
 static const char *const GLO_NAME[NGLO] = {"DELAY", "REVERB", "LO-FI", "COMP / DRIVE", "SIDECHAIN", "MIX", "DRIVE"};
 static const char *const GLO_KNOB[NGLO][4] = {{"TIME", "FEEDBK", "TONE", "WOW"}, {"SIZE", "DECAY", "DAMP", "PRE"},
                                               {"BITS", "RATE", "WOW", "HISS"}, {"AMOUNT", "RELEASE", "DRIVE", "OUTPUT"},
@@ -943,9 +943,18 @@ static void draw_pfx(void)
             else if (k == 1u && key == 6u) {                  /* its MODE */
                 static const char *const MD[4] = {"LP CLOSE", "LP OPEN", "HP RISE", "HP FALL"};
                 note = MD[v >> 5];
-            } else if (k == 0u && key == 2u) {                /* ISOLATOR's BAND */
-                static const char *const BD[3] = {"LOW", "MID", "HIGH"};
-                note = BD[v < 43u ? 0 : v < 86u ? 1 : 2];
+            } else if (k == 0u && key == 2u) {                /* COLOR's MODE */
+                static const char *const CM[NCOLOR_MODE] = {"CASSETTE", "FLUTTER", "TUBE", "VINYL", "RADIO"};
+                note = CM[v * NCOLOR_MODE / 128u];
+            } else if (k == 0u && key == 8u) {                /* ROLL's RATE */
+                static const char *const RR[5] = {"1/32", "1/48", "1/64", "1/96", "1/128"};
+                note = RR[v * 5u / 128u];
+            } else if (k == 0u && key == 9u) {                /* ROLL 3's RATE */
+                static const char *const R3[4] = {"1/8T", "1/16T", "1/32T", "1/64T"};
+                note = R3[v * 4u / 128u];
+            } else if (k == 0u && key == 10u) {               /* SOFT ROLL's RATE */
+                static const char *const RS[4] = {"1/8", "1/8T", "1/16", "1/16T"};
+                note = RS[v * 4u / 128u];
             } else if (k == 0u && key == 7u) {                /* RESONATOR's NOTE: C2 .. C6 */
                 static const char *const NN[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
                 uint32_t nn = v * 49u / 128u;
@@ -957,10 +966,10 @@ static void draw_pfx(void)
                 continue;
             } else if (k == 0u && key == 14u)                 /* TAPE STOP: 1 bar .. 1/16 */
                 note = NOTE[1u + v * 5u / 128u];
-            else if (k == 0u && key == 10u) {                 /* STUTTER's LENGTH: 1/8 .. 1/64 */
+            else if (k == 0u && key == 11u) {                 /* STUTTER's LENGTH: 1/8 .. 1/64 */
                 static const char *const R8[4] = {"1/8", "1/16", "1/32", "1/64"};
                 note = R8[v * 4u / 128u];
-            } else if (k == 0u && key == 11u) {               /* REVERSE's LENGTH */
+            } else if (k == 0u && key == 12u) {               /* REVERSE's LENGTH */
                 static const char *const RV[3] = {"1/16", "1/8", "1/4"};
                 note = RV[v * 3u / 128u];
             } else if (k == 0u && key == 13u) {               /* SCATTER's SIZE */

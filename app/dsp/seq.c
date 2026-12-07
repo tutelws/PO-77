@@ -21,14 +21,17 @@ typedef struct {
     float wait;                        /* samples to the next */
     float every, vel, semis;
     float vel_step, semis_step, accel; /* the Performance roll's ramps (CyDrums Dash) */
+    float vmul, loose;                 /* SOFT ROLL: each hit this much of the one before; its hits this loose */
+    uint8_t cyc;                       /* steps its cycle still runs over (a roll slower than the step: 1/8, 1/8T,
+                                        * 1/16T: it is not started again on them) */
 } roll_t;
 static roll_t rolls[NINST];
 static uint16_t last_mask;             /* the instruments that hit last (on the last step with hits): a roll on an
                                         * empty step rolls them */
 static uint16_t last_key = 0xFFFFu;    /* (that step: pattern << 4 | step) */
-static uint8_t src_step;               /* SHUFFLE: the step whose hits play now */
 static uint32_t rnd = 0x13579BDu;
 static float ramp_vel, ramp_semis;     /* the roll's ramps, from the moment it is held */
+static float soft_g = 1.0f;            /* SOFT ROLL: its cycles' first hits (the first one full, then settled) */
 static uint8_t roll_was;
 static void load_step_fx(void);
 
@@ -441,21 +444,55 @@ static void fire(uint32_t pat, uint32_t step, uint32_t inst, float len)
         rolls[inst].semis = (float)n->pitch;
         rolls[inst].vel_step = rolls[inst].semis_step = 0.0f;
         rolls[inst].accel = 1.0f;
+        rolls[inst].vmul = 1.0f;
+        rolls[inst].loose = 0.0f;
     } else {
         rolls[inst].left = 0;
     }
 }
 
-/* the Performance roll on an instrument from the step's start: RATE hits a step, the ramps carry on while held */
-static void perf_roll(uint32_t inst, float vel, float semis, float len)
+/* the Performance roll on an instrument from the step's start. ROLL: 1/32 .. 1/128 (RATE), the ramps (VELOCITY,
+ * PITCH, ACCEL) carry on while held; ROLL 3: the same in triplets, 1/8T .. 1/64T; SOFT ROLL (0.44, the chilled one):
+ * 1/8, 1/8T, 1/16, 1/16T, each hit of a cycle softer than the one before (DECAY), a PITCH drift, the hits LOOSE. Returns the steps its cycle covers (a slower roll is started again only when its cycle is done) */
+static uint32_t perf_roll(uint32_t inst, float vel, float semis, float len)
 {
     const volatile pfx_t *r = pfx_active(ROW_ROLL);
-    static const uint8_t RATE[5] = {2, 3, 4, 6, 8}, RATE3[3] = {3, 6, 12};
-    uint32_t cnt = r->fx == PK_ROLL3 ? RATE3[r->v[0] * 3u / 128u] : RATE[r->v[0] * 5u / 128u];
+    static const uint8_t RATE[5] = {2, 3, 4, 6, 8};                  /* hits a step: 1/32, 1/48, 1/64, 1/96, 1/128 */
+    static const uint8_t R3N[4] = {3, 3, 3, 6}, R3C[4] = {4, 2, 1, 1};   /* 1/8T, 1/16T, 1/32T, 1/64T: hits a cycle,
+                                                                         * steps a cycle */
+    static const uint8_t RSN[4] = {1, 3, 1, 3}, RSC[4] = {2, 4, 1, 2};   /* SOFT: 1/8, 1/8T, 1/16, 1/16T */
+    uint32_t cnt, cyc = 1;
     roll_t *q = &rolls[inst];
+    if (r->fx == PK_ROLL3) {
+        uint32_t i = r->v[0] * 4u / 128u;
+        cnt = R3N[i];
+        cyc = R3C[i];
+    } else if (r->fx == PK_SOFTROLL) {
+        uint32_t i = r->v[0] * 4u / 128u;
+        cnt = RSN[i];
+        cyc = RSC[i];
+    } else {
+        cnt = RATE[r->v[0] * 5u / 128u];
+    }
     q->left = (uint8_t)(cnt - 1u);
-    q->every = len / (float)cnt;
+    q->every = len * (float)cyc / (float)cnt;
     q->wait = q->every;
+    q->cyc = (uint8_t)(cyc - 1u);
+    if (r->fx == PK_SOFTROLL) {        /* DECAY: each hit 0.93 .. 0.5 of the one before; PITCH: down .. up a hit
+                                        * (the middle: none); LOOSE: up to a fifth of the gap early or late */
+        float d = 0.93f - 0.43f * (float)r->v[1] / 127.0f;
+        q->vmul = d;
+        q->vel_step = 0.0f;
+        q->semis_step = ((float)r->v[2] - 64.0f) * (0.35f / 64.0f);
+        q->accel = 1.0f;
+        q->loose = (float)r->v[3] / 127.0f * 0.2f;
+        q->vel = vel * soft_g;
+        q->semis = semis + ramp_semis;
+        ramp_semis = fm_clampf(ramp_semis + q->semis_step * (float)cnt, -12.0f, 12.0f);
+        return cyc;
+    }
+    q->vmul = 1.0f;
+    q->loose = 0.0f;
     q->vel_step = ((float)r->v[1] - 64.0f) * (0.12f / 64.0f);     /* VELOCITY RAMP: fading in or out */
     q->semis_step = ((float)r->v[2] - 64.0f) * (0.5f / 64.0f);     /* PITCH RAMP: falling or rising */
     q->accel = 1.0f + ((float)r->v[3] - 64.0f) * (0.08f / 64.0f);  /* ACCEL: hits closing up or opening */
@@ -463,6 +500,7 @@ static void perf_roll(uint32_t inst, float vel, float semis, float len)
     q->semis = semis + ramp_semis;
     ramp_vel = fm_clampf(ramp_vel + q->vel_step * (float)cnt, -1.0f, 1.0f);   /* (bounded: a long hold, or a roll */
     ramp_semis = fm_clampf(ramp_semis + q->semis_step * (float)cnt, -24.0f, 24.0f);   /* recorded on every step) */
+    return cyc;
 }
 
 static void load_step_fx(void)         /* the playing step's recorded Performance FX */
@@ -479,19 +517,13 @@ static void load_step_fx(void)         /* the playing step's recorded Performanc
             pfx_step[r].fx = 0;
         }
     }
-    src_step = play.step;
-    if (pfx_active(ROW_CHAOS)->fx == PK_SHUFFLE) {   /* SHUFFLE: now and then another step's hits */
-        rnd = rnd * 1664525u + 1013904223u;
-        if ((rnd >> 25) < pfx_active(ROW_CHAOS)->v[0])
-            src_step = (uint8_t)((rnd >> 8) % NSTEP);
-    }
 }
 
 /* the hits whose time falls in [from, from + n) of the playing step: the step's own (micro >= 0) and the next
  * step's early ones (micro < 0) */
 static void fire_window(float from, float n, float len)
 {
-    uint32_t s = src_step, p = play.pat, i, ns = play.step + 1u, np = p, rolling;
+    uint32_t s = play.step, p = play.pat, i, ns = play.step + 1u, np = p, rolling;
     float nlen;
     const volatile pfx_t *r = pfx_active(ROW_ROLL);
     if (ns >= NSTEP) {
@@ -513,12 +545,15 @@ static void fire_window(float from, float n, float len)
             }
         }
     }
-    rolling = r->fx == PK_ROLL || r->fx == PK_ROLL3;
+    rolling = r->fx == PK_ROLL || r->fx == PK_ROLL3 || r->fx == PK_SOFTROLL;
     if (from == 0.0f && play.step == 0u && !pfx_on[ROW_ROLL].fx)
         roll_was = 0;                  /* (a recorded roll's ramps start again with each pass: they never run away) */
     if (rolling != roll_was) {
         roll_was = (uint8_t)rolling;
         ramp_vel = ramp_semis = 0.0f;
+        soft_g = 1.0f;
+        for (i = 0; i < NINST; i++)
+            rolls[i].cyc = 0;
     }
     if (from == 0.0f && rolling) {     /* the step's start: the rolled ones */
         uint16_t m = 0;
@@ -528,23 +563,34 @@ static void fire_window(float from, float n, float len)
         if (!m)
             m = last_mask;
         m &= (uint16_t)~song.pat[p].mute;
-        for (i = 0; i < NINST; i++)
-            if (m >> i & 1u) {
-                const step_t *a = &song.pat[p].n[s][i];
-                float vel = (float)((a->flags & N_ON) && a->vel ? a->vel : drum_in_vel[i]) * (1.0f / 127.0f);
-                float semis = (a->flags & N_ON) ? (float)a->pitch : 0.0f;
-                drum_lock_mask[i] = 0;
-                drum_trigger(i, fm_clampf(vel + ramp_vel, 0.05f, 1.0f), semis + ramp_semis);
-                perf_roll(i, vel, semis, len);
-            }
+        {
+            uint16_t busy = 0;         /* (a slow roll's cycle still running: not started again) */
+            int soft = r->fx == PK_SOFTROLL, any = 0;
+            for (i = 0; i < NINST; i++)
+                if (rolls[i].cyc) {
+                    busy |= (uint16_t)(1u << i);
+                    rolls[i].cyc--;
+                }
+            for (i = 0; i < NINST; i++)
+                if ((m >> i & 1u) && !(busy >> i & 1u)) {
+                    const step_t *a = &song.pat[p].n[s][i];
+                    float vel = (float)((a->flags & N_ON) && a->vel ? a->vel : drum_in_vel[i]) * (1.0f / 127.0f);
+                    float semis = (a->flags & N_ON) ? (float)a->pitch : 0.0f;
+                    float v0 = soft ? vel * soft_g : vel + ramp_vel;
+                    drum_lock_mask[i] = 0;
+                    drum_trigger(i, fm_clampf(v0, 0.05f, 1.0f), semis + ramp_semis);
+                    perf_roll(i, vel, semis, len);
+                    any = 1;
+                }
+            if (soft && any)           /* (from the second cycle on, a little softer: the roll settles back) */
+                soft_g = 0.8f;
+        }
         return;
     }
     for (i = 0; i < NINST; i++) {
         const step_t *a = &song.pat[p].n[s][i], *b = &song.pat[np].n[ns][i];
         if ((a->flags & N_ON) && a->micro >= 0) {
             float t = (float)a->micro * len * (1.0f / 100.0f);
-            if (s != play.step)        /* a shuffled step plays on the beat */
-                t = 0.0f;
             if (t >= from && t < from + n)
                 fire(p, s, i, len);
         }
@@ -605,12 +651,16 @@ void seq_block(uint32_t frames)
             continue;
         r->wait -= left;
         if (r->wait <= 0.0f) {
-            r->vel += r->vel_step;
+            r->vel = r->vel * r->vmul + r->vel_step;
             r->semis += r->semis_step;
             drum_trigger(i, fm_clampf(r->vel, 0.05f, 1.0f), r->semis);
             r->left--;
             r->every *= r->accel;
             r->wait += r->every;
+            if (r->loose > 0.0f) {     /* (SOFT ROLL: the next a little early or late) */
+                rnd = rnd * 1664525u + 1013904223u;
+                r->wait += r->every * r->loose * ((float)(int32_t)rnd * (1.0f / 2147483648.0f));
+            }
         }
     }
     if (seq_count_left && !play.playing) {   /* the count-in: its clicks, then the play from the start */

@@ -1,6 +1,6 @@
 # FM-1 Drum Firmware spec — Block 3: Performance FX
 
-Status: agreed 2026-11-26.
+Status: agreed 2026-11-26; the 0.44 set agreed 2026-12-07.
 
 ## 3.1 Controls
 - While playing: hold EDIT + a white key — the effect sounds while the key is held.
@@ -16,35 +16,37 @@ Status: agreed 2026-11-26.
 - One effect a block a step: recording another in the block replaces it. With REC on, a white key deletes the chosen block's effect from the step as it is let go (UNDO brings it back; quick taps that overlap each count, 0.42.3). Without REC (0.42.7), a white key opens the step's effect of the chosen block: its name and four knobs, K1–K4 change them (a stroke one UNDO); the same step or OCT+ closes it, another block too. A live effect held on this screen opens nothing over it (the header names it). A step held and EDIT tapped there, or EDIT held and a step tapped, never opens STEP EDIT and does not leave the screen (0.43); EDIT tapped alone goes back. ALGORITHM mutes the whole block in this pattern (grey; nothing of it plays), or unmutes it. The white keys' lights show the chosen block's steps.
 - No per-step mute any more (0.18): a step's effect is there or deleted; a whole block is muted or not. A step muted in an earlier version is dropped when the project loads (it was silent).
 
-## 3.3 Effects (white keys) — the 0.43 set
-Taken from the PO-12, the SP-404's MFX and the MPC's pad FX: the best of each. K1 is always the main amount; at the knobs' defaults every effect is musical as it is; all are about as loud as the dry mix and start and end without a click.
+## 3.3 Effects (white keys) — the 0.44 set
+Taken from the PO-12, the SP-404's MFX and the MPC Sample's pad FX: the best of each, tuned against a recording of the PO-12's punch-ins (2026-12-05). K1 is always the main amount; at the knobs' defaults every effect is plainly heard on any beat; they start and end without a click.
 
 | # | Row | Effect | Knobs (while held) |
 |---|---|---|---|
 | 1 | Colour | LO-FI | amount (sample rate and bits down together), tone (a low-pass after it) |
-| 2 | Colour | DRIVE | depth, tone (as loud as it went in, a little lopsided, TONE a low-pass after it) |
-| 3 | Colour | ISOLATOR | band (LOW / MID / HIGH, default LOW), depth (the middle: that band gone) — a DJ mixer's kill |
-| 4 | Colour | TAPE | wow (a slow and a fast sway), age (darker, saturated, with hiss) |
-| 5 | Filters | LP | cutoff, resonance |
+| 2 | Colour | DRIVE | depth (+6 … +40 dB into a clip; the middle ~+31, as the PO-12's: the tails come up 15–25 dB, the hits stay a little louder than they were — the beat a wall), tone. Lopsided: a thump in the lows (the DC taken away) |
+| 3 | Colour | COLOR | mode (CASSETTE, FLUTTER, TUBE, VINYL, RADIO; default CASSETTE), amount — old gear, after the MPC Sample's COLOR. CASSETTE: sways, duller, a bump in the lows, saturated, hiss; FLUTTER: a quick uneven wobble of the pitch; TUBE: lopsided warmth, fat lows; VINYL: thin lows, soft highs, crackle and pops, rumble; RADIO: a small speaker, a narrow band, driven |
+| 4 | Colour | SPRING | amount, decay — a spring tank (two springs, crossed; the chirp of a spring: the highs back first, the lows drip after them). Rings on after it is let go until it has died away |
+| 5 | Filters | LP | cutoff, resonance (0.44: the middle already rings) |
 | 6 | Filters | HP | cutoff, resonance |
-| 7 | Filters | SWEEP | speed (a cycle of 2 bars … 1/8, locked to the bar), mode (LP CLOSE, LP OPEN, HP RISE, HP FALL; default LP CLOSE) |
+| 7 | Filters | SWEEP | speed (a cycle of 2 bars … 1/8, locked to the bar), mode (LP CLOSE, LP OPEN, HP RISE, HP FALL; default LP CLOSE), resonance (0.44: the middle rings plainly) |
 | 8 | Filters | RESONATOR | note (C2 … C6), decay — the mix rings a tuned comb |
-| 9 | Rolls | ROLL | rate (1/16–1/64), velocity ramp, pitch ramp, accel |
-| 10 | Rolls | ROLL 3 | the same, in triplets |
-| 11 | Rolls | STUTTER | length (1/8 … 1/64, default 1/16): catches that much from where it starts, then loops it |
-| 12 | Rolls | REVERSE | length (1/16, 1/8, 1/4): what just played, backwards, again and again |
-| 13 | Chaos | SHUFFLE | amount |
+| 9 | Rolls | ROLL | rate (1/32, 1/48, 1/64, 1/96, 1/128; default 1/32), velocity ramp, pitch ramp, accel |
+| 10 | Rolls | ROLL 3 | the same in triplets: 1/8T, 1/16T, 1/32T, 1/64T (default 1/16T) |
+| 11 | Rolls | SOFT ROLL | rate (1/8, 1/8T, 1/16, 1/16T; default 1/8T), decay (each hit of a cycle softer than the one before; default ~3/4), pitch (each hit down or up; the middle none), loose (the hits a little early or late; default a little) — the chilled roll: slow, falling away, never a machine gun. From its second cycle on its first hits are a little softer |
+| 12 | Rolls | STUTTER | length (1/8 … 1/64, default 1/16): catches that much from where it starts, then loops it |
+| 13 | Chaos | REVERSE | length (1/16, 1/8, 1/4): what just played, backwards, again and again |
 | 14 | Chaos | SCATTER | size (1/16, 1/32, 1/64), amount: slices swapped for others of the last beat, one in four backwards |
 | 15 | Chaos | TAPE STOP | stopping time (1 bar … 1/16, in time) |
-| 16 | Chaos | ECHO | time (1/32, 1/16, 1/8, 1/4; default 1/8), decay — the PO-12's delay: the moment just before it starts is repeated at once, again and again on top, each repeat quieter, darker, more driven and fewer bits; on after it is let go until it has died away |
+| 16 | Chaos | ECHO | time (1/32, 1/16, 1/8, 1/4; default 1/8), decay — the PO-12's delay, to be tapped: the moment just before it starts is repeated at once (the first repeat as loud as the moment), again and again on top, each repeat quieter, darker, more driven, fewer bits and a lower rate (it whistles); on after it is let go until it has died away. Tapped again while its tail still sounds, the new moment takes the tail in as it sounds then, and every repeat from there starts a generation further gone (up to 6; back to clean once the tail has died). What the other rows did (COLOR, FILTER, ROLL) is in the moment it catches, so its tail carries the effect of the step before |
 
-Projects from before 0.43 load with their recorded effects moved to the nearest new one: LO-RATE and CRUSH to LO-FI, LP / HP SWEEP to SWEEP (LP CLOSE / HP RISE), REPEAT 8 to STUTTER (1/8), FEEDBACK to ECHO; THROW, ROLL's ECHO and WARBLE to CHAOS's ECHO and COLOR's TAPE where that row is free on the step. Projects saved by 0.43 carry an 'F','X',2 mark.
+A slower roll (ROLL 3 at 1/8T or 1/16T, SOFT ROLL at 1/8, 1/8T, 1/16T) runs over more than one step: it is started again only when its cycle is done.
+
+Projects from 0.43 load with their recorded effects moved: TAPE to COLOR (CASSETTE, its AGE the amount); STUTTER to its new place; REVERSE to CHAOS where that row is free on the step (else it goes); ISOLATOR and SHUFFLE go. Projects from before 0.43 are first brought to the 0.43 set (LO-RATE and CRUSH to LO-FI, LP / HP SWEEP to SWEEP, REPEAT 8 to STUTTER (1/8), FEEDBACK to ECHO; THROW, ROLL's ECHO and WARBLE to ECHO and COLOR where the row is free). Projects saved by 0.44 carry an 'F','X',3 mark.
 
 ## 3.3b Sound
 - Every effect fades in and out over ~5 ms (the last one kept to fade out with): none starts or ends with a click.
 - The filters' cutoff glides (a sweep's saw jump is no click); a resonant peak is rounded, never a shriek; RESONATOR's ring is soft-clipped.
-- STUTTER, REVERSE, SCATTER and ECHO fade at their slices' ends; TAPE reads its line between samples (no zipper); TAPE STOP grows duller as it slows.
-- While an effect that bends time or tone is on (the filters, STUTTER, REVERSE, SCATTER, TAPE STOP, LO-FI, TAPE) the side folds to the middle.
+- STUTTER, REVERSE, SCATTER and ECHO fade at their slices' ends; COLOR reads its line between samples (no zipper); TAPE STOP grows duller as it slows.
+- While an effect that bends time or tone is on (the filters, STUTTER, REVERSE, SCATTER, TAPE STOP, LO-FI, COLOR) the side folds to the middle.
 
 ## 3.3a In time, and swung (0.33)
 - Every effect with a length or a rate follows the tempo **and the swing**: the sweep and TAPE STOP run on the song's steps (a swung step is longer or shorter, and they with it); ROLL fits its hits into the (swung) step; STUTTER, REVERSE, SCATTER and ECHO take their lengths from the tempo; the synced LFOs take their phase from the song's steps (swung too).
@@ -53,9 +55,9 @@ Projects from before 0.43 load with their recorded effects moved to the nearest 
 - Left free on purpose: the tape-like wobbles (DELAY's and LO-FI's WOW), the envelopes (COMP, SIDECHAIN release), the LFOs set to a free rate.
 
 ## 3.4 Rolls (CyDrums Dash style)
-- ROLL synthesizes the hits again (it does not repeat audio), so level and pitch change within the roll.
+- ROLL, ROLL 3 and SOFT ROLL synthesize the hits again (it does not repeat audio), so level and pitch change within the roll.
 - It retriggers the instruments that hit on the current step (on an empty step, those of the last step with hits — 0.42.3: before, every instrument that had hit since the start, so a long roll rolled them all, long cymbals included).
 - The ramps (velocity, pitch) are bounded (±1, ±24 semitones) and a recorded roll's start again with each pass of the pattern (0.42.3: a roll recorded on every step ran them away, pass after pass).
 - Held across several steps, the ramps carry on across them.
 - The roll in STEP EDIT (0–16) is the same set by hand; a roll recorded live is edited in STEP EDIT.
-- STUTTER, REVERSE and SCATTER share a 0.6 s audio buffer in RAM; ECHO keeps its own copy of its moment at half the rate.
+- STUTTER, REVERSE and SCATTER share a 0.6 s audio buffer in RAM; ECHO keeps its own copy of its moment at half the rate; SPRING has two lines of ~44 and ~53 ms and two short diffusers (~10 KB).

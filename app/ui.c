@@ -108,9 +108,14 @@ void app_init(void)
     for (uint32_t i = 0; i < 16u; i++)
         for (uint32_t j = 0; j < 4u; j++)
             ui.pfx_mem[i][j] = 64;
-    ui.pfx_mem[2][0] = 20;             /* (ISOLATOR: the lows taken out, as on a DJ mixer) */
+    ui.pfx_mem[2][0] = 10;             /* (COLOR: CASSETTE) */
     ui.pfx_mem[6][1] = 16;             /* (SWEEP: LP CLOSE) */
-    ui.pfx_mem[10][0] = 40;            /* (STUTTER: 1/16) */
+    ui.pfx_mem[8][0] = 20;             /* (ROLL: 1/32) */
+    ui.pfx_mem[9][0] = 40;             /* (ROLL 3: 1/16T) */
+    ui.pfx_mem[10][0] = 40;            /* (SOFT ROLL: 1/8T) */
+    ui.pfx_mem[10][1] = 50;            /* (... each hit ~3/4 of the one before) */
+    ui.pfx_mem[10][3] = 40;            /* (... a little loose) */
+    ui.pfx_mem[11][0] = 40;            /* (STUTTER: 1/16) */
     ui.pfx_key = -1;
     ui.kit_src = -1;
     st_init();
