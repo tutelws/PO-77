@@ -523,6 +523,34 @@ void drum_click(int accent, float level)
     click_amp = 0.45f * fm_clampf(level, 0.0f, 1.0f) * (accent ? 1.0f : 0.7f);
 }
 
+/* The Performance DRIVE (0.47.3), the PO-12's: done to each instrument on its own, so they never run into one
+ * another (no mush where they meet). Each one's level is followed (at once up, ~40 ms down) and its gain set to bring
+ * it to one level: the tails and the quiet hauled up into a wall (GAIN: how far, +6 .. +34 dB, the middle +20) while
+ * the hits keep their edge; then rounded by a soft clip (harder as GAIN grows), TONE a low-pass (the middle ~6 kHz, the
+ * top open), LEVEL out */
+#define PD_T 0.3f                      /* (the level each is brought to, inside) */
+#define PD_OUT 0.4f                    /* (... and out) */
+static float pd_env[NINST], pd_lp[NINST], pd_w, pd_w1;
+
+static void pdrv(uint32_t i, float *b, uint32_t n)
+{
+    float a = fx_pdrv_v[0], gmax = fm_exp2f((8.0f + 32.0f * a) * 0.16609640f), k = 0.6f + 1.4f * a;
+    float tc = 0.15f + 0.85f * fx_pdrv_v[1], out = fx_pdrv_v[2] * PD_OUT / fm_tanhf(k), e = pd_env[i], l = pd_lp[i];
+    float w = pd_w, dw = (pd_w1 - pd_w) / (float)n;
+    uint32_t j;
+    for (j = 0; j < n; j++, w += dw) {
+        float x = b[j], ax = fm_fabsf(x), g, y;
+        e = ax > e ? ax : e * 0.99943f;
+        g = PD_T / fm_maxf(e, 1e-6f);
+        g = g < gmax ? g : gmax;
+        y = fm_tanhf(k * x * g * (1.0f / PD_T)) * out;
+        l += tc * (y - l);
+        b[j] = x + w * (l - x);
+    }
+    pd_env[i] = fm_flush(e);
+    pd_lp[i] = fm_flush(l);
+}
+
 void drum_render(int32_t *lr, uint32_t n, uint32_t master_q12)
 {
     float buf[CB], dry[CB], side[CB];
@@ -545,6 +573,7 @@ void drum_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                     ins[i].v.gate_s = (float)ins[i].v.t / SR;
             }
         seq_block(CB);                 /* the sequencer's hits in this block */
+        pd_w1 = fx_pdrv_wet;
         if ((done & 63u) == 0u)
             lfo_block(64);             /* the LFOs move every 64 samples */
         fx_bus_clear();
@@ -591,6 +620,8 @@ void drum_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                 }
                 buf[k] = x * 1.3f;
             }
+            if (pd_w > 0.0f || fx_pdrv_wet > 0.0f)
+                pdrv(i, buf, CB);
             s->ic1 = fm_flush(s->ic1);
             s->ic2 = fm_flush(s->ic2);
             if (!(s->ic1 == s->ic1 && s->ic2 == s->ic2 && s->ic1 < 1e6f && s->ic1 > -1e6f))
@@ -604,6 +635,7 @@ void drum_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         }
         {
             uint32_t pt0 = plat_ticks24();
+            pd_w = pd_w1;
             fx_rate = seq_step_rate();
             fx_swing1 = seq_swing_first();
             PLAT_FAR(fx_master)(dry, side, CB);  /* the global effects, the performance effects */

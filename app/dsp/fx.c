@@ -81,7 +81,8 @@ static float pk_steps[NPROW];          /* ... in steps of the song (swung): the 
 static uint8_t pk_was[NPROW], rep_started, rep_row;   /* (the buffer's use: STUTTER or REVERSE, 0 none; the row
                                         * that holds it: ROLL's STUTTER, CHAOS's REVERSE) */
 static uint32_t rep_rec;               /* samples caught so far */
-static float pk_fg = 0.07f, pk_fk = 1.6f, pk_wet[NPROW], pk_lc = 6.9f, pk_drv_lp, pk_drv_dc, pk_tape_lp;
+static float pk_fg = 0.07f, pk_fk = 1.6f, pk_wet[NPROW], pk_lc = 6.9f, pk_tape_lp;
+float fx_pdrv_wet, fx_pdrv_v[3];      /* the Performance DRIVE for drum.c: how much as the last block ended, its knobs */
 static pfx_t ef[NPROW];                /* each row's effect as last held (it fades out with it) */
 static uint32_t rep_len, rep_pos, rep_start;      /* STUTTER, REVERSE: the loop's length and where it plays */
 static float tape_pos, tape_speed;
@@ -497,19 +498,9 @@ PLAT_RAM_CODE __attribute__((flatten)) void fx_master(float *mix, float *side, u
                 }
                 lf_lp += (lf_hold - lf_lp) * (0.12f + 0.88f * u7(e->v[1]));
                 y = lf_lp;
-            } else if (e->fx == PK_DRIVE) {    /* GAIN: how hard into the clip, 0 .. +34 dB (0.47.1: heard all the way:
-                                                 * the level kept as it goes, so it is the grit that grows, from a warm
-                                                 * edge to the PO-12's wall; the middle ~+22 dB, a third less than
-                                                 * 0.44's); TONE a low-pass after it; LEVEL out, -12 .. +12 dB (the
-                                                 * middle as loud as it went in). Lopsided: a thump in the lows, the DC
-                                                 * taken away */
-                float a = u7(e->v[0]), pre = 1.0f + 48.0f * a * a, d, norm;
-                norm = 0.3f / (fm_tanhf(0.25f * pre + 0.25f) - fm_tanhf(0.25f));   /* (a 0.25 peak comes out ~0.3) */
-                d = (fm_tanhf(x * pre + 0.25f) - fm_tanhf(0.25f)) * norm * fm_exp2f(((float)e->v[2] - 64.0f) / 32.0f);
-                pk_drv_dc += (d - pk_drv_dc) * 0.0005f;
-                d -= pk_drv_dc;
-                pk_drv_lp += (d - pk_drv_lp) * (0.08f + 0.92f * u7(e->v[1]) * u7(e->v[1]));
-                y = pk_drv_lp;
+            } else if (e->fx == PK_DRIVE) {    /* (0.47.3: done to each instrument on its own, drum.c: the voices
+                                                 * never run into one another; here nothing) */
+                y = x;
             } else {                   /* COLOR (the MPC Sample's): MODE CASSETTE, FLUTTER, TUBE, VINYL, RADIO;
                                         * AMOUNT how much (the middle: plainly that machine) */
                 uint32_t mode = e->v[0] * NCOLOR_MODE / 128u;
@@ -815,6 +806,10 @@ PLAT_RAM_CODE __attribute__((flatten)) void fx_master(float *mix, float *side, u
     }
     if (sc_ph < 1.0f)                   /* RELEASE: 60 ms .. 1.5 s back to full */
         sc_ph = fm_minf(1.0f, sc_ph + (float)n / (rexp(0.06f, 1.5f, u7(glo_param[G_SC][1])) * SR));
+    fx_pdrv_wet = ef[ROW_COLOR].fx == PK_DRIVE ? pk_wet[ROW_COLOR] : 0.0f;
+    fx_pdrv_v[0] = u7(ef[ROW_COLOR].v[0]);
+    fx_pdrv_v[1] = u7(ef[ROW_COLOR].v[1]);
+    fx_pdrv_v[2] = fm_exp2f(((float)ef[ROW_COLOR].v[2] - 64.0f) / 32.0f);
     pk_s1 = fm_flush(pk_s1);
     pk_s2 = fm_flush(pk_s2);
     dly_lp = fm_flush(dly_lp);
