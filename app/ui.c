@@ -1918,7 +1918,7 @@ static void home_step_up(uint32_t s)   /* a step let go (HOME and SEQ alike): no
 }
 
 /* ---------------------------------------------------------- MIDI in (0.47) --- */
-/* Whatever comes in, on any port (the TRS jack, USB, Bluetooth), sorted by what it is, no menu: a clock is followed
+/* Whatever comes in, on any port (the TRS jack, USB), sorted by what it is, no menu: a clock is followed
  * (its tempo, Start, Stop, Continue from the Song Position), notes are played (a keyboard or pads). The two can come
  * together on one cable (merged). The clock: its tempo from the clocks' own times (plat_midi_in_t24, smoothed over
  * ~a beat), the play kept on its phase (6 clocks a step: a little faster or slower, never a jump); gone for 0.6 s,
