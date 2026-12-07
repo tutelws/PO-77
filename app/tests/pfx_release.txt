@@ -1,0 +1,23 @@
+# 0.47.2: a held punch-in let go in the first half of a step it had just reached leaves that step as it was (and the
+# sound stops at once); let go in the second half, the step stays; the hold's first step always stays
+wait 700
+tap PLAY
+tap REC
+wait 1010
+press EDIT
+key w3 down
+wait 215
+key w3 up
+release EDIT
+expect fxat8.1.0 0
+expect fxat10.1.0 1
+expect fxat11.1.0 0
+wait 300
+press EDIT
+key w3 down
+wait 280
+key w3 up
+release EDIT
+expect fxat13.1.0 1
+expect fxat14.1.0 1
+expect fxat15.1.0 1

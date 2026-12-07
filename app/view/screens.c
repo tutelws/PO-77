@@ -226,11 +226,18 @@ static void fx_band(int both)          /* the effects sounding, over the header 
         TH_DO(fxbar, 30, 24, l[1], 0);
 }
 
+static int fx_band_here(void)          /* (0.47.2: the effects' band only on HOME, SEQ and PERF FX SEQ: the play's
+                                        * screens; elsewhere the page's own header) */
+{
+    return !dlg.id && (ui.screen == SCR_HOME || ui.screen == SCR_SEQ || ui.screen == SCR_PFX);
+}
+
 static void header(const char *right, uint16_t right_c)
 {
     head_right = right;
     head_c = right_c;
-    if (fx_any_on()) {                 /* the effects sounding: their band over the header */
+    head_noinst = ui.screen == SCR_GLO && !dlg.id;   /* (GLO: the page, no instrument: 0.47.2) */
+    if (fx_any_on() && fx_band_here()) {   /* the effects sounding: their band over the header */
         fx_band(1);
         return;
     }
@@ -1831,7 +1838,7 @@ void app_frame(void)
             header(head_right ? head_right : "", head_c);
         }
     }
-    if (fxbar_n > 1u && fx_any_on() && scr != 0x80u)   /* (the effects' second line: over the screen, again) */
+    if (fxbar_n > 1u && fx_any_on() && fx_band_here() && scr != 0x80u)   /* (the effects' second line: over the screen, again) */
         fx_band(0);
     if (scr != 0x80u)                  /* a held button's hint (drawn last: on top) */
         draw_hint();

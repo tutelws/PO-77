@@ -262,11 +262,15 @@ static int32_t head_vel(int32_t x, int32_t y, uint16_t lc, uint16_t vc)
     return cv_text(x + 3, y, &FONT_XS, t, vc);
 }
 
+static int head_noinst;                /* (the header with no instrument in it: GLO's pages, 0.47.2) */
+
 static void def_header(const char *right, uint16_t right_c)
 {
     char t[24];
     cv_begin(240, 30, C_BG);
-    if (plat_ms() < ui.msg_until) {
+    if (head_noinst && plat_ms() >= ui.msg_until) {   /* (GLO: the page's name alone) */
+        cv_text(10, 7, &FONT_B, right, right_c == C_GRAY ? C_FG : right_c);
+    } else if (plat_ms() < ui.msg_until) {
         int dim = ui.msg_blink && ((plat_ms() / 160u) & 1u);   /* (blinking) */
         int32_t x = cv_text(10, 7, &FONT_B, ui.msg[0], dim ? C_DIM : C_FG);
         cv_text(x + 8, 7, &FONT_B, ui.msg[1], dim ? C_DIM : KNOB_RGB[2]);

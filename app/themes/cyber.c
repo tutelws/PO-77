@@ -61,6 +61,10 @@ static void cy_header(const char *right, uint16_t rc)
         int dim = ui.msg_blink && ((plat_ms() / 160u) & 1u);   /* (blinking) */
         x = cv_text(10, 6, &FONT_B, ui.msg[0], dim ? CY_RED_D : CY_RED);
         cv_text(x + 8, 6, &FONT_B, ui.msg[1], dim ? CY_RED_D : CY_YELLOW);
+    } else if (head_noinst) {          /* (GLO: the page's name alone, in its tab) */
+        int32_t w = text_w(&FONT_B, right);
+        chamfer(2, 3, w + 20, 24, 6, mix_rgb(CY_CYAN, C_BG, 0.06f), CY_CYAN);
+        cv_text(10, 6, &FONT_B, right, CY_CYAN);
     } else {
         int32_t x, w, end;
         int muted = shown()->mute >> ui.inst & 1u, muted_word = 1, home = right[0] == 'H' && right[1] == 'O' && right[2] == 'M' &&

@@ -65,6 +65,8 @@ static struct {
     int8_t pfx_key;                    /* EDIT held: the effect's key pressed last (-1 none) */
     uint8_t pfx_mem[16][4];            /* each effect's knobs as last set */
     uint8_t pfx_rec_pat[NPROW], pfx_rec_step[NPROW];   /* where each row last recorded */
+    uint8_t pfx_rec_n[NPROW];          /* (steps written by the hold so far) */
+    fxstep_t pfx_prev[NPROW];          /* (what the last one written had: back if let go in its first half) */
     uint8_t glo_page;
     uint8_t lfo_used, lfo_sel;          /* LFO held: turned a knob; the LFO page's chosen one */
     uint32_t glo_at, save_at;          /* GLO, SAVE went down */
@@ -545,6 +547,9 @@ static void pfx_write(uint32_t row, uint32_t pat, uint32_t step)
 {
     fxstep_t *f = &song.pat[pat].fx[step][row];
     uint32_t j;
+    ui.pfx_prev[row] = *f;
+    if (ui.pfx_rec_n[row] < 255u)
+        ui.pfx_rec_n[row]++;
     for (j = 0; j < 4u; j++)
         f->v[j] = pfx_live[row].v[j];
     f->fx = pfx_live[row].fx;          /* (FX_MUTE off: a new take unmutes) */
@@ -570,6 +575,7 @@ static void pfx_press(uint32_t k)
         int ahead;
         seq_pfx_pos(&pat, &step, &ahead);
         take_mark(pat, ahead && step == 0u);
+        ui.pfx_rec_n[row] = 0;
         pfx_write(row, pat, step);
         if (row == ROW_SPACE) {        /* SPACE (0.46.3): played again over the take, the SPACE effects still to come
                                         * on this pass are muted (kept: REC + the step on PERF FX SEQ brings one
@@ -587,6 +593,12 @@ static void pfx_press(uint32_t k)
 static void pfx_release(uint32_t k)
 {
     uint32_t row = pfx_key_row(k);
+    if (pfx_live[row].fx == pfx_key_fx(k) && ui.rec && play.playing && ui.pfx_rec_n[row] > 1u &&
+        play.pat == ui.pfx_rec_pat[row] && play.step == ui.pfx_rec_step[row] && play.frac < 0.5f) {
+        /* (0.47.2: let go in the first half of a step the hold had just reached, that step was not meant: it gets
+         * back what it had; the first step of a hold stays, as a tap's) */
+        song.pat[play.pat].fx[play.step][row] = ui.pfx_prev[row];
+    }
     if (pfx_live[row].fx == pfx_key_fx(k))
         pfx_live[row].fx = 0;
     if (ui.pfx_key == (int)k)
