@@ -24,7 +24,7 @@ Taken from the PO-12, the SP-404's MFX and the MPC Sample's pad FX: the best of 
 | Key | Row | Effect | Knobs (while held) |
 |---|---|---|---|
 | 1 | Color | LO-FI | amount (sample rate and bits down together), tone (a low-pass after it) |
-| 2 | Color | DRIVE | depth (+6 … +40 dB into a clip; the middle ~+31, as the PO-12's: the tails come up 15–25 dB, the hits stay a little louder than they were — the beat a wall), tone. Lopsided: a thump in the lows (the DC taken away) |
+| 2 | Color | DRIVE | gain (how hard into the clip, 0 … +34 dB; 0.47.1: heard all the way, the level kept as it grows, from a warm edge to the PO-12's wall; the middle ~+22 dB, a third softer than 0.44's: the tails come up ~15 dB), tone, level (out, −12 … +12 dB; the middle as loud as it went in). Lopsided: a thump in the lows (the DC taken away) |
 | 3 | Color | COLOR | mode (TAPE, FLUTTER, TUBE, VINYL, RADIO; default TAPE: a cassette), amount (default 70 %; 0.46.1: every mode plainly heard) — old gear, after the MPC Sample's COLOR. TAPE: sways, duller, a bump in the lows, saturated, hiss; FLUTTER: a quick uneven wobble of the pitch; TUBE: lopsided warmth, fat lows; VINYL: thin lows, soft highs, crackle and pops, rumble; RADIO: a small speaker, a narrow band, driven |
 | 4 | Filter | LP | cutoff, resonance (0.44: the middle already rings) |
 | 5 | Filter | HP | cutoff, resonance |

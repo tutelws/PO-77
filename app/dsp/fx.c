@@ -497,12 +497,15 @@ PLAT_RAM_CODE __attribute__((flatten)) void fx_master(float *mix, float *side, u
                 }
                 lf_lp += (lf_hold - lf_lp) * (0.12f + 0.88f * u7(e->v[1]));
                 y = lf_lp;
-            } else if (e->fx == PK_DRIVE) {    /* DEPTH: how hard (+6 .. +40 dB into the clip; the middle ~+31, as the
-                                                 * PO-12's: the tails come up 20 dB and more, the hits stay a little
-                                                 * louder than they were, the beat a wall); lopsided (a thump in the
-                                                 * lows, the DC taken away); TONE a low-pass after it */
-                float a = u7(e->v[0]), pre = 2.0f + 100.0f * a * fm_sqrtf(a), d;
-                d = (fm_tanhf(x * pre + 0.25f) - fm_tanhf(0.25f)) * 0.58f;
+            } else if (e->fx == PK_DRIVE) {    /* GAIN: how hard into the clip, 0 .. +34 dB (0.47.1: heard all the way:
+                                                 * the level kept as it goes, so it is the grit that grows, from a warm
+                                                 * edge to the PO-12's wall; the middle ~+22 dB, a third less than
+                                                 * 0.44's); TONE a low-pass after it; LEVEL out, -12 .. +12 dB (the
+                                                 * middle as loud as it went in). Lopsided: a thump in the lows, the DC
+                                                 * taken away */
+                float a = u7(e->v[0]), pre = 1.0f + 48.0f * a * a, d, norm;
+                norm = 0.3f / (fm_tanhf(0.25f * pre + 0.25f) - fm_tanhf(0.25f));   /* (a 0.25 peak comes out ~0.3) */
+                d = (fm_tanhf(x * pre + 0.25f) - fm_tanhf(0.25f)) * norm * fm_exp2f(((float)e->v[2] - 64.0f) / 32.0f);
                 pk_drv_dc += (d - pk_drv_dc) * 0.0005f;
                 d -= pk_drv_dc;
                 pk_drv_lp += (d - pk_drv_lp) * (0.08f + 0.92f * u7(e->v[1]) * u7(e->v[1]));
