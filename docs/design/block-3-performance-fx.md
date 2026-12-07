@@ -7,7 +7,7 @@ Status: agreed 2026-11-26; the 0.44 set agreed 2026-12-07, its rows (0.45), the 
 - While an effect is held, the 4 right knobs set its parameters; the values are recorded onto the step with the effect.
 - Quantized to the steps (as on the PO-12; 0.42.9 for what sounds): playing, an effect goes to the nearest step (0.42.11): pressed in a step's first half it is that step's and sounds at once, in its second half the next step's and sounds from its start; a tap at least a step; let go, it goes on to the end of that step. Recorded on the step it starts on, and on each step it is held into; let go in the first half of a step it had just been written on (not its first), that step gets back what it had (0.47.2: also the first step of the next pass, the hold running over the end). Its knobs act at once. Stopped: at once. SPACE (SPRING, ECHO; 0.46.3) is not quantized: it sounds the moment it is pressed and stops the moment it is let go, as the PO-12's delay (still written on the nearest step).
 - Effects from different rows work together; an effect from the same row replaces the previous one.
-- All effects act on the whole mix (the master). There are no per-instrument effects.
+- All effects act on the whole mix (the master); DRIVE (0.47.3) on every instrument, each on its own, as the PO-12's.
 
 ## 3.2 Recording, mute, overwrite
 - EDIT + REC: effects are recorded onto the steps. Recording over a step replaces the block's effect there entirely.
