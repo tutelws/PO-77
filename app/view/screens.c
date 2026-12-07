@@ -8,7 +8,7 @@ static const char *const PAGE_NAME[NPAGE + 1] = {"ENGINE", "ENV", "FX", "STEP ED
 static const char *const PFX_KNOB[16][4] = {   /* (the keys in order, 0.45) */
     {"AMOUNT", "TONE", "", ""}, {"DEPTH", "TONE", "", ""}, {"MODE", "AMOUNT", "", ""},
     {"CUTOFF", "RESO", "", ""}, {"CUTOFF", "RESO", "", ""}, {"SPEED", "MODE", "RESO", ""}, {"NOTE", "DECAY", "", ""},
-    {"RATE", "DECAY", "PITCH", "LOOSE"}, {"RATE", "VEL RMP", "PITCH RMP", "ACCEL"}, {"MODE", "AMOUNT", "", ""},
+    {"RATE", "VEL RMP", "PITCH RMP", "ACCEL"}, {"RATE", "VEL RMP", "PITCH RMP", "ACCEL"}, {"MODE", "AMOUNT", "", ""},
     {"LENGTH", "", "", ""},
     {"LENGTH", "", "", ""}, {"SIZE", "AMOUNT", "", ""}, {"SPEED", "", "", ""},
     {"AMOUNT", "DECAY", "", ""}, {"TIME", "DECAY", "", ""}};
@@ -928,24 +928,33 @@ static void draw_pfx(void)
     const fxstep_t *ed = ui.pfx_edit >= 0 && !(ui.btn >> B_EDIT & 1u) ? &p->fx[ui.pfx_edit][ui.pfx_row] : 0;
     int held = ed && (ed->fx & 0x7Fu);   /* (0.42.7: a step's effect opened, its knobs; a live one held: the blocks
                                         * stay, the header names it) */
+    int def = ui.pfx_def >= 0 && !(ui.btn >> B_EDIT & 1u);   /* (0.46: a key's effect's defaults opened) */
     cv_begin(240, 144, C_BG);
-    if (held) {                        /* a step's effect: its name and knobs */
-        uint32_t key = pfx_key(ui.pfx_row, ed->fx & 0x7Fu), k;
+    if (held || def) {                 /* a step's effect, or an effect's defaults: its name and knobs */
+        uint32_t key = def ? (uint32_t)ui.pfx_def : pfx_key(ui.pfx_row, ed->fx & 0x7Fu), k;
+        const uint8_t *vv = def ? ui.pfx_mem[ui.pfx_def] : ed->v;
         const uint32_t K_COLOR = pfx_key(ROW_COLOR, PK_COLOR), K_SWEEP = pfx_key(ROW_FILTER, PK_SWEEP),
-                       K_RESO = pfx_key(ROW_FILTER, PK_RESO), K_SOFT = pfx_key(ROW_ROLL, PK_SOFTROLL),
+                       K_RESO = pfx_key(ROW_FILTER, PK_RESO), K_ROLL3 = pfx_key(ROW_ROLL, PK_ROLL3),
                        K_ROLL = pfx_key(ROW_ROLL, PK_ROLL), K_SHUF = pfx_key(ROW_ROLL, PK_SHUFFLE),
                        K_STUT = pfx_key(ROW_ROLL, PK_STUTTER), K_REV = pfx_key(ROW_CHAOS, PK_REVERSE),
                        K_SCAT = pfx_key(ROW_CHAOS, PK_SCATTER), K_TSTOP = pfx_key(ROW_CHAOS, PK_TAPESTOP),
                        K_ECHO = pfx_key(ROW_SPACE, PK_ECHO);
         char st[16], sn[4];
         st[0] = 0;
-        text_cat(st, "STEP ");
-        int_text(ui.pfx_edit + 1, sn);
-        text_cat(st, sn);
-        cv_text(10, 96, &FONT_XS, st, C_DIM);
+        if (def) {
+            cv_text(10, 96, &FONT_XS, "DEFAULT PUNCH-IN FX SETTINGS", C_FG);
+            cv_text(10, 114, &FONT_XS, "PLAYED LIVE, IT STARTS SO", C_DIM);
+        } else {
+            text_cat(st, "STEP ");
+            int_text(ui.pfx_edit + 1, sn);
+            text_cat(st, sn);
+            if (ed->fx & FX_MUTE)
+                text_cat(st, "  MUTED");
+            cv_text(10, 96, &FONT_XS, st, C_DIM);
+        }
         cv_text(10, 64, &FONT_M, PFX_NAME[key], C_FG);
         for (k = 0; k < 4u; k++) {
-            uint32_t v = ed->v[k];
+            uint32_t v = vv[k];
             static const char *const NOTE[6] = {"2 BARS", "1 BAR", "1/2", "1/4", "1/8", "1/16"};
             const char *note = 0;
             if (k == 0u && key == K_SWEEP)                    /* SWEEP's SPEED: 2 bars .. 1/8, in time */
@@ -954,17 +963,17 @@ static void draw_pfx(void)
                 static const char *const MD[4] = {"LP CLOSE", "LP OPEN", "HP RISE", "HP FALL"};
                 note = MD[v >> 5];
             } else if (k == 0u && key == K_COLOR) {           /* COLOR's MODE */
-                static const char *const CM[NCOLOR_MODE] = {"CASSETTE", "FLUTTER", "TUBE", "VINYL", "RADIO"};
+                static const char *const CM[NCOLOR_MODE] = {"TAPE", "FLUTTER", "TUBE", "VINYL", "RADIO"};
                 note = CM[v * NCOLOR_MODE / 128u];
             } else if (k == 0u && key == K_ROLL) {            /* ROLL's RATE */
                 static const char *const RR[5] = {"1/32", "1/48", "1/64", "1/96", "1/128"};
                 note = RR[v * 5u / 128u];
             } else if (k == 0u && key == K_SHUF) {            /* SHUFFLE's MODE */
-                static const char *const SM[NSHUF_MODE] = {"SCRAMBLE", "BACKWARDS", "HALF", "DOUBLE", "STUMBLE"};
+                static const char *const SM[NSHUF_MODE] = {"RANDOM", "BACK", "HALF", "DOUBLE", "STUMBLE"};
                 note = SM[v * NSHUF_MODE / 128u];
-            } else if (k == 0u && key == K_SOFT) {            /* SOFT ROLL's RATE */
-                static const char *const RS[4] = {"1/8", "1/8T", "1/16", "1/16T"};
-                note = RS[v * 4u / 128u];
+            } else if (k == 0u && key == K_ROLL3) {           /* ROLL 3's RATE */
+                static const char *const R3[3] = {"1/8T", "1/16T", "1/32T"};
+                note = R3[v * 3u / 128u];
             } else if (k == 0u && key == K_RESO) {            /* RESONATOR's NOTE: C2 .. C6 */
                 static const char *const NN[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
                 uint32_t nn = v * 49u / 128u;
@@ -1029,9 +1038,12 @@ static void draw_pfx(void)
                     cv_text(7, ly, &FONT_T, PFX_NAME[pfx_key(r, e + 1u)], used ? (off ? C_DIM : C_FG) : C_DIM);
                     for (s = 0; s < NSTEP; s++) {
                         int32_t x = 56 + (int32_t)s * 11 + (int32_t)(s / 4u);
-                        if ((p->fx[s][r].fx & 0x7Fu) == e + 1u)
-                            cv_rect(x, ly + 1, 9, 10, bc);
-                        else
+                        if ((p->fx[s][r].fx & 0x7Fu) == e + 1u) {
+                            if (p->fx[s][r].fx & FX_MUTE)   /* (muted: its outline only) */
+                                frame(x, ly + 1, 9, 10, mix_rgb(bc, C_BG, 0.6f));
+                            else
+                                cv_rect(x, ly + 1, 9, 10, bc);
+                        } else
                             cv_rect(x + 4, ly + 5, 1, 1, s % 4u ? C_LINE : C_DIM);
                     }
                 }
@@ -1040,7 +1052,9 @@ static void draw_pfx(void)
                 for (s = 0; s < NSTEP; s++) {
                     uint32_t e = p->fx[s][r].fx & 0x7Fu;
                     int32_t x = 56 + (int32_t)s * 11 + (int32_t)(s / 4u), cy = y + hh / 2;
-                    if (e)
+                    if (e && (p->fx[s][r].fx & FX_MUTE))
+                        frame(x, cy - 3, 9, 6, mix_rgb(bc, C_BG, 0.5f));
+                    else if (e)
                         cv_rect(x, cy - 3, 9, 6, mix_rgb(bc, C_BG, 1.0f - 0.18f * (float)(e - 1u)));
                     else
                         cv_rect(x + 4, cy, 1, 1, s % 4u ? C_LINE : C_DIM);
@@ -1052,12 +1066,14 @@ static void draw_pfx(void)
         }
     }
     cv_blit(0, 34);
-    if (held)
+    if (def)
+        foot(186, "K1-K4: ITS DEFAULT KNOBS", "HELD AGAIN OR OCT+: CLOSE");
+    else if (held)
         foot(186, "K1-K4: THIS STEP'S KNOBS", "SAME STEP OR OCT+: CLOSE");
     else if (ui.btn >> B_EDIT & 1u)
         foot(186, "EDIT HELD + WHITE KEY: PLAY AN FX", ui.rec ? "REC: WRITTEN ON THE STEPS" : "REC ON TO RECORD");
     else
-        foot(186, ui.rec ? "SELECT: BLOCK   WHITE: DELETE ITS FX" : "SELECT: BLOCK   WHITE: OPEN ITS FX",
+        foot(186, ui.rec ? "SELECT: BLOCK   WHITE: MUTE ITS FX" : "WHITE: STEP'S FX  HELD: DEFAULTS",
              "ALGO: MUTE BLOCK   EDIT HELD: PLAY");
 }
 

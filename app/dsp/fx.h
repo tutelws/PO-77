@@ -19,14 +19,15 @@ extern volatile uint8_t drum_level[NINST];         /* MIX: each instrument's lev
 extern volatile uint8_t drum_pan[NINST];           /* MIX: each one's place, 0 left .. 64 middle .. 127 right */
 /* the master's stereo WIDTH: glo_param[G_MIX][3] (64 = as it is, 0 mono, 127 twice as wide) */
 void fx_defaults(void);
+uint32_t fx_echo_gen(void);            /* ECHO for the screen: 0 off, else 1 + its generation (0..6) */
 
 /* Performance FX: five rows (0.45: 3 + 4 + 4 + 3 + 2 on the sixteen white keys, in order), one active per row; the
  * player's held one wins over the step's */
 enum { ROW_COLOR, ROW_FILTER, ROW_ROLL, ROW_CHAOS, ROW_SPACE, NPROW };
-/* the sixteen (0.45, after the PO-12's, the SP-404's MFX and the MPC Sample's pad FX; block 3): what each row's 1.. is */
+/* the sixteen (0.46, after the PO-12's, the SP-404's MFX and the MPC Sample's pad FX; block 3): what each row's 1.. is */
 enum { PK_LOFI = 1, PK_DRIVE, PK_COLOR };                    /* ROW_COLOR */
 enum { PK_LP = 1, PK_HP, PK_SWEEP, PK_RESO };               /* ROW_FILTER */
-enum { PK_SOFTROLL = 1, PK_ROLL, PK_SHUFFLE, PK_STUTTER };  /* ROW_ROLL (slow to fast, then the beat shuffled, looped) */
+enum { PK_ROLL = 1, PK_ROLL3, PK_SHUFFLE, PK_STUTTER };     /* ROW_ROLL (0.46: ROLL, then the slower triplet one) */
 enum { PK_REVERSE = 1, PK_SCATTER, PK_TAPESTOP };           /* ROW_CHAOS */
 enum { PK_SPRING = 1, PK_ECHO };                            /* ROW_SPACE */
 enum { CM_CASSETTE, CM_FLUTTER, CM_TUBE, CM_VINYL, CM_RADIO, NCOLOR_MODE };   /* COLOR's MODE (K1) */

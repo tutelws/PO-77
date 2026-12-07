@@ -7,7 +7,7 @@
 static const char *const INST_SHORT[NINST] = {"KCK", "808", "TOM", "CLP", "SNR", "CH", "OH", "CYM", "LOF", "RSR",
                                               "BAS"};
 static const char *const PFX_NAME[16] = {"LO-FI", "DRIVE", "COLOR", "LP", "HP", "SWEEP", "RESONATOR",
-                                         "SOFT ROLL", "ROLL", "SHUFFLE", "STUTTER", "REVERSE", "SCATTER", "TAPE STOP",
+                                         "ROLL", "ROLL 3", "SHUFFLE", "STUTTER", "REVERSE", "SCATTER", "TAPE STOP",
                                          "SPRING", "ECHO"};   /* (the keys in order, 0.45) */
 
 /* ------------------------------------------------------------- values --- */
@@ -349,11 +349,20 @@ static void def_dots(int32_t y)
     }
 }
 
+/* a knob card's value: the one size, unless it is a word too wide for its card (CASSETTE, SCRAMBLE): smaller */
+static void card_value(int32_t x, int32_t y, int32_t w, const char *value, uint16_t c)
+{
+    if (text_w(&FONT_B, value) <= w)
+        cv_text(x, y, &FONT_B, value, c);
+    else
+        cv_text(x, y + 4, &FONT_XS, value, c);
+}
+
 static void def_card(int32_t k, const char *name, const char *value, uint32_t bar, int locked)
 {
     int32_t x = 4 + k * 59, w = 55;
     cv_text(x + 2, 6, &FONT_XS, name, KNOB_RGB[k]);
-    cv_text(x + 2, 24, &FONT_B, value, locked ? KNOB_RGB[k] : C_FG);   /* every value the one size */
+    card_value(x + 2, 24, w - 2, value, locked ? KNOB_RGB[k] : C_FG);
     cv_rect(x + 2, 46, w - 4, 3, C_LINE);
     cv_rect(x + 2, 46, (int32_t)((uint32_t)(w - 4) * bar / 127u), 3, KNOB_RGB[k]);
     if (locked)
@@ -465,9 +474,13 @@ static void look_now(look_t *l, uint32_t now)
         sweep_from = 0;
     }
     l->freeze = (r->fx == PK_STUTTER) && ((now / 66u) & 1u);             /* STUTTER: the frame sticks */
-    l->roll = r->fx == PK_ROLL || r->fx == PK_SOFTROLL;                    /* the rolls: the middle band repeated */
+    l->roll = r->fx == PK_ROLL || r->fx == PK_ROLL3;                       /* the rolls: the middle band repeated */
     l->shuffle = h->fx == PK_SCATTER || r->fx == PK_SHUFFLE;               /* SCATTER, SHUFFLE: tiles swapped */
-    l->feedback = sp->fx == PK_ECHO || f->fx == PK_RESO;                    /* ECHO, RESONATOR: the picture under itself */
+    l->feedback = f->fx == PK_RESO;                                        /* RESONATOR: the picture under itself */
+    if (sp->fx == PK_ECHO) {                                               /* ECHO: a hot trail, coarser as it goes */
+        uint32_t g = fx_echo_gen();
+        l->degrade = g ? (int)g : 1;
+    }
     if (h->fx == PK_TAPESTOP) {                                            /* TAPE STOP: it sags and darkens */
         if (!tape_from)
             tape_from = now;
@@ -475,7 +488,8 @@ static void look_now(look_t *l, uint32_t now)
     } else {
         tape_from = 0;
     }
-    l->wob = c->fx == PK_COLOR ? 5.0f : 0.0f;                              /* COLOR: the rows swayed */
+    l->wob = c->fx == PK_COLOR || sp->fx == PK_SPRING ? 5.0f : 0.0f;       /* COLOR, SPRING: the rows swayed (SPRING
+                                                                            * smeared sideways too: throw_) */
 }
 
 /* the FX on the band just drawn (the canvas: rows y0 .. y0+h-1 of the screen), before it is sent: each one the FM-1
@@ -529,6 +543,33 @@ static void look_post(const look_t *l, int32_t y0, int32_t h, uint32_t now)
                 uint32_t from = ord[(k + band) & 3u];
                 for (x = 0; x < 60u; x++)
                     px_put(y * w + k * 60u + x, row[from * 60u + x]);
+            }
+        }
+    }
+    if (l->degrade) {                                      /* ECHO: the picture thrown to the left again and again (each
+                                                            * copy from the one before: right to left), each one hotter,
+                                                            * fainter, in coarser blocks, the rows jittering; a
+                                                            * generation further gone: further apart, coarser still,
+                                                            * rows dropping out */
+        uint32_t g = (uint32_t)l->degrade, blk = 1u + g;
+        float keep = 0.42f + 0.05f * (float)g;   /* (how much of a copy is left in the next: longer trails as it goes) */
+        for (y = 0; y < (uint32_t)h; y++) {
+            uint32_t yy = (uint32_t)(y0 + (int32_t)y), off = 9u + 2u * g + (yy * 7u + now / 45u) % (1u + g);
+            if (g >= 3u && (yy + now / 90u) % (12u - g) == 0u)   /* (a row gone: the tape's dropouts) */
+                continue;
+            for (x = w - off; x-- > 0;) {
+                uint32_t i = y * w + x, xs = x + off;
+                uint16_t c = px_get(i), e;
+                if (c != bg)
+                    continue;
+                xs -= xs % blk;
+                e = px_get(y * w + xs);
+                if (e != bg && (e >> 11) + ((e >> 6) & 31u) + (e & 31u) > 24u) {   /* (the bright only: the faint stays) */
+                    uint32_t r = (uint32_t)(e >> 11) * 2u + 2u, gg = ((uint32_t)(e >> 5) & 63u) * 5u / 4u,
+                             b = (e & 31u) / 3u;
+                    e = (uint16_t)((r > 31u ? 31u : r) << 11 | (gg > 63u ? 63u : gg) << 5 | b);
+                    px_put(i, mix_rgb(e, bg, keep));
+                }
             }
         }
     }

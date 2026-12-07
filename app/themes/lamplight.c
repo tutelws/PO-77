@@ -127,7 +127,7 @@ static void ll_card(int32_t k, const char *name, const char *value, uint32_t bar
 {
     int32_t x = 4 + k * 59, w = 51, f = (int32_t)((uint32_t)w * bar / 127u);
     cv_text(x + 2, 6, &FONT_XS, name, KNOB_RGB[k]);
-    cv_text(x + 2, 24, &FONT_B, value, locked ? KNOB_RGB[k] : C_FG);
+    card_value(x + 2, 24, 53, value, locked ? KNOB_RGB[k] : C_FG);
     cv_rect(x + 2, 47, w, 1, C_LINE);
     cv_rect(x + 2, 47, f, 1, scale_rgb(KNOB_RGB[k], 0.8f));
     disc(x + 2 + f, 47, 2, KNOB_RGB[k]);   /* a lamp at the end of the bar */

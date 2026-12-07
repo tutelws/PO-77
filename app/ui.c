@@ -45,6 +45,11 @@ static struct {
     uint8_t auto_step;                 /* AUTOMATION: the step being edited (white keys choose it) */
     int8_t rec_off_step;               /* REC: the step whose hit goes as its key is let go (-1 none) */
     int8_t pfx_edit;                   /* PERF FX SEQ, no REC: the step whose effect (the chosen block's) is open */
+    int8_t pfx_def;                    /* PERF FX SEQ, no REC: the effect (its key) whose DEFAULT PUNCH-IN FX SETTINGS
+                                        * are open (a white key held: 0.46), -1 none */
+    int8_t pfx_kdown;                  /* (... the white key down: a tap opens the step's, held its key's defaults) */
+    uint8_t pfx_klong, pfx_def_dirty; /* (... the defaults changed: kept on the device as they close) */
+    uint32_t pfx_kms;
     uint32_t pfx_touch;                /* (its knobs: a stroke within 600 ms is one UNDO) */
     uint32_t auto_touch;               /* AUTOMATION: the last edit (a stroke within 600 ms is one UNDO) */
     uint32_t rec_until;
@@ -110,9 +115,6 @@ void app_init(void)
             ui.pfx_mem[i][j] = 64;
     ui.pfx_mem[pfx_key(ROW_COLOR, PK_COLOR)][0] = 10;      /* (COLOR: CASSETTE) */
     ui.pfx_mem[pfx_key(ROW_FILTER, PK_SWEEP)][1] = 16;     /* (SWEEP: LP CLOSE) */
-    ui.pfx_mem[pfx_key(ROW_ROLL, PK_SOFTROLL)][0] = 40;    /* (SOFT ROLL: 1/8T) */
-    ui.pfx_mem[pfx_key(ROW_ROLL, PK_SOFTROLL)][1] = 50;    /* (... each hit ~3/4 of the one before) */
-    ui.pfx_mem[pfx_key(ROW_ROLL, PK_SOFTROLL)][3] = 40;    /* (... a little loose) */
     ui.pfx_mem[pfx_key(ROW_ROLL, PK_ROLL)][0] = 20;        /* (ROLL: 1/32) */
     ui.pfx_mem[pfx_key(ROW_ROLL, PK_SHUFFLE)][0] = 10;     /* (SHUFFLE: SCRAMBLE) */
     ui.pfx_mem[pfx_key(ROW_ROLL, PK_SHUFFLE)][1] = 100;    /* (... nearly every step moved) */
@@ -122,10 +124,14 @@ void app_init(void)
     st_init();
     ui.kit_crc = kit_now_crc();
     ui.theme = TH_CONSTELLATION;       /* (a build without it: its first, theme_use) */
-    {
-        uint8_t set[4];
-        if (plat_store_load(OBJ_SETTINGS, set, sizeof set) == (int)sizeof set && set[0] == 0x69u && set[1] < NTHEME_ID)
+    {                                  /* the device's settings: the theme; since 0.46 the effects' DEFAULT PUNCH-IN FX
+                                        * SETTINGS after it ('F', 'D', then 16 x 4) */
+        uint8_t set[4 + 2 + sizeof ui.pfx_mem];
+        int n = plat_store_load(OBJ_SETTINGS, set, sizeof set);
+        if (n >= 4 && set[0] == 0x69u && set[1] < NTHEME_ID)
             ui.theme = set[1];
+        if (n == (int)sizeof set && set[0] == 0x69u && set[4] == 'F' && set[5] == 'D')
+            memcpy(ui.pfx_mem, &set[6], sizeof ui.pfx_mem);
     }
     ui.arp_key = -1;
     ui.sel_step = -1;
@@ -133,6 +139,7 @@ void app_init(void)
     ui.pfx_del = 0;
     ui.rec_off_step = -1;
     ui.pfx_edit = -1;
+    ui.pfx_def = ui.pfx_kdown = -1;
     ui.tie_inst = -1;
     ui.ent_step = -1;
 }
@@ -606,16 +613,51 @@ static void pfx_knob(uint32_t k, int32_t d)
 static const char *const PFX_ROW[NROW] = {"COLOR", "FILTER", "ROLL", "CHAOS", "SPACE"};
 static const char *const PFX_NAME[16];  /* (view/base.c) */
 
-static void pfx_step_del(uint32_t s)   /* PERFORMANCE FX SEQ: a step tapped takes the chosen block's effect off it
-                                        * (UNDO brings it back; the other blocks' stay) */
+static void pfx_step_mute(uint32_t s)  /* PERFORMANCE FX SEQ, REC: a step tapped mutes the chosen block's effect on it,
+                                        * or brings it back (0.46: kept, only silent; a new take over it replaces it,
+                                        * muted or not; the other blocks' stay) */
 {
     fxstep_t *f = &shown()->fx[s][ui.pfx_row];
     uint32_t e = f->fx & 0x7Fu;
     if (!e)
         return;
     undo_push(seq_shown());
-    f->fx = 0;
-    say_int(PFX_NAME[pfx_key(ui.pfx_row, e)], (int32_t)s + 1, " OFF");
+    f->fx ^= FX_MUTE;
+    say_int(PFX_NAME[pfx_key(ui.pfx_row, e)], (int32_t)s + 1, (f->fx & FX_MUTE) ? " MUTED" : " ON");
+    ui.redraw_page = 1;
+}
+
+static void pfx_step_tap(uint32_t s)   /* PERFORMANCE FX SEQ, no REC: a step tapped opens its effect (the chosen block's),
+                                        * or closes it again */
+{
+    ui.pfx_def = -1;
+    if (ui.pfx_edit == (int8_t)s)
+        ui.pfx_edit = -1;
+    else if (shown()->fx[s][ui.pfx_row].fx & 0x7Fu)
+        ui.pfx_edit = (int8_t)s;
+    else
+        app_say(PFX_ROW[ui.pfx_row], "NOTHING ON THIS STEP");
+    ui.redraw_page = 1;
+}
+
+static void settings_save(void)        /* the device's settings: the theme, the effects' defaults */
+{
+    uint8_t set[4 + 2 + sizeof ui.pfx_mem] = {0x69u, 0, 0, 0, 'F', 'D'};
+    set[1] = ui.theme;
+    memcpy(&set[6], ui.pfx_mem, sizeof ui.pfx_mem);
+    plat_store_save(OBJ_SETTINGS, set, sizeof set);
+}
+
+static void pfx_key_long(void)         /* PERFORMANCE FX SEQ, no REC: a white key held (0.5 s): DEFAULT PUNCH-IN FX
+                                        * SETTINGS of the effect on that key (what it starts with when played live);
+                                        * held again: closed */
+{
+    if (ui.screen != SCR_PFX || ui.pfx_kdown < 0 || ui.pfx_klong || ui.rec || (ui.btn >> B_EDIT & 1u) ||
+        plat_ms() - ui.pfx_kms < 500u)
+        return;
+    ui.pfx_klong = 1;
+    ui.pfx_edit = -1;
+    ui.pfx_def = ui.pfx_def == ui.pfx_kdown ? -1 : ui.pfx_kdown;
     ui.redraw_page = 1;
 }
 
@@ -1784,14 +1826,14 @@ static void white_key(uint32_t s)
         }
         if (ui.screen == SCR_VEL)
             listen_step(vg.pat, s);
-        else if (ui.rec)               /* PERF FX SEQ: with REC its effect deleted (as the key is let go) */
+        else if (ui.rec)               /* PERF FX SEQ: with REC its effect muted or back (as the key is let go) */
             ui.pfx_del |= (uint16_t)(1u << s);
-        else if (ui.pfx_edit == (int8_t)s)   /* without: its effect opened (its knobs), or closed again */
-            ui.pfx_edit = -1;
-        else if (shown()->fx[s][ui.pfx_row].fx & 0x7Fu)
-            ui.pfx_edit = (int8_t)s;
-        else
-            app_say(PFX_ROW[ui.pfx_row], "NOTHING ON THIS STEP");
+        else {                         /* without: as it is let go, a tap opens the step's effect; held, the key's
+                                        * effect's defaults (pfx_key_long) */
+            ui.pfx_kdown = (int8_t)s;
+            ui.pfx_kms = plat_ms();
+            ui.pfx_klong = 0;
+        }
         ui.redraw_page = 1;
         return;
     }
@@ -1835,7 +1877,12 @@ static void home_step_up(uint32_t s)   /* a step let go (HOME and SEQ alike): no
     if (ui.pfx_del >> s & 1u) {        /* (PERF FX SEQ: tapped, no EDIT meanwhile; another key down meanwhile too) */
         ui.pfx_del &= (uint16_t)~(1u << s);
         if (!ui.step_used && ui.screen == SCR_PFX)
-            pfx_step_del(s);
+            pfx_step_mute(s);
+    }
+    if (ui.pfx_kdown == (int8_t)s) {   /* (PERF FX SEQ, no REC: tapped, not held) */
+        ui.pfx_kdown = -1;
+        if (!ui.pfx_klong && !ui.step_used && ui.screen == SCR_PFX && !(ui.btn >> B_EDIT & 1u))
+            pfx_step_tap(s);
     }
     if (ui.rec_off_step == (int8_t)s) {   /* (REC: the hit off, now, if the key was only tapped) */
         ui.rec_off_step = -1;
@@ -1894,14 +1941,20 @@ static void input(void)
         ui.octdn_used = ui.octup_used = 1;
         press &= ~(1u << B_OCTDN | 1u << B_OCTUP);
     }
-    if (ui.screen == SCR_PFX && ui.pfx_edit >= 0 && (press >> B_OCTUP & 1u)) {   /* (PERF FX SEQ: the step closed) */
-        ui.pfx_edit = -1;
+    if (ui.screen == SCR_PFX && (ui.pfx_edit >= 0 || ui.pfx_def >= 0) && (press >> B_OCTUP & 1u)) {   /* (PERF FX
+                                        * SEQ: the step, or the defaults, closed) */
+        ui.pfx_edit = ui.pfx_def = -1;
         ui.octup_used = 1;
         press &= ~(1u << B_OCTUP);
         ui.redraw_page = 1;
     }
     if (ui.screen != SCR_PFX)
-        ui.pfx_edit = -1;
+        ui.pfx_edit = ui.pfx_def = ui.pfx_kdown = -1;
+    pfx_key_long();
+    if (ui.pfx_def < 0 && ui.pfx_def_dirty) {   /* (the defaults closed, changed: kept) */
+        ui.pfx_def_dirty = 0;
+        settings_save();
+    }
     if (ui.screen == SCR_EXPORT && (press & (1u << B_OCTDN | 1u << B_OCTUP))) {   /* EXPORT: OCT+ starts, OCT- stops */
         if ((press >> B_OCTUP & 1u) && !seq_exp_on) {
             uint32_t m = seq_export_mask();
@@ -2195,7 +2248,7 @@ static void input(void)
                 held |= 1u << i;
         if (ui.screen == SCR_PFX && !(btn >> B_EDIT & 1u) && !(btn >> B_SEQ & 1u)) {   /* PERF FX SEQ: the row */
             ui.pfx_row = (uint8_t)clamp((int32_t)ui.pfx_row + d, 0, NROW - 1);
-            ui.pfx_edit = -1;
+            ui.pfx_edit = ui.pfx_def = -1;
             ui.redraw_page = 1;
         } else if (ui.screen == SCR_LFO && !(btn >> B_LFO & 1u) && !(btn >> B_SEQ & 1u) && !(btn >> B_HOME & 1u)) {
             int idx[NLFO], n = lfo_list(idx);   /* LFO: which LFO (its folder opens) */
@@ -2225,11 +2278,9 @@ static void input(void)
             say_int("EDIT PATTERN", seq_edit + 1, 0);
             ui.redraw = 1;
         } else if (btn >> B_HOME & 1u) {      /* HOME held + SELECT: the theme, the whole look (kept on the device) */
-            uint8_t set[4] = {0x69u, 0, 0, 0};
             ui.theme = (uint8_t)theme_step(ui.theme, d);
             theme_use(ui.theme);
-            set[1] = ui.theme;
-            plat_store_save(OBJ_SETTINGS, set, sizeof set);
+            settings_save();
             ui.home_used = 1;
             ui.screen = SCR_HOME;
             app_say("THEME", theme_name(ui.theme));
@@ -2345,6 +2396,12 @@ static void input(void)
         }
         if (ui.screen == SCR_EXPORT)   /* (EXPORT: no knobs) */
             continue;
+        if (ui.screen == SCR_PFX && ui.pfx_def >= 0 && !(btn >> B_EDIT & 1u)) {   /* an effect's defaults open */
+            ui.pfx_mem[ui.pfx_def][k] = (uint8_t)clamp(ui.pfx_mem[ui.pfx_def][k] + f, 0, 127);
+            ui.pfx_def_dirty = 1;
+            ui.redraw_page = 1;
+            continue;
+        }
         if (ui.screen == SCR_PFX && ui.pfx_edit >= 0 && !(btn >> B_EDIT & 1u)) {   /* a step's effect open */
             fxstep_t *e = &shown()->fx[ui.pfx_edit][ui.pfx_row];
             if (e->fx & 0x7Fu) {
@@ -2462,6 +2519,7 @@ int app_expect(const char *what, int *got)
     else if (!strncmp(what, "pitch", 5)) *got = p->n[arg2(what + 5, 0) % NSTEP][arg2(what + 5, 1) % NINST].pitch;
     else if (!strcmp(what, "autosel")) *got = ui.auto_sel;
     else if (!strcmp(what, "pfxedit")) *got = ui.pfx_edit;
+    else if (!strcmp(what, "pfxdef")) *got = ui.pfx_def;
     else if (!strncmp(what, "pfxon", 5)) *got = pfx_on[atoi(what + 5) % NPROW].fx;   /* pfxonR: row R's sounding */
     else if (!strcmp(what, "stepnow")) *got = play.step;
     else if (!strncmp(what, "pfxlive", 7)) *got = pfx_live[atoi(what + 7) % NPROW].fx;

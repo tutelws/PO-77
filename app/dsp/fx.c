@@ -210,6 +210,8 @@ static float ch_ph[NINST], ch_amt[NINST];
 static const float CH_RATE[NINST] = {0.31f, 0.27f, 0.43f, 0.71f, 0.53f, 0.83f, 0.67f, 0.37f, 0.91f, 0.23f, 0.29f};
 
 int fx_inst_ringing(uint32_t inst) { return ch_ring[inst] != 0u; }
+/* ECHO for the screen: 0 off, else 1 + its generation (how far gone, 0..6) */
+uint32_t fx_echo_gen(void) { return ech_on ? 1u + ech_gen : 0u; }
 
 static inline float ch_read(const int16_t *b, float pos)   /* (CH_N a power of two: masks, not divisions) */
 {
@@ -779,7 +781,9 @@ PLAT_RAM_CODE __attribute__((flatten)) void fx_master(float *mix, float *side, u
                     ech_hold = fm_floorf(c * ech_q + 0.5f) / ech_q;
                 }
                 ech_lp += (ech_hold - ech_lp) * ech_a;
-                x += ech_g * ech_lp;
+                if (ef[ROW_SPACE].fx == PK_ECHO)   /* (heard only while held, as the PO-12's: let go, it is
+                                        * cut (in ~5 ms); it goes on unheard, so a press into it takes its tail) */
+                    x += ech_g * ech_lp * pk_wet[ROW_SPACE];
                 ech_pos++;
             } else {
                 ech_on = 0;

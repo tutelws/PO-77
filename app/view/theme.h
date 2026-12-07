@@ -12,6 +12,7 @@ enum { TH_CONSTELLATION, TH_LAMPLIGHT, TH_CYBER, NTHEME_ID };
 /* how the Performance FX sounding bend HOME's picture */
 typedef struct {
     int pix, crush, drive, throw_, dark, outline, freeze, shuffle, feedback, roll;
+    int degrade;                       /* ECHO: 0 off, 1 + its generation (how far gone: the trail coarser, hotter) */
     float sag, wob, sweep;              /* (sweep: an LP / HP sweep's travel, 0..1) */
 } look_t;
 

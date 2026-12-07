@@ -242,8 +242,8 @@ static uint32_t ser_project(void)      /* the project into blob (after the head'
         n = put(n, tag, 2);
         n = put(n, song.lfo_dir, sizeof song.lfo_dir);
     }
-    {                                  /* the Performance FX set its steps are of (0.43: 2, 0.44: 3, 0.45: 4) */
-        static const uint8_t tag[3] = {'F', 'X', 4};
+    {                                  /* the Performance FX set its steps are of (0.43: 2, 0.44: 3, 0.45: 4, 0.46: 5) */
+        static const uint8_t tag[3] = {'F', 'X', 5};
         n = put(n, tag, 3);
     }
     return n;
@@ -356,20 +356,35 @@ static void pfx_44_set(void)
             sp->fx = 0;
             if (he == 4u) {            /* ECHO */
                 *sp = *h;
-                sp->fx = (uint8_t)(PK_ECHO | (h->fx & FX_MUTE));
+                sp->fx = (uint8_t)(2u | (h->fx & FX_MUTE));   /* (0.45's ECHO) */
                 h->fx = 0;
             }
             if (ce == 4u) {            /* SPRING */
                 if (!sp->fx) {
                     *sp = *c;
-                    sp->fx = (uint8_t)(PK_SPRING | (c->fx & FX_MUTE));
+                    sp->fx = (uint8_t)(1u | (c->fx & FX_MUTE));   /* (0.45's SPRING) */
                 }
                 c->fx = 0;
             }
             if (re == 1u || re == 2u)  /* ROLL, ROLL 3 */
-                r->fx = (uint8_t)(PK_ROLL | (r->fx & FX_MUTE));
+                r->fx = (uint8_t)(2u | (r->fx & FX_MUTE));    /* (0.45's ROLL) */
             else if (re == 3u)         /* SOFT ROLL */
-                r->fx = (uint8_t)(PK_SOFTROLL | (r->fx & FX_MUTE));
+                r->fx = (uint8_t)(1u | (r->fx & FX_MUTE));    /* (0.45's SOFT ROLL) */
+        }
+}
+
+/* a project from 0.45 (or brought up to it): ROLL first, SOFT ROLL gone (to ROLL 3, the slower triplet one) */
+static void pfx_45_set(void)
+{
+    uint32_t p, s;
+    for (p = 0; p < NPAT; p++)
+        for (s = 0; s < NSTEP; s++) {
+            fxstep_t *r = &song.pat[p].fx[s][ROW_ROLL];
+            uint8_t re = r->fx & 0x7Fu;
+            if (re == 1u)              /* SOFT ROLL */
+                r->fx = (uint8_t)(PK_ROLL3 | (r->fx & FX_MUTE));
+            else if (re == 2u)         /* ROLL */
+                r->fx = (uint8_t)(PK_ROLL | (r->fx & FX_MUTE));
         }
 }
 
@@ -442,7 +457,7 @@ static int de_project(const uint8_t *d, uint32_t len, uint32_t ver, uint32_t pac
         GET(&c, 1);
         for (cnt = 0; cnt < c; cnt++) {
             GET(e, 7);
-            if (e[0] < NSTEP && e[1] < NROW && !(e[2] & FX_MUTE)) {   /* (a muted one of earlier versions: gone) */
+            if (e[0] < NSTEP && e[1] < NROW) {   /* (muted ones kept, silent: 0.46, as they were silent before) */
                 fxstep_t *f = &q->fx[e[0]][e[1]];
                 f->fx = e[2];
                 for (i = 0; i < 4u; i++)
@@ -525,6 +540,8 @@ static int de_project(const uint8_t *d, uint32_t len, uint32_t ver, uint32_t pac
             pfx_43_set();              /* (before 0.44: on to the 0.44 set) */
         if (set < 4u)
             pfx_44_set();              /* (before 0.45: five rows) */
+        if (set < 5u)
+            pfx_45_set();              /* (before 0.46: ROLL, ROLL 3) */
     }
 #undef GET
     if (ver < 4u)                      /* ... and its LFOs */

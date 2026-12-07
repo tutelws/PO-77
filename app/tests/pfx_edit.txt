@@ -36,9 +36,24 @@ expect fxat2.0.0 1
 tap REC
 tapkey w2
 wait 30
-expect fxat2.0.0 0
+expect fxat2.0.0 1
+expect fxmute2.0 1
 expect pfxedit -1
+# (0.46: REC + a step mutes its effect, kept; again: back)
+tapkey w2
+wait 30
+expect fxmute2.0 0
 tap REC
+# (0.46: a white key held, no REC: its key's effect's DEFAULT PUNCH-IN FX SETTINGS; K1 sets the default)
+key w2 down
+wait 600
+key w2 up
+wait 30
+expect pfxdef 2
+expect pfxedit -1
+tap OCT+
+wait 30
+expect pfxdef -1
 # a step held and EDIT tapped there, or EDIT held and a step tapped: no STEP EDIT, no leaving; EDIT alone goes
 # back where PERF FX SEQ was opened from
 key w1 down

@@ -138,7 +138,7 @@ static void cy_card(int32_t k, const char *name, const char *value, uint32_t bar
     chamfer(x, 2, w, 52, 6, CY_PANEL, CY_PANEL);
     cv_rect(x, 4, 2, 15, kc);
     cv_text(x + 5, 3, &FONT_XS, name, kc);
-    cv_text(x + 5, 22, &FONT_B, value, locked ? kc : CY_WHITE);
+    card_value(x + 5, 22, w - 6, value, locked ? kc : CY_WHITE);
     for (i = 0; i < 6; i++)            /* the segments */
         cy_slant(x + 5 + i * 8, 44, 6, 5, i < n ? kc : 0, mix_rgb(kc, C_BG, 0.3f));
     if (locked)
