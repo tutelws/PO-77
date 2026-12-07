@@ -103,6 +103,15 @@ static void ll_header(const char *right, uint16_t rc)
     cv_blit(0, 29);
 }
 
+static void ll_fxbar(int32_t y, int32_t h, const char *text, int first)   /* the effects: in warm light */
+{
+    cv_begin(240, (uint32_t)h, C_BG);
+    cv_rect(0, 0, 240, h, scale_rgb(LL_WARM, 0.14f));
+    cv_text(10, (h - 18) / 2, &FONT_B, text, LL_WARM);
+    cv_rect(0, h - 1, 240, 1, scale_rgb(LL_WARM, first ? 0.35f : 0.6f));
+    cv_blit(0, (uint32_t)y);
+}
+
 static void ll_dots(int32_t y)
 {
     const pattern_t *p = shown();
@@ -275,6 +284,7 @@ static const theme_t THEME_LAMPLIGHT = {
               RGB(200, 230, 255), RGB(200, 230, 255), RGB(200, 230, 255), RGB(140, 205, 190), RGB(255, 120, 150),
               RGB(170, 150, 220)},
     .header = ll_header,
+    .fxbar = ll_fxbar,
     .dots = ll_dots,
     .card = ll_card,
     .panel = ll_panel,

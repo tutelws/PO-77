@@ -43,6 +43,14 @@ static int fx_any(void)                /* (the header names the effects then: th
     return 0;
 }
 
+static void cy_fxbar(int32_t y, int32_t h, const char *text, int first)   /* the effects: a yellow tab */
+{
+    cv_begin(240, (uint32_t)h, C_BG);
+    chamfer(2, first ? 3 : 1, 236, h - (first ? 6 : 3), 6, mix_rgb(CY_YELLOW, C_BG, 0.1f), CY_YELLOW);
+    cv_text(10, (h - 18) / 2, &FONT_B, text, CY_YELLOW);
+    cv_blit(0, (uint32_t)y);
+}
+
 static void cy_header(const char *right, uint16_t rc)
 {
     char t[24];
@@ -515,6 +523,7 @@ static const theme_t THEME_CYBER = {
     .knob = {CY_CYAN, CY_YELLOW, RGB(255, 92, 140), RGB(64, 255, 170)},
     .group = {CY_RED, CY_RED, CY_RED, CY_RED, CY_RED, CY_RED, CY_RED, CY_RED, CY_RED, CY_RED, CY_RED},
     .header = cy_header,
+    .fxbar = cy_fxbar,
     .status = cy_status,
     .dots = cy_dots,
     .card = cy_card,

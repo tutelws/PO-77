@@ -217,22 +217,40 @@ static void cv_at(int32_t y0, int32_t h, uint16_t bg)
 }
 
 /* --------------------------------------------------------- the plain pieces --- */
-static uint32_t fx_names(char *fx)      /* the effects sounding, "LP SWEEP ROLL+" */
+/* the effects sounding as lines of at most w wide, "LP + ROLL + ECHO", an effect never split; returns the lines */
+static uint32_t fx_lines(char lines[2][40], int32_t w)
 {
     uint32_t r, n = 0;
-    fx[0] = 0;
+    lines[0][0] = lines[1][0] = 0;
     for (r = 0; r < NPROW; r++)
         if (pfx_active(r)->fx) {
             const char *nm = PFX_NAME[pfx_key(r, pfx_active(r)->fx)];
-            if (n++ && text_w(&FONT_B, fx) + text_w(&FONT_B, nm) > 120) {
-                text_cat(fx, "+");
+            if (!n) {
+                text_cat(lines[0], nm);
+                n = 1;
+            } else if (text_w(&FONT_B, lines[n - 1u]) + text_w(&FONT_B, " + ") + text_w(&FONT_B, nm) <= w) {
+                text_cat(lines[n - 1u], " + ");
+                text_cat(lines[n - 1u], nm);
+            } else if (n < 2u) {       /* (on the next line: "+ ECHO") */
+                text_cat(lines[1], "+ ");
+                text_cat(lines[1], nm);
+                n = 2;
+            } else {
+                text_cat(lines[1], " +");
                 break;
             }
-            if (n > 1)
-                text_cat(fx, " ");
-            text_cat(fx, nm);
         }
     return n;
+}
+
+static void def_fxbar(int32_t y, int32_t h, const char *text, int first)
+{
+    cv_begin(240, (uint32_t)h, C_BG);
+    cv_rect(0, 0, 240, h, mix_rgb(KNOB_RGB[1], C_BG, 0.12f));
+    cv_rect(0, 0, 4, h, KNOB_RGB[1]);
+    cv_text(10, (h - 18) / 2 + (first ? 0 : -1), &FONT_B, text, KNOB_RGB[1]);
+    cv_rect(0, h - 1, 240, 1, first ? C_LINE : KNOB_RGB[1]);
+    cv_blit(0, (uint32_t)y);
 }
 
 /* the chosen instrument's velocity (SELECT's, the black keys held: the first's), small: "V 112"; returns x after */

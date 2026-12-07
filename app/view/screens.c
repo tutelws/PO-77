@@ -203,15 +203,38 @@ static uint32_t fx_sig(void)           /* the effects sounding (each row's), and
 static const char *head_right;         /* (the header last drawn: drawn again for a blinking message) */
 static uint16_t head_c;
 
+static int fx_any_on(void)
+{
+    uint32_t r;
+    for (r = 0; r < NPROW; r++)
+        if (pfx_active(r)->fx)
+            return 1;
+    return 0;
+}
+
+static uint32_t fxbar_n;               /* (the effects' band: its lines drawn last time, 0 none) */
+
+static void fx_band(int both)          /* the effects sounding, over the header on any screen (0.46.1): "LP + ROLL";
+                                        * running over, the next line over what is under the header, a band of its
+                                        * own (drawn again over the screen each frame) */
+{
+    char l[2][40];
+    fxbar_n = fx_lines(l, 220);
+    if (fxbar_n && both)
+        TH_DO(fxbar, 0, 30, l[0], 1);
+    if (fxbar_n > 1u)
+        TH_DO(fxbar, 30, 24, l[1], 0);
+}
+
 static void header(const char *right, uint16_t right_c)
 {
-    char fx[32];
     head_right = right;
     head_c = right_c;
-    if (fx_names(fx)) {                /* the effects sounding, on any screen, in the title's place */
-        right = fx;
-        right_c = KNOB_RGB[1];
-    } else if (ui.btn >> B_EDIT & 1u) {
+    if (fx_any_on()) {                 /* the effects sounding: their band over the header */
+        fx_band(1);
+        return;
+    }
+    if (ui.btn >> B_EDIT & 1u) {
         right = "FX: WHITE KEYS";
         right_c = KNOB_RGB[1];
     }
@@ -1808,6 +1831,8 @@ void app_frame(void)
             header(head_right ? head_right : "", head_c);
         }
     }
+    if (fxbar_n > 1u && fx_any_on() && scr != 0x80u)   /* (the effects' second line: over the screen, again) */
+        fx_band(0);
     if (scr != 0x80u)                  /* a held button's hint (drawn last: on top) */
         draw_hint();
     ui.redraw = ui.redraw_page = 0;

@@ -46,6 +46,9 @@ typedef struct {
     void (*meter)(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t v, uint16_t c, int sel, int lit);
     void (*dialog)(void);
     void (*row)(int32_t y, int sel, const char *a, const char *b, uint16_t bc);
+    /* the effects sounding, over the header (and the line under it, when they run over: 0.46.1): one line of the
+     * band, at screen row y, h high; first: the header's own line */
+    void (*fxbar)(int32_t y, int32_t h, const char *text, int first);
     /* HOME: the stage, rows 30..206 (the status and the steps drawn on it by the theme); called a band at a time */
     void (*home)(const look_t *l, uint32_t now);
     void (*engine)(const anim_t *a);    /* the ENGINE / FX pages' animation, in the panel */
