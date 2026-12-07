@@ -1,0 +1,21 @@
+# SPACE (0.46.3): played again with REC, the SPACE effects later on that pass are muted (kept)
+wait 700
+tapkey b0
+tap PLAY
+tap REC
+wait 1000
+press EDIT
+key w15 down
+wait 700
+key w15 up
+release EDIT
+expect fxat10.4.0 2
+expect fxmute10.4 0
+wait 1300
+press EDIT
+key w15 down
+wait 100
+key w15 up
+release EDIT
+expect fxmute12.4 1
+expect fxat12.4.0 2

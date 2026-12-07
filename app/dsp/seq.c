@@ -312,7 +312,7 @@ static uint32_t next_pat(void)
 
 /* the Performance FX held, quantized to the steps (0.42.9): playing, one pressed in a step's first half is that
  * step's (it sounds at once), in its second half the next one's (it sounds from its start): the nearest step
- * (0.42.11). Let go, it goes on to the end of its step.
+ * (0.42.11). Let go, it goes on to the end of its step. SPACE (SPRING, ECHO) is the exception: at once, both ways.
  * Its knobs follow at once. Stopped, at once */
 #define PFX_GRACE 0.5f
 volatile pfx_t pfx_tap[NPROW];          /* (a press not yet sounding: it sounds a step at least, even let go before) */
@@ -322,7 +322,10 @@ static void pfx_sync(int step_start)
     uint32_t r, j;
     for (r = 0; r < NPROW; r++) {
         const volatile pfx_t *w = pfx_live[r].fx || !pfx_tap[r].fx ? &pfx_live[r] : &pfx_tap[r];
-        if (!play.playing || step_start || (pfx_on[r].fx != w->fx && play.frac < PFX_GRACE)) {
+        if (r == ROW_SPACE)            /* (SPACE, 0.46.3: not on the steps: on as it is pressed, off as it is let go,
+                                        * as the PO-12's delay; written on the nearest step all the same) */
+            w = &pfx_live[r];
+        if (r == ROW_SPACE || !play.playing || step_start || (pfx_on[r].fx != w->fx && play.frac < PFX_GRACE)) {
             for (j = 0; j < 4u; j++)
                 pfx_on[r].v[j] = w->v[j];
             pfx_on[r].fx = w->fx;

@@ -34,6 +34,7 @@ Updated: 2026-11-28.
 - 0.46.0 (2026-12-07): ROLL row ROLL, ROLL 3 (triplets, slower: 1/8T, 1/16T, 1/32T), SHUFFLE, STUTTER (SOFT ROLL gone); ECHO heard only while held (cut when let go, as the PO-12's; its tail runs on unheard for the next tap); HOME: SPRING sways as COLOR and smears, ECHO a hot degrading trail; PERF FX SEQ: REC + a step mutes its effect (kept, an outline; again: back), a white key held without REC opens DEFAULT PUNCH-IN FX SETTINGS of that key's effect (kept on the device); a knob card's long word in the small font; COLOR's CASSETTE shown as TAPE, SHUFFLE's SCRAMBLE / BACKWARDS as RANDOM / BACK. ('F','X',5)
 - 0.46.1 (2026-12-07): COLOR much stronger: deeper wow and flutter, TAPE darker and saturated with louder hiss, TUBE driven harder, VINYL thinner with more crackle; its AMOUNT starts at 70 %.
 - 0.46.2 (2026-12-07): the effects sounding as a band over the header in every theme ("LP + ROLL"), a second line over the screen when they run over.
+- 0.46.3 (2026-12-07): SPACE (SPRING, ECHO) not quantized: on as pressed, off as let go; with REC, a SPACE effect played again mutes the SPACE effects on the rest of that pass (test space_rec).
 - The device build checked in the cloud sandbox again (2026-12-01): the toolchain's tarball unpacks to `~/.jieli/jieli-linux-toolchains-20260730.1` (link it as `~/.jieli/toolchain`); `git submodule update --init --recursive` for base/bsp.
 
 ### Decided without the user (change if wanted)

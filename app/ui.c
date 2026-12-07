@@ -557,15 +557,26 @@ static void pfx_press(uint32_t k)
     for (j = 0; j < 4u; j++)
         pfx_live[row].v[j] = ui.pfx_mem[k][j];
     pfx_live[row].fx = (uint8_t)pfx_key_fx(k);
-    for (j = 0; j < 4u; j++)            /* (a tap sounds a step at least, on the steps) */
-        pfx_tap[row].v[j] = pfx_live[row].v[j];
-    pfx_tap[row].fx = pfx_live[row].fx;
+    if (row != ROW_SPACE) {            /* (a tap sounds a step at least, on the steps; SPACE: as long as it is held) */
+        for (j = 0; j < 4u; j++)
+            pfx_tap[row].v[j] = pfx_live[row].v[j];
+        pfx_tap[row].fx = pfx_live[row].fx;
+    }
     if (ui.rec && play.playing) {      /* (written on the step it starts on: seq_pfx_pos) */
         uint32_t pat, step;
         int ahead;
         seq_pfx_pos(&pat, &step, &ahead);
         take_mark(pat, ahead && step == 0u);
         pfx_write(row, pat, step);
+        if (row == ROW_SPACE) {        /* SPACE (0.46.3): played again over the take, the SPACE effects still to come
+                                        * on this pass are muted (kept: REC + the step on PERF FX SEQ brings one
+                                        * back), so the new take is not mixed with the old; held on, they are written
+                                        * over anyway */
+            uint32_t s2;
+            for (s2 = step + 1u; s2 < NSTEP; s2++)
+                if (song.pat[pat].fx[s2][ROW_SPACE].fx & 0x7Fu)
+                    song.pat[pat].fx[s2][ROW_SPACE].fx |= FX_MUTE;
+        }
     }
     ui.redraw = 1;
 }
