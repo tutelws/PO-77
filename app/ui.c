@@ -113,7 +113,8 @@ void app_init(void)
     for (uint32_t i = 0; i < 16u; i++)
         for (uint32_t j = 0; j < 4u; j++)
             ui.pfx_mem[i][j] = 64;
-    ui.pfx_mem[pfx_key(ROW_COLOR, PK_COLOR)][0] = 10;      /* (COLOR: CASSETTE) */
+    ui.pfx_mem[pfx_key(ROW_COLOR, PK_COLOR)][0] = 10;      /* (COLOR: TAPE) */
+    ui.pfx_mem[pfx_key(ROW_COLOR, PK_COLOR)][1] = 90;      /* (... strong) */
     ui.pfx_mem[pfx_key(ROW_FILTER, PK_SWEEP)][1] = 16;     /* (SWEEP: LP CLOSE) */
     ui.pfx_mem[pfx_key(ROW_ROLL, PK_ROLL)][0] = 20;        /* (ROLL: 1/32) */
     ui.pfx_mem[pfx_key(ROW_ROLL, PK_SHUFFLE)][0] = 10;     /* (SHUFFLE: SCRAMBLE) */

@@ -517,8 +517,9 @@ PLAT_RAM_CODE __attribute__((flatten)) void fx_master(float *mix, float *side, u
                 tp_ph2 += (mode == CM_FLUTTER ? 11.0f : 6.3f) / SR;
                 tp_ph2 -= (float)(int)tp_ph2;
                 if (mode == CM_CASSETTE || mode == CM_FLUTTER || mode == CM_VINYL) {   /* the sway: a line read late */
-                    float wd = mode == CM_CASSETTE ? 8.0f + 150.0f * a : mode == CM_FLUTTER ? 4.0f + 60.0f * a
-                                                                                          : 3.0f + 14.0f * a;
+                    float wd = mode == CM_CASSETTE ? 40.0f + 420.0f * a : mode == CM_FLUTTER ? 16.0f + 130.0f * a
+                                                                                            : 8.0f + 40.0f * a;
+                    /* (0.46.1: much deeper: the middle ~35 cents of wow on TAPE, a plain warble on FLUTTER) */
                     float sl = mode == CM_FLUTTER ? 0.25f : 0.5f, fa = mode == CM_FLUTTER ? 0.45f : 0.08f;
                     col_drift += (noise() - col_drift) * 0.00002f;   /* (a slow wander, never quite the same) */
                     p = 4.0f + wd * (0.5f + sl * fm_sin_turns(tp_ph1) * 0.84f + fa * fm_sin_turns(tp_ph2) +
@@ -530,17 +531,17 @@ PLAT_RAM_CODE __attribute__((flatten)) void fx_master(float *mix, float *side, u
                         warble[(wow_w + WOW_N - i0 - 1u) % WOW_N] * fr;
                 }
                 if (mode == CM_CASSETTE) {     /* worn tape: duller, a bump in the lows, saturated, hiss */
-                    col_lp += (r - col_lp) * (0.78f - 0.36f * a);
-                    col_lp2 += (col_lp - col_lp2) * (0.78f - 0.36f * a);
+                    col_lp += (r - col_lp) * (0.55f - 0.4f * a);
+                    col_lp2 += (col_lp - col_lp2) * (0.55f - 0.4f * a);
                     col_low += (col_lp2 - col_low) * 0.02f;
-                    r = col_lp2 + col_low * 0.8f * a;
-                    r = fm_tanhf(r * (1.2f + 2.5f * a)) / (1.0f + 1.6f * a) * 1.15f;
-                    y = r + (0.002f + 0.008f * a) * noise();
+                    r = col_lp2 + col_low * 1.6f * a;
+                    r = fm_tanhf(r * (2.0f + 8.0f * a)) / (1.2f + 4.0f * a) * 1.6f;
+                    y = r + (0.006f + 0.025f * a) * noise();
                 } else if (mode == CM_FLUTTER) {   /* a warped, wobbling tape: the pitch, quick, uneven */
-                    col_lp += (r - col_lp) * (0.75f - 0.3f * a);
-                    y = fm_tanhf(col_lp * 1.4f) / 1.25f;
+                    col_lp += (r - col_lp) * (0.6f - 0.35f * a);
+                    y = fm_tanhf(col_lp * (1.5f + 3.0f * a)) / (1.0f + 1.5f * a) * 1.3f;
                 } else if (mode == CM_TUBE) {  /* a tube amp: lopsided (even harmonics), warm, the lows fat */
-                    float g = 1.5f + 7.0f * a, t;
+                    float g = 3.0f + 16.0f * a, t;
                     col_low += (x - col_low) * 0.012f;
                     t = x + col_low * 0.9f * a;
                     t = (fm_tanhf(t * g + 0.35f) - fm_tanhf(0.35f)) / (0.8f + 0.25f * g);
@@ -550,16 +551,16 @@ PLAT_RAM_CODE __attribute__((flatten)) void fx_master(float *mix, float *side, u
                     y = col_lp * 1.5f;
                 } else if (mode == CM_VINYL) { /* a record: thin lows, soft highs, crackle and pops, rumble */
                     float c = 0.0f;
-                    col_hp += (r - col_hp) * 0.006f;
-                    r -= col_hp * 0.8f;
-                    col_lp += (r - col_lp) * (0.7f - 0.25f * a);
+                    col_hp += (r - col_hp) * 0.02f;
+                    r -= col_hp * 0.9f;
+                    col_lp += (r - col_lp) * (0.5f - 0.3f * a);
                     rnd = rnd * 1664525u + 1013904223u;
-                    if ((rnd >> 16) < (uint32_t)(4.0f + 40.0f * a))   /* (crackle: ~4 .. 30 a second) */
-                        col_crk = noise() * (0.04f + 0.22f * a) * (((rnd >> 8) & 7u) ? 0.35f : 1.0f);
+                    if ((rnd >> 16) < (uint32_t)(10.0f + 90.0f * a))   /* (crackle: ~10 .. 65 a second) */
+                        col_crk = noise() * (0.08f + 0.4f * a) * (((rnd >> 8) & 7u) ? 0.35f : 1.0f);
                     c = col_crk;
                     col_crk *= 0.6f;
                     col_low += (noise() - col_low) * 0.002f;
-                    y = col_lp + c + col_low * 0.03f * a + 0.003f * a * noise();
+                    y = fm_tanhf(col_lp * 1.8f) * 0.8f + c + col_low * 0.08f * a + 0.008f * a * noise();
                 } else {                       /* RADIO: a small speaker, a narrow band, driven, a little noise */
                     float lo = 0.06f + 0.05f * (1.0f - a), hi = 0.35f - 0.12f * a, t;
                     col_hp += (x - col_hp) * lo;
