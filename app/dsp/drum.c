@@ -525,16 +525,16 @@ void drum_click(int accent, float level)
 
 /* The Performance DRIVE (0.47.3), the PO-12's: done to each instrument on its own, so they never run into one
  * another (no mush where they meet). Each one's level is followed (at once up, ~40 ms down) and its gain set to bring
- * it to one level: the tails and the quiet hauled up into a wall (GAIN: how far, +6 .. +34 dB, the middle +20) while
- * the hits keep their edge; then rounded by a soft clip (harder as GAIN grows), TONE a low-pass (the middle ~6 kHz, the
- * top open), LEVEL out */
+ * it to one level: the tails and the quiet hauled up into a wall (GAIN: how far, +8 .. +40 dB, the middle +24) while
+ * the hits keep their edge; then into a clip (0.47.4: driven hard, the hits too: x1.5 .. x6.5, the middle x4), TONE a
+ * low-pass (the middle ~6 kHz, the top open), LEVEL out (the middle: the peaks as without it, ~+4 dB louder) */
 #define PD_T 0.3f                      /* (the level each is brought to, inside) */
-#define PD_OUT 0.4f                    /* (... and out) */
+#define PD_OUT 0.6f                    /* (... and out) */
 static float pd_env[NINST], pd_lp[NINST], pd_w, pd_w1;
 
 static void pdrv(uint32_t i, float *b, uint32_t n)
 {
-    float a = fx_pdrv_v[0], gmax = fm_exp2f((8.0f + 32.0f * a) * 0.16609640f), k = 0.6f + 1.4f * a;
+    float a = fx_pdrv_v[0], gmax = fm_exp2f((8.0f + 32.0f * a) * 0.16609640f), k = 1.5f + 5.0f * a;
     float tc = 0.15f + 0.85f * fx_pdrv_v[1], out = fx_pdrv_v[2] * PD_OUT / fm_tanhf(k), e = pd_env[i], l = pd_lp[i];
     float w = pd_w, dw = (pd_w1 - pd_w) / (float)n;
     uint32_t j;
