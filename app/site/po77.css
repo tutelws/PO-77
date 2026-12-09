@@ -86,11 +86,11 @@ body.po77 { margin: 0; color: var(--fg); background: var(--bg); font: 17px/1.6 "
 .intro h1 { font-size: clamp(44px, 7vw, 76px); margin: 0 0 10px; }
 .intro p { max-width: 760px; color: var(--text); margin: 0 0 14px; }
 .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin: 18px 0 6px; }
-.po77 .btn { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; cursor: pointer; border: 0;
+.po77 a.btn { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; cursor: pointer; border: 0;
   font: 700 16px/1 "Rajdhani", sans-serif; letter-spacing: .08em; text-transform: uppercase; padding: 13px 22px;
   color: var(--on-hit); background: var(--hit); border-radius: var(--radius);
   clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); }
-.po77 .btn.ghost { background: transparent; color: var(--fg); box-shadow: inset 0 0 0 1px var(--line); }
+.po77 a.btn.ghost { background: transparent; color: var(--fg); box-shadow: inset 0 0 0 1px var(--line); }
 .toc { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 26px 0 0; padding: 14px 0 0; border-top: 1px solid var(--line); }
 .toc a { color: var(--dim); text-decoration: none; font: 600 15px/1.3 "Rajdhani", sans-serif; letter-spacing: .04em; }
 .toc a:hover { color: var(--fg); }
