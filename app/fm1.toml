@@ -14,7 +14,6 @@ description = "A drum machine: eleven synthesized instruments, a 16-step sequenc
 tags = ["drum-machine", "sequencer"]
 install = "https://tutelws.github.io/PO-77/install/"   # the page that installs it (GitHub Pages, once published)
 site = "https://tutelws.github.io/PO-77/"
-install_app = "site/install_app.js"   # the installer's theme boxes: which themes go into the firmware
 screenshot = "docs/img/home.png"
 midi_stamp = true             # MIDI in stamped as it lands (USB, the TRS jack): a followed clock's tempo from its own times
 audio_aside = true            # a late render leaves the half playing whole instead of tearing it (2 KiB of RAM)

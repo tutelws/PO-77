@@ -3,11 +3,8 @@
 
     python3 tools/release.py X.Y               # then: python3 tools/site.py X.Y
 
-app/build/po-77-X.Y.fwsc is CLASSIC with every theme; po-77-X.Y-constellation.fwsc, po-77-X.Y-constellation-lamplight.fwsc
-... each set of them (build.sh PO77_THEMES); po-77-X.Y-perk.fwsc, po-77-X.Y-perk-constellation.fwsc ... the same
-with the PERK pack (build.sh PO77_SOUND; app/sound/packs/). The installer (app/site/install_app.js) picks one of
-these files: a sound pack (one) and the themes (any)."""
-import itertools
+app/build/po-77-X.Y.fwsc: CLASSIC with every theme (0.49.2: the only one; build.sh PO77_THEMES / PO77_SOUND still
+build others by hand)."""
 import os
 import shutil
 import subprocess
@@ -39,7 +36,7 @@ def build(sound, themes):
     print(f"{dst.name}  {dst.stat().st_size} B")
 
 
-sets = [s for n in range(len(THEMES) - 1, 0, -1) for s in itertools.combinations(THEMES, n)] + [tuple(THEMES)]
+sets = [tuple(THEMES)]                 # (0.49.2: every firmware has every theme; the installer has no choice)
 for sound in reversed(SOUNDS):         # (CLASSIC with every theme last: po-77-X.Y.fwsc stays it)
     for themes in sets:
         build(sound, themes)

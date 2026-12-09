@@ -30,12 +30,14 @@ try:
 finally:
     if stand_in:
         shutil.rmtree(emu)
-# PO-77's look over fm1-base's pages: its own front page, the installer restyled (app/site/po77.css, sky.js)
+# PO-77's look over fm1-base's pages: its own front page (the manual), the installer restyled (app/site/po77.css,
+# po77.js: the theme switch and the panel drawn beside the screens, with fm1-base's web/fm1panel.js)
 site = app / "site"
 (out / "index.html").write_text((site / "index.html").read_text(encoding="utf-8").replace("{{VERSION}}", version)
                                 .replace("{{PKG}}", f"po-77-{version}.fwsc"), encoding="utf-8")
-for f in ("po77.css", "sky.js"):
+for f in ("po77.css", "po77.js"):
     shutil.copy(site / f, out / f)
+shutil.copy(ROOT / "base" / "web" / "fm1panel.js", out / "fm1panel.js")
 for f in (site / "fonts").iterdir():
     shutil.copy(f, out / "fonts" / f.name)
 # the browser's icon (0.49): "77" in Rajdhani Bold on a chip, as CYBER's instrument tab: its dark cyan fill, a cyan
@@ -69,26 +71,25 @@ icon77(180).save(out / "apple-touch-icon.png")
 icon77(512).save(out / "icon-512.png")
 inst = out / "install" / "index.html"
 html = inst.read_text(encoding="utf-8")
-for mark, new in (("</head>", '<link rel="icon" href="../favicon.ico" sizes="any">\n<link rel="icon" type="image/png" href="../favicon-32.png">\n'
+HEAD = ('<script>try { var t = localStorage.getItem("po77-theme"); if (t) document.documentElement.dataset.theme = t; }'
+        ' catch (e) {}</script>\n')
+for mark, new in (('<html lang="en">', '<html lang="en" data-theme="cyber" data-base="../">'),
+                  ("</head>", HEAD + '<link rel="icon" href="../favicon.ico" sizes="any">\n'
+                              '<link rel="icon" type="image/png" href="../favicon-32.png">\n'
                               '<link rel="apple-touch-icon" href="../apple-touch-icon.png">\n'
                               '<link rel="stylesheet" href="../fonts/fonts.css">\n<link rel="stylesheet" href="../po77.css">\n'
-                              '<script src="../sky.js" defer></script>\n</head>'),
+                              '<script type="module" src="../po77.js"></script>\n</head>'),
                   ("<body>\n<main>", '<body class="po77 inst">\n<header class="bar"><a class="logo" href="../">PO-77 '
                    '<span class="stars" aria-hidden="true"><b class="k"></b><b class="c"></b><b class="h"></b><b class="l">'
-                   '</b><b class="s"></b></span></a><nav aria-label="Site"><a href="../">Home</a><a href="./" aria-current="page">'
-                   'Install</a><a href="https://github.com/tutelws/PO-77">Source</a></nav></header>\n'
-                   '<canvas class="skyline scan" data-sky="strip" aria-hidden="true"></canvas>\n<main>')):
+                   '</b><b class="s"></b></span></a><div class="themepick" role="group" aria-label="The look of this site">'
+                   '</div><nav aria-label="Site"><a href="../">Manual</a><a href="./" aria-current="page">'
+                   'Install</a><a href="https://github.com/tutelws/PO-77">Source</a></nav></header>\n<main>')):
     if html.count(mark) != 1:
         raise SystemExit(f"install/index.html: {mark!r} is not there once (fm1-base's installer changed?)")
     html = html.replace(mark, new)
 inst.write_text(html, encoding="utf-8")
 shutil.copy(app / "site" / "START-INSTALLER.bat", out)   # Windows: serves the site on localhost, opens the installer
-variants = sorted((app / "build").glob(f"po-77-{version}-*.fwsc"))   # the other packs and sets of themes
-for v in variants:                                                     # (tools/release.py)
-    shutil.copy(v, out / "firmware" / v.name)
-if len(variants) != 6:
-    print(f"warning: {len(variants)} of the 6 packages beside the full one (7 sets of themes): run "
-          f"tools/release.py {version} first")
+
 if stand_in:
     shutil.rmtree(out / "emu")
     print("(no emu/: the browser emulator is not built)")

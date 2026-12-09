@@ -43,6 +43,7 @@ Updated: 2026-11-28.
 - 0.48.0 (2026-12-09): EDIT + OCT− clears every effect of the pattern (any screen), OCT− held on PERF FX SEQ the chosen block; no grid of the effects while EDIT is held; ROLL, ROLL 3 and STUTTER have their rate on K4 (pfx_kmap: the stored parameters unmoved), STUTTER to 1/256 and its length turned as it loops; COLOR a third of its drive. Tests pfx_clear, pfx_k4rate.
 - 0.49.0 (2026-12-09): PERF FX SEQ: a step's effect and an effect's defaults open over the bottom of the screen (pfx_panel), the blocks staying, the step or the effect's name marked; an effect held and a knob turned shows its knobs, LIVE, on any screen (the LFO page too).
 - 0.49.1 (2026-12-09): CYBER the default theme and the first (HOME + SELECT, the installer, the site's front page with CYBER's pictures); the site's icon, a CYBER chip with a yellow 77.
+- 0.49.2 (2026-12-09): the site is the manual (block 4, 4.4): plain sections with the screen in the chosen theme and the FM-1 drawn beside it, the controls marked; the whole site switches theme; the installer has no theme boxes (one package, every theme). ROLL's PITCH RMP card named PITCH (it ran into ACCEL).
 - The device build checked in the cloud sandbox again (2026-12-01): the toolchain's tarball unpacks to `~/.jieli/jieli-linux-toolchains-20260730.1` (link it as `~/.jieli/toolchain`); `git submodule update --init --recursive` for base/bsp.
 
 ### Decided without the user (change if wanted)

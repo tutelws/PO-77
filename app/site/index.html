@@ -1,121 +1,325 @@
 <!doctype html>
 <!-- SPDX-License-Identifier: GPL-3.0-only
      Copyright (C) 2026 tutelws
-     PO-77's front page. tools/site.py fills in {{VERSION}} and {{PKG}}. -->
-<html lang="en">
+     PO-77's front page: what it does and how to play it. tools/site.py fills in {{VERSION}} and {{PKG}};
+     po77.js dresses it in the theme chosen and draws the FM-1 beside each screen (data-shot, data-marks). -->
+<html lang="en" data-theme="cyber">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PO-77 · a drum machine for the M-VAVE FM-1</title>
-<meta name="description" content="PO-77 turns the M-VAVE FM-1 into a drum machine: eleven synthesized instruments, a 16-step sequencer, effects played onto the steps.">
-<meta name="theme-color" content="#07070a">
-<link rel="stylesheet" href="fonts/fonts.css">
+<title>PO-77 · drum machine firmware for the M-VAVE FM-1</title>
+<meta name="description" content="PO-77 turns the M-VAVE FM-1 into a drum machine. How to play it: every screen, every button combination.">
+<meta name="theme-color" content="#050203">
+<script>try { var t = localStorage.getItem("po77-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="icon" type="image/png" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="fonts/fonts.css">
 <link rel="stylesheet" href="po77.css">
-<script src="sky.js" defer></script>
+<script type="module" src="po77.js"></script>
 </head>
 <body class="po77">
 <header class="bar">
   <a class="logo" href="./">PO-77 <span class="stars" aria-hidden="true"><b class="k"></b><b class="c"></b><b class="h"></b><b class="l"></b><b class="s"></b></span></a>
-  <nav aria-label="Sections"><a href="#what">What</a><a href="#themes">Themes</a><a href="#install">Install</a><a href="https://github.com/tutelws/PO-77">Source</a></nav>
+  <div class="themepick" role="group" aria-label="The look of this site (the FM-1 has all three)"></div>
+  <nav aria-label="Sections"><a href="#start">Manual</a><a href="install/">Install</a><a href="https://github.com/tutelws/PO-77">Source</a></nav>
 </header>
 
-<div class="hero scan">
-  <canvas data-sky="hero" aria-hidden="true"></canvas>
-  <div class="over">
-    <span class="chip"><i></i>v{{VERSION}} · early</span>
-    <h1>PO<span>-</span>77</h1>
-    <p class="lede">A drum machine for the M-VAVE FM-1. Eleven synthesized instruments on the black keys, a 16-step
-      sequencer, and effects you play straight onto the steps.</p>
-    <div class="row">
-      <a class="btn" href="install/"><span class="dot"></span>Install in the browser</a>
-      <a class="btn ghost" href="firmware/{{PKG}}" download>Download .fwsc</a>
-    </div>
-  </div>
-</div>
-
-<main>
-<section class="block" id="what">
-  <div class="wrap">
-    <p class="code">// 01 <b>what it does</b></p>
-    <h2>Eleven voices. Sixteen steps. Your hands on the effects.</h2>
-    <p class="sub">Inspired by the PO-12 and Elektron.</p>
-    <div class="grid">
-      <div class="card cut"><div class="glyph" aria-hidden="true"><b class="k" style="width:14px;height:14px"></b><b class="k" style="width:9px;height:9px"></b><b class="c" style="width:9px;height:9px"></b><b class="h" style="width:6px;height:6px"></b><b class="s" style="width:11px;height:11px"></b></div>
-        <h3>Eleven instruments</h3><p>Kick, 808, tom, clap, snare, two hats, cymbal, a lo-fi cymbal, a riser and a bass, synthesized by seven engines, each with its own parameters. Plus PERK's five: heavier folded, wavetable, resonant and complex kick, tom, snare and hats, nine variants each. Any instrument goes in any slot (ALGORITHM), two toms or three hats if you like; every firmware has all sixteen.</p></div>
-      <div class="card cut"><div class="glyph" aria-hidden="true"><b class="c" style="width:8px;height:8px;border-radius:0"></b><b style="width:8px;height:8px;border-radius:0;background:#2a2a34"></b><b class="c" style="width:8px;height:8px;border-radius:0"></b><b style="width:8px;height:8px;border-radius:0;background:#2a2a34"></b><b style="width:8px;height:8px;border-radius:0;background:var(--lamp)"></b><b style="width:8px;height:8px;border-radius:0;background:#2a2a34"></b></div>
-        <h3>A sequencer for drums</h3><p>16 patterns of 16 steps and chains of them; parameter locks, rolls, micro-timing, velocity shapes, UNDO for every take.</p></div>
-      <div class="card cut"><div class="glyph" aria-hidden="true"><b class="h" style="width:16px;height:16px;box-shadow:0 0 18px var(--hat)"></b><b class="l" style="width:10px;height:10px;box-shadow:0 0 14px var(--lofi)"></b></div>
-        <h3>Performance FX</h3><p>Hold EDIT and play sixteen effects on the white keys: filters, rolls, repeats, tape stop. With REC they stay on the steps, to mute or undo.</p></div>
-      <div class="card cut"><div class="glyph" aria-hidden="true"><b class="h" style="width:12px;height:12px"></b><b class="c" style="width:7px;height:7px"></b><b style="width:12px;height:12px;background:var(--lamp)"></b></div>
-        <h3>A screen that plays along</h3><p>HOME draws every hit as it happens, each engine has its own picture, and the effects you play bend the screen. Themes are picked when you install.</p></div>
-    </div>
-  </div>
+<main class="wrap">
+<section class="intro">
+  <h1>PO-77</h1>
+  <p>Firmware that turns the M-VAVE FM-1 into a drum machine: 11 drum sounds on the black keys, a 16-step sequencer
+    on the white keys, and effects you play live and record onto the steps.</p>
+  <p>Version {{VERSION}}. All three looks are in the firmware; the buttons at the top show this page in each of
+    them. On the FM-1: hold <kbd>HOME</kbd> and turn <kbd>SELECT</kbd>.</p>
+  <div class="row"><a class="btn" href="install/">Install</a><a class="btn ghost" href="firmware/{{PKG}}" download>{{PKG}}</a></div>
+  <nav class="toc" aria-label="Manual">
+    <a href="#start">The panel</a><a href="#play">Play</a><a href="#steps">Make a beat</a><a href="#live">Record live</a>
+    <a href="#sound">Sound</a><a href="#sends">Sends</a><a href="#step">One step</a><a href="#patterns">Patterns</a>
+    <a href="#fx">Effects</a><a href="#fxseq">Effects on the steps</a><a href="#notes">Notes</a><a href="#lfo">LFO</a>
+    <a href="#humanize">Humanize</a><a href="#mix">Mix</a><a href="#projects">Projects and kits</a><a href="#undo">Undo and delete</a>
+    <a href="#midi">MIDI</a>
+  </nav>
 </section>
 
-<section class="block" id="themes">
-  <div class="wrap">
-    <p class="code">// 02 <b>themes</b></p>
-    <h2>The screen plays along.</h2>
-    <p class="sub">HOME draws every hit as it happens, and bends with the effects you play. HOME held and SELECT turned
-      goes through the themes on the FM-1.</p>
-    <div class="hero-theme theme cyber">
-      <div class="shots4">
-        <img src="img/theme-cyber.png" width="240" height="240" alt="CYBER's HOME: the kick's core and rings, the instrument in a cut-corner tab">
-        <img src="img/engine-cyber.png" width="240" height="240" alt="CYBER's ENGINE: the kick's knobs as slanted cards">
-        <img src="img/seq-cyber.png" width="240" height="240" alt="CYBER's SEQ: the step grid in red and cyan">
-        <img src="img/mix-cyber.png" width="240" height="240" alt="CYBER's MIX: the eleven levels as segmented bars">
-      </div>
-      <h3><span class="stars" aria-hidden="true"><b class="k"></b><b class="h"></b><b class="c"></b></span>CYBER</h3>
-      <p>The default. Red and cyan on black with a red cast, cut corners, slanted cells: on HOME all eleven play off
-        one another on one stage, the kick a core whose rings the others duck with.</p>
-    </div>
-    <div class="themes" style="margin-top:22px">
-      <article class="theme constellation">
-        <div class="shots"><img src="img/theme-constellation.png" width="240" height="240" alt="CONSTELLATION's HOME: the instruments as stars, rings at their hits"><img src="img/engine-constellation.png" width="240" height="240" alt="CONSTELLATION's ENGINE: the kick as a planet and its rings"></div>
-        <h3><span class="stars" aria-hidden="true"><b class="k"></b><b class="c"></b><b class="h"></b><b class="l"></b><b class="s"></b></span>CONSTELLATION</h3>
-        <p>Black and the instruments' colours: a sky where every instrument is a star and every hit a ring.</p>
-      </article>
-      <article class="theme lamplight">
-        <div class="shots"><img src="img/theme-lamplight.png" width="240" height="240" alt="LAMPLIGHT's HOME: a dark room with lamps"><img src="img/engine-lamplight.png" width="240" height="240" alt="LAMPLIGHT's ENGINE page: the kick as a swinging lamp"></div>
-        <h3><span class="stars" aria-hidden="true"><b style="background:var(--lamp)"></b></span>LAMPLIGHT</h3>
-        <p>A dark room, lit only by what you play. Stopped, it falls asleep and says something now and then.</p>
-      </article>
-    </div>
+<section class="man" id="start">
+  <h2>The panel</h2>
+  <p class="lead">Black keys are the drums. White keys are the 16 steps. Everything else is on the buttons and knobs.</p>
+  <div class="pair">
+    <figure class="screen"><img data-shot="home" width="240" height="240" alt="HOME: the main screen"><figcaption>HOME</figcaption></figure>
+    <div class="fm1" data-shot="home" data-marks="- drums B*|- steps W*|- start PLAY|- record REC"></div>
   </div>
+  <div class="how"><ul>
+    <li><b>Black keys</b> Kick, 808, tom, clap, snare, closed hat, open hat, cymbal, lo-fi cymbal, riser, bass (left to right).</li>
+    <li><b>White keys</b> Steps 1–16 of the pattern.</li>
+    <li><b><kbd>PLAY</kbd></b> Start and stop. <kbd>REC</kbd> turns recording on and off.</li>
+    <li><b><kbd>MASTER</kbd></b> Volume. <kbd>SELECT</kbd> how hard the keys hit (velocity). <kbd>ALGORITHM</kbd> which sound sits on the chosen key. <kbd>PRESETS</kbd> kits.</li>
+    <li><b><kbd>K1</kbd>–<kbd>K4</kbd></b> The four knobs on the right: whatever the screen shows above them.</li>
+    <li><b><kbd>OCT-</kbd> / <kbd>OCT+</kbd></b> Undo / redo.</li>
+  </ul></div>
 </section>
 
-<section class="block" id="install">
-  <div class="wrap">
-    <p class="code">// 03 <b>install</b></p>
-    <h2>Two minutes over USB.</h2>
-    <p class="sub">Version {{VERSION}} is early: it runs in the simulator and the emulator and is being tried on the
-      FM-1 now. You install it at your own risk; the installer can put M-VAVE's own firmware back.</p>
-    <ol class="steps">
-      <li>Connect the FM-1 by USB and open the installer in Chrome or Edge.</li>
-      <li>Tick the themes you want, back up what you keep on the FM-1.</li>
-      <li>Press Install and allow MIDI. Do not unplug the cable while it writes.</li>
-    </ol>
-    <div class="row" style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:34px">
-      <a class="btn" href="install/"><span class="dot"></span>Open the installer</a>
-      <a class="btn ghost" href="firmware/{{PKG}}" download>{{PKG}}</a>
-    </div>
-    <p class="note">From the command line, with every theme:</p>
-    <div class="cmd"><span>$ </span>python3 tools/fm1_install.py {{PKG}}</div>
+<section class="man" id="play">
+  <h2>Play the drums</h2>
+  <p class="lead">Tap a black key: it plays and becomes the chosen instrument (its name is at the top of the screen).</p>
+  <div class="pair">
+    <figure class="screen"><img data-shot="home" width="240" height="240" alt="HOME with KICK chosen"><figcaption>HOME</figcaption></figure>
+    <div class="fm1" data-shot="home" data-marks="1 tap b0|2 turn SELECT|3 turn ALGORITHM"></div>
   </div>
+  <div class="how"><ul>
+    <li><b>Louder or softer</b> Turn <kbd>SELECT</kbd>. The number after the name is the velocity.</li>
+    <li><b>Another sound on this key</b> Turn <kbd>ALGORITHM</kbd>: any of the 16 drum sounds can sit on any key.</li>
+    <li><b>Back to this screen</b> Tap <kbd>HOME</kbd> from anywhere.</li>
+  </ul></div>
+</section>
+
+<section class="man" id="steps">
+  <h2>Make a beat step by step</h2>
+  <p class="lead">Turn REC on, choose a drum, tap the steps it should play on. Tap a lit step again to take it off.</p>
+  <div class="pair">
+    <figure class="screen"><img data-shot="seq" width="240" height="240" alt="SEQ: every instrument's steps as a grid"><figcaption>SEQ</figcaption></figure>
+    <div class="fm1" data-shot="seq" data-marks="1 tap REC|2 tap b0|3 tap w0,w4,w8,w12|4 tap PLAY"></div>
+  </div>
+  <div class="how"><ul>
+    <li><b>1. <kbd>REC</kbd></b> Recording on (without it, white keys only play the step and change nothing).</li>
+    <li><b>2. A black key</b> The drum to put on the steps.</li>
+    <li><b>3. White keys</b> Put it on / take it off a step.</li>
+    <li><b>4. <kbd>PLAY</kbd></b> Hear it. Each start plays from the first step.</li>
+    <li><b>See every drum at once</b> Tap <kbd>SEQ</kbd>: the grid. It works the same as HOME.</li>
+  </ul></div>
+</section>
+
+<section class="man" id="live">
+  <h2>Record live</h2>
+  <p class="lead">With REC on and the beat playing, whatever you play on the black keys is written in.</p>
+  <div class="pair">
+    <figure class="screen"><img data-shot="rec_setup" width="240" height="240" alt="REC SETUP over the screen while REC is held"><figcaption>REC held: REC SETUP</figcaption></figure>
+    <div class="fm1" data-shot="rec_setup" data-marks="1 hold REC|2 turn K1,K2,K3,K4|3 tap b0"></div>
+  </div>
+  <div class="how"><ul>
+    <li><b>Hold <kbd>REC</kbd></b> REC SETUP: <kbd>K1</kbd> how hard hits snap to the grid, <kbd>K2</kbd> how close is close enough to keep as played, <kbd>K3</kbd> count-in (off, 1 or 2 bars), <kbd>K4</kbd> metronome volume. Let go: recording is on.</li>
+    <li><b>Quick start</b> Stopped, hold <kbd>REC</kbd> and hit a black key: the beat starts right there and records from that hit.</li>
+    <li><b>Knobs are recorded too</b> With REC on and playing, turning a sound knob writes it onto the steps as they pass (automation).</li>
+    <li><b>Undo a take</b> <kbd>OCT-</kbd> removes the last pass you recorded.</li>
+  </ul></div>
+</section>
+
+<section class="man" id="sound">
+  <h2>Change the sound</h2>
+  <p class="lead">Three pages of four knobs for the chosen drum. The page shows what each knob does, in its colour.</p>
+  <div class="pair two">
+    <figure class="screen"><img data-shot="engine" width="240" height="240" alt="ENGINE page"><figcaption><kbd>SEL</kbd> ENGINE</figcaption></figure>
+    <figure class="screen"><img data-shot="env" width="240" height="240" alt="ENV page"><figcaption><kbd>ENV</kbd> ENVELOPE</figcaption></figure>
+    <div class="fm1" data-shot="engine" data-marks="1 tap SEL,ENV,FX|2 turn K1,K2,K3,K4"></div>
+  </div>
+  <div class="how"><ul>
+    <li><b><kbd>SEL</kbd> ENGINE</b> The drum itself: tune, click, body, model and so on.</li>
+    <li><b><kbd>ENV</kbd> ENVELOPE</b> How long it rings, its pitch drop, its shape.</li>
+    <li><b><kbd>FX</kbd> FX</b> Its own filter, resonance, drive and chorus.</li>
+    <li><b>Everything is kept</b> Changes are saved by themselves. To keep a kit for other projects, see <a href="#projects">kits</a>.</li>
+  </ul></div>
+</section>
+
+<section class="man" id="sends">
+  <h2>Sends: delay, reverb, lo-fi, drive</h2>
+  <p class="lead">On HOME and SEQ the four knobs send the chosen drum to the shared effects. While you turn, the screen shows the send over the steps.</p>
+  <div class="pair">
+    <figure class="screen"><img data-shot="sends" width="240" height="240" alt="A send drawn over the steps while turned"><figcaption>HOME, K2 turned</figcaption></figure>
+    <div class="fm1" data-shot="sends" data-marks="- turn K1,K2,K3,K4"></div>
+  </div>
+  <div class="how"><ul>
+    <li><b><kbd>K1</kbd> delay, <kbd>K2</kbd> reverb, <kbd>K3</kbd> lo-fi, <kbd>K4</kbd> drive</b> The small bars at the bottom of HOME show them.</li>
+    <li><b>Only on one step</b> Hold its white key and turn: that step gets its own amount (see <a href="#step">One step</a>).</li>
+    <li><b>The effects themselves</b> Their settings are on <kbd>GLO</kbd> (see <a href="#mix">Mix</a>).</li>
+  </ul></div>
+</section>
+
+<section class="man" id="step">
+  <h2>Change one step</h2>
+  <p class="lead">Hold a white key and turn any knob: only that step changes (a lock). Hold it and tap EDIT for the step's timing, roll, pitch and velocity.</p>
+  <div class="pair">
+    <figure class="screen"><img data-shot="step_edit" width="240" height="240" alt="STEP EDIT"><figcaption>STEP EDIT</figcaption></figure>
+    <div class="fm1" data-shot="step_edit" data-marks="1 hold w4|2 tap EDIT|3 turn K1,K2,K3,K4"></div>
+  </div>
+  <div class="how"><ul>
+    <li><b>Hold a white key + turn a knob</b> A lock on that step: on any sound page, and the sends.</li>
+    <li><b>Hold a white key + <kbd>EDIT</kbd></b> STEP EDIT: <kbd>K1</kbd> early / late, <kbd>K2</kbd> roll (repeats), <kbd>K3</kbd> pitch, <kbd>K4</kbd> velocity. A black key picks which drum of the step you edit.</li>
+    <li><b>Another step</b> In STEP EDIT, tap its white key.</li>
+  </ul></div>
+</section>
+
+<section class="man" id="patterns">
+  <h2>Patterns and chains</h2>
+  <p class="lead">Up to 16 patterns. Everything here is done while holding SEQ; a hint shows up after a moment.</p>
+  <div class="pair">
+    <figure class="screen"><img data-shot="seq_hint" width="240" height="240" alt="SEQ held: the hint"><figcaption>SEQ held</figcaption></figure>
+    <div class="fm1" data-shot="seq_hint" data-marks="1 hold SEQ|2 tap W*"></div>
+  </div>
+  <div class="how"><ul>
+    <li><b><span class="combo"><kbd>SEQ</kbd> + white keys</span></b> Which patterns play, in order (tap 1, 1, 2, 3 for a chain). Playing, it starts after the current one ends.</li>
+    <li><b><span class="combo"><kbd>SEQ</kbd> + black keys</span></b> Mute / unmute drums (each pattern has its own mutes).</li>
+    <li><b><span class="combo"><kbd>SEQ</kbd> + <kbd>OCT+</kbd></span></b> Copy the pattern into the next empty one. <span class="combo"><kbd>SEQ</kbd> + <kbd>OCT-</kbd></span> clear it.</li>
+    <li><b><span class="combo"><kbd>SEQ</kbd> + <kbd>SELECT</kbd></span></b> Edit another pattern while the chain plays.</li>
+  </ul></div>
+</section>
+
+<section class="man" id="fx">
+  <h2>Play effects</h2>
+  <p class="lead">Hold EDIT and hold a white key: an effect on the whole beat, as long as you hold it (like the PO-12). With REC on while playing, it is written onto the steps it covers.</p>
+  <div class="pair two">
+    <figure class="screen"><img data-shot="pfx_live" width="240" height="240" alt="Effects playing: their names at the top"><figcaption>EDIT + keys held</figcaption></figure>
+    <figure class="screen"><img data-shot="pfx_knobs" width="240" height="240" alt="A knob turned while holding an effect: its knobs at the bottom"><figcaption>+ a knob turned</figcaption></figure>
+    <div class="fm1" data-shot="pfx_knobs" data-marks="1 hold EDIT|2 hold w3,w8|3 turn K4"></div>
+  </div>
+  <div class="how"><ul>
+    <li><b>Knobs while holding</b> <kbd>K1</kbd>–<kbd>K4</kbd> change the effect you hold; its knobs show at the bottom. With REC, the step gets those values.</li>
+    <li><b>Several at once</b> One from each group: e.g. a filter and a roll together. A second key from the same group replaces the first.</li>
+    <li><b>Rolls and stutter</b> Their speed is on <kbd>K4</kbd>, right under your fingers.</li>
+    <li><b>Let go early</b> Let go in the first half of a step and that step is left as it was.</li>
+  </ul></div>
+  <table class="fx">
+    <thead><tr><th>Key</th><th>Effect</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td>1 LO-FI</td><td>Color</td><td>Fewer bits, lower rate: crunchy.</td></tr>
+      <tr><td>2 DRIVE</td><td>Color</td><td>Each drum distorted on its own, tails pulled up (the PO-12's).</td></tr>
+      <tr><td>3 COLOR</td><td>Color</td><td>Old gear: tape, flutter, tube, vinyl, radio.</td></tr>
+      <tr><td>4 LP</td><td>Filter</td><td>Low-pass: darker.</td></tr>
+      <tr><td>5 HP</td><td>Filter</td><td>High-pass: thinner.</td></tr>
+      <tr><td>6 SWEEP</td><td>Filter</td><td>A filter moving in time with the bar.</td></tr>
+      <tr><td>7 RESONATOR</td><td>Filter</td><td>The beat rings at a note.</td></tr>
+      <tr><td>8 ROLL</td><td>Roll</td><td>Fast repeats of the drums on the step.</td></tr>
+      <tr><td>9 ROLL 3</td><td>Roll</td><td>Slower repeats, in triplets.</td></tr>
+      <tr><td>10 SHUFFLE</td><td>Roll</td><td>The steps rearranged: for fills.</td></tr>
+      <tr><td>11 STUTTER</td><td>Roll</td><td>A tiny slice looped.</td></tr>
+      <tr><td>12 REVERSE</td><td>Chaos</td><td>What just played, backwards.</td></tr>
+      <tr><td>13 SCATTER</td><td>Chaos</td><td>Slices swapped around.</td></tr>
+      <tr><td>14 TAPE STOP</td><td>Chaos</td><td>Slows down to a stop.</td></tr>
+      <tr><td>15 SPRING</td><td>Space</td><td>Spring reverb.</td></tr>
+      <tr><td>16 ECHO</td><td>Space</td><td>Repeats that get dirtier; cut the moment you let go.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="man" id="fxseq">
+  <h2>Effects on the steps</h2>
+  <p class="lead">Tap EDIT: the recorded effects, one row per effect, in five groups. Turn SELECT to open a group.</p>
+  <div class="pair two">
+    <figure class="screen"><img data-shot="pfx_step" width="240" height="240" alt="A step's effect open: its knobs at the bottom"><figcaption>A step tapped</figcaption></figure>
+    <figure class="screen"><img data-shot="pfx_default" width="240" height="240" alt="An effect's default settings"><figcaption>A key held: defaults</figcaption></figure>
+    <div class="fm1" data-shot="pfx_step" data-marks="1 tap EDIT|2 turn SELECT|3 tap w8|4 turn K1,K2,K3,K4"></div>
+  </div>
+  <div class="how"><ul>
+    <li><b>Tap a white key</b> That step's effect (in the open group): its knobs at the bottom, change them with <kbd>K1</kbd>–<kbd>K4</kbd>. Tap again to close.</li>
+    <li><b>Hold a white key</b> The settings an effect starts with when you play it live (for the effect on that key).</li>
+    <li><b><kbd>REC</kbd> + a white key</b> Mute / unmute the effect on that step.</li>
+    <li><b><kbd>ALGORITHM</kbd></b> Mute the whole group in this pattern.</li>
+    <li><b>Hold <kbd>OCT-</kbd></b> Clear the open group. <span class="combo"><kbd>EDIT</kbd> + <kbd>OCT-</kbd></span> (from any screen) clears every effect of the pattern. Tap <kbd>OCT-</kbd> to undo.</li>
+  </ul></div>
+</section>
+
+<section class="man" id="notes">
+  <h2>Play notes (bass and more)</h2>
+  <p class="lead">ARP turns every key into a note of the chosen drum: the bass, or a tom, or anything.</p>
+  <div class="pair">
+    <figure class="screen"><img data-shot="arp" width="240" height="240" alt="ARP with REC on the SEQ screen"><figcaption>ARP + REC on SEQ</figcaption></figure>
+    <div class="fm1" data-shot="arp" data-marks="1 tap b10|2 tap ARP|3 play W*"></div>
+  </div>
+  <div class="how"><ul>
+    <li><b><kbd>ARP</kbd></b> Keys play notes. <kbd>OCT-</kbd> / <kbd>OCT+</kbd> change the octave (undo is <span class="combo"><kbd>HOME</kbd> + <kbd>OCT-</kbd></span> here).</li>
+    <li><b>Live</b> <kbd>REC</kbd> + <kbd>PLAY</kbd> and play: notes are recorded, long ones too.</li>
+    <li><b>Step by step</b> On the SEQ screen, stopped, with <kbd>REC</kbd>: each note goes to the cursor and the cursor moves on. <kbd>SELECT</kbd> moves the cursor; hold a key and turn <kbd>SELECT</kbd> for a long note; <kbd>ALGORITHM</kbd> erases.</li>
+  </ul></div>
+</section>
+
+<section class="man" id="lfo">
+  <h2>LFO: make a knob move by itself</h2>
+  <p class="lead">On a sound page, hold LFO and turn a knob: that knob now wobbles. Tap LFO to see and edit them.</p>
+  <div class="pair">
+    <figure class="screen"><img data-shot="lfo" width="240" height="240" alt="The LFO page"><figcaption>LFO</figcaption></figure>
+    <div class="fm1" data-shot="lfo" data-marks="1 hold LFO|2 turn K1|3 tap LFO"></div>
+  </div>
+  <div class="how"><ul>
+    <li><b>On the LFO page</b> <kbd>SELECT</kbd> picks one; <kbd>K1</kbd> rate, <kbd>K2</kbd> shape, <kbd>K3</kbd> depth, <kbd>K4</kbd> target; <kbd>ALGORITHM</kbd> its direction.</li>
+    <li><b>On the velocity</b> Hold <kbd>LFO</kbd> and turn <kbd>SELECT</kbd>.</li>
+    <li><b>Delete</b> <kbd>OCT-</kbd> on the LFO page, <kbd>OCT+</kbd> brings it back.</li>
+    <li><b>Recorded knob moves</b> Hold a black key and tap <kbd>EDIT</kbd>: that drum's automation, a lane per knob.</li>
+  </ul></div>
+</section>
+
+<section class="man" id="humanize">
+  <h2>Humanize</h2>
+  <p class="lead">SAVE opens HUMANIZE for the chosen drum: accents and timing for all its hits in the pattern at once.</p>
+  <div class="pair">
+    <figure class="screen"><img data-shot="humanize" width="240" height="240" alt="HUMANIZE"><figcaption>HUMANIZE</figcaption></figure>
+    <div class="fm1" data-shot="humanize" data-marks="1 tap SAVE|2 turn K1|3 tap OCT+"></div>
+  </div>
+  <div class="how"><ul>
+    <li><b><kbd>K1</kbd> a pattern of accents</b> <kbd>K2</kbd>–<kbd>K4</kbd> the loud, middle and soft velocities.</li>
+    <li><b><kbd>SELECT</kbd> ahead or behind the beat</b> <kbd>ALGORITHM</kbd> random timing.</li>
+    <li><b><kbd>OCT+</kbd> keep it</b> <kbd>OCT-</kbd> cancel. The project saves itself; SAVE is only this screen.</li>
+  </ul></div>
+</section>
+
+<section class="man" id="mix">
+  <h2>Mix, tempo, global effects</h2>
+  <p class="lead">Tap GLO: MIX first, then each tap the next page: DELAY, REVERB, LO-FI, COMP / DRIVE, SIDECHAIN, EXPORT.</p>
+  <div class="pair two">
+    <figure class="screen"><img data-shot="mix" width="240" height="240" alt="MIX"><figcaption>MIX</figcaption></figure>
+    <figure class="screen"><img data-shot="delay" width="240" height="240" alt="DELAY"><figcaption>DELAY</figcaption></figure>
+    <div class="fm1" data-shot="mix" data-marks="1 tap GLO|2 turn SELECT|3 turn ALGORITHM"></div>
+  </div>
+  <div class="how"><ul>
+    <li><b>MIX</b> <kbd>SELECT</kbd> tempo, <kbd>ALGORITHM</kbd> swing; <kbd>K1</kbd> level, <kbd>K2</kbd> pan of the chosen drum, <kbd>K4</kbd> stereo width.</li>
+    <li><b>Effect pages</b> The knobs set the effect; <kbd>SELECT</kbd> the chosen drum's send to it.</li>
+    <li><b>EXPORT</b> Plays the chain one drum at a time, for recording stems.</li>
+  </ul></div>
+</section>
+
+<section class="man" id="projects">
+  <h2>Projects and kits</h2>
+  <p class="lead">Your work saves itself. Hold GLO for the projects; turn PRESETS for the kits.</p>
+  <div class="pair two">
+    <figure class="screen"><img data-shot="projects" width="240" height="240" alt="PROJECTS"><figcaption>GLO held</figcaption></figure>
+    <figure class="screen"><img data-shot="kits" width="240" height="240" alt="KITS"><figcaption>PRESETS turned</figcaption></figure>
+    <div class="fm1" data-shot="projects" data-marks="1 hold GLO|2 turn SELECT|3 tap OCT+"></div>
+  </div>
+  <div class="how"><ul>
+    <li><b>Projects</b> <kbd>SELECT</kbd> picks one, <kbd>OCT+</kbd> opens it (or a new one), <kbd>OCT-</kbd> deletes. Up to 13.</li>
+    <li><b>Kits</b> Turn <kbd>PRESETS</kbd> right: each kit is heard at once. Back to the middle: your kit as it was. Touch anything on a kit to keep it.</li>
+    <li><b>New kit</b> Turn <kbd>PRESETS</kbd> left of the middle.</li>
+  </ul></div>
+</section>
+
+<section class="man" id="undo">
+  <h2>Undo and delete</h2>
+  <p class="lead">Tap OCT- to undo, OCT+ to redo. To delete, hold the thing and press OCT-.</p>
+  <div class="pair">
+    <figure class="screen"><img data-shot="seq" width="240" height="240" alt="SEQ"><figcaption>SEQ</figcaption></figure>
+    <div class="fm1" data-shot="seq" data-marks="1 hold w4|2 tap OCT-"></div>
+  </div>
+  <div class="how"><ul>
+    <li><b><span class="combo">white key + <kbd>OCT-</kbd></span></b> Clear that step.</li>
+    <li><b><span class="combo">black key + <kbd>OCT-</kbd></span></b> Clear that drum from the pattern.</li>
+    <li><b><span class="combo"><kbd>SEQ</kbd> + <kbd>OCT-</kbd></span></b> Clear the pattern.</li>
+    <li><b><span class="combo"><kbd>EDIT</kbd> + <kbd>OCT-</kbd></span></b> Clear every effect of the pattern.</li>
+    <li><b>All of it</b> can be undone with <kbd>OCT-</kbd>.</li>
+  </ul></div>
+</section>
+
+<section class="man" id="midi">
+  <h2>MIDI in</h2>
+  <p class="lead">Plug a MIDI cable (TRS jack) or USB. Nothing to set up.</p>
+  <div class="how"><ul>
+    <li><b>Clock</b> Start, stop and tempo follow the clock that comes in.</li>
+    <li><b>Notes</b> General MIDI drum notes play the drums (36 kick, 38 snare, 42 closed hat...); C4 and up play the bass. With ARP on, every note plays the chosen drum.</li>
+    <li><b>Both on one cable</b> Clock and notes can come together. With REC on, notes are recorded.</li>
+  </ul></div>
 </section>
 </main>
 
-<footer class="foot">
-  <div class="wrap">
-    <p><span class="stars" aria-hidden="true"><b class="k"></b><b class="c"></b><b class="h"></b><b class="l"></b><b class="s"></b></span>&nbsp;
-      PO-77 is free software under GPL-3.0: <a href="https://github.com/tutelws/PO-77">github.com/tutelws/PO-77</a>.</p>
-    <p>Built on fm1-base and felucca-bsp, from Felucca by Leo Kuroshita, Hügelton Instruments. Fonts: Rajdhani and
-      Barlow (SIL OFL).</p>
-    <p>M-VAVE and FM-1 are trademarks of their owners. PO-77 is not affiliated with M-VAVE.</p>
-  </div>
-</footer>
+<footer class="foot"><div class="wrap">
+  <p>PO-77 is free software (GPL-3.0): <a href="https://github.com/tutelws/PO-77">github.com/tutelws/PO-77</a>. Built on fm1-base and felucca-bsp.</p>
+  <p>M-VAVE and FM-1 are trademarks of their owners. PO-77 is not affiliated with M-VAVE.</p>
+</div></footer>
 </body>
 </html>

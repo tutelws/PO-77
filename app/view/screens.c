@@ -8,7 +8,7 @@ static const char *const PAGE_NAME[NPAGE + 1] = {"ENGINE", "ENV", "FX", "STEP ED
 static const char *const PFX_KNOB[16][4] = {   /* (the keys in order, 0.45) */
     {"AMOUNT", "TONE", "", ""}, {"GAIN", "TONE", "LEVEL", ""}, {"MODE", "AMOUNT", "", ""},
     {"CUTOFF", "RESO", "", ""}, {"CUTOFF", "RESO", "", ""}, {"SPEED", "MODE", "RESO", ""}, {"NOTE", "DECAY", "", ""},
-    {"RATE", "VEL RMP", "PITCH RMP", "ACCEL"}, {"RATE", "VEL RMP", "PITCH RMP", "ACCEL"}, {"MODE", "AMOUNT", "", ""},
+    {"RATE", "VEL RMP", "PITCH", "ACCEL"}, {"RATE", "VEL RMP", "PITCH", "ACCEL"}, {"MODE", "AMOUNT", "", ""},
     {"LENGTH", "", "", ""},
     {"LENGTH", "", "", ""}, {"SIZE", "AMOUNT", "", ""}, {"SPEED", "", "", ""},
     {"AMOUNT", "DECAY", "", ""}, {"TIME", "DECAY", "", ""}};

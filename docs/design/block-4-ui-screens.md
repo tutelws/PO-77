@@ -47,8 +47,12 @@ Done to HOME's finished picture a band at a time, as it is sent (no second frame
 - Target: 25–30 fps for CYBER and CONSTELLATION, 12–15 fps for LAMPLIGHT. In the emulator CYBER's HOME keeps ~27 changes a second on a full beat.
 - Cost (0.15): the three themes together ~17 KB of the 581 KB app slot; each alone 4–10 KB. RAM: none of their own (the one canvas).
 
-## 4.4 Themes in the installer
-The web installer has a box for each theme (app/site/install_app.js); the ones ticked are built in. `tools/release.py X.Y` builds the package in all 7 sets (po-77-X.Y.fwsc every theme, po-77-X.Y-cyber-lamplight.fwsc …; the names in the order CYBER, CONSTELLATION, LAMPLIGHT, as the installer lists them). The site's icon (tools/site.py icon77): "77" in Rajdhani Bold, CYBER's yellow, on a chip cut as CYBER's instrument tab (its dark cyan fill, a cyan edge), `tools/site.py X.Y` puts them beside it; a box changed loads that package before Install. At least one stays ticked. The package's file size is the same (the app slot); what changes is the code in it.
+## 4.4 The site (0.49.2)
+- Every firmware has every theme; the installer has no choice (`tools/release.py X.Y` builds the one package; build.sh PO77_THEMES still builds fewer by hand).
+- The front page is the manual, in plain words: a section a job (the panel, play, a beat step by step, live, the sound, the sends, one step, patterns, effects, the effects' steps, notes, LFO, humanize, mix, projects and kits, undo and delete, MIDI), each with the screen it happens on (the theme's picture, app/site/img/<theme>/) and the FM-1 drawn beside it (fm1-base's web/fm1panel.js) with the controls it uses lit and marked in order (1 HOLD, 2 TAP, TURN ...; po77.js data-marks). The installer only installs.
+- The bar at the top switches the whole site between CYBER (the default), CONSTELLATION and LAMPLIGHT (po77.css: the theme's colours, its header — CYBER's instrument tab, CONSTELLATION's stars, LAMPLIGHT's lamp —, its corners, the pictures), kept in the browser.
+- The pictures come from the host build: a script plays a beat and visits each screen once a theme (HOME + SELECT first), shots into app/site/img/<theme>/ (palette PNGs).
+- The site's icon (tools/site.py icon77): "77" in Rajdhani Bold, CYBER's yellow, on a chip cut as CYBER's instrument tab (its dark cyan fill, a cyan edge).
 
 ## Open
 - LAMPLIGHT: how eerie (cosy-strange ↔ really unsettling).

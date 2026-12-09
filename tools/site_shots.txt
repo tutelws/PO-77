@@ -1,0 +1,154 @@
+# The site's pictures (app/site/img/<theme>/): run with the host build, after HOME + SELECT to the theme (CYBER: none,
+# CONSTELLATION: SELECT 1, LAMPLIGHT: SELECT 2), e.g. app/build/host/po-77_host this.txt OUT_DIR; then palette PNGs
+wait 300
+tap REC
+tapkey b0
+tapkey w0
+tapkey w4
+tapkey w8
+tapkey w12
+tapkey b1
+tapkey w6
+tapkey w14
+tapkey b4
+tapkey w4
+tapkey w12
+tapkey b5
+tapkey w2
+tapkey w6
+tapkey w10
+tapkey w11
+tapkey w14
+tapkey b7
+tapkey w8
+tapkey b10
+tapkey w3
+tapkey w9
+tapkey w13
+tap REC
+tapkey b0
+wait 100
+press REC
+wait 500
+shot rec_setup.png
+release REC
+tap PLAY
+wait 1960
+shot home.png
+turn K2 12
+wait 150
+shot sends.png
+wait 1700
+press EDIT
+key w3 down
+wait 200
+key w8 down
+wait 250
+shot pfx_live.png
+turn K4 8
+wait 150
+shot pfx_knobs.png
+key w8 up
+key w3 up
+release EDIT
+wait 1800
+tap REC
+tap SEQ
+wait 400
+shot seq.png
+press SEQ
+wait 500
+shot seq_hint.png
+release SEQ
+wait 100
+tap HOME
+tap EDIT
+wait 400
+turn SELECT 2
+wait 400
+shot pfx_seq.png
+tap PLAY
+wait 100
+tapkey w8
+wait 400
+shot pfx_step.png
+tapkey w8
+wait 100
+key w10 down
+wait 700
+key w10 up
+wait 300
+shot pfx_default.png
+tap EDIT
+wait 200
+tap HOME
+wait 100
+tap SEL
+wait 400
+shot engine.png
+tap ENV
+wait 400
+shot env.png
+tap FX
+wait 400
+shot fx.png
+tap HOME
+wait 100
+key w4 down
+wait 50
+tap EDIT
+wait 100
+key w4 up
+wait 300
+shot step_edit.png
+tap HOME
+wait 200
+tap SEL
+press LFO
+turn K1 6
+release LFO
+wait 200
+tap LFO
+wait 400
+shot lfo.png
+tap HOME
+wait 200
+tap SAVE
+wait 400
+shot humanize.png
+tap OCT-
+wait 200
+tap HOME
+tapkey b10
+tap ARP
+tap SEQ
+tap REC
+wait 300
+shot arp.png
+tap REC
+tap ARP
+tap HOME
+tapkey b0
+wait 1400
+tap GLO
+wait 400
+shot mix.png
+tap GLO
+wait 400
+shot delay.png
+tap HOME
+wait 100
+press GLO
+wait 900
+release GLO
+wait 300
+shot projects.png
+tap HOME
+wait 200
+turn PRESET 1
+wait 400
+shot kits.png
+turn PRESET -1
+wait 200
+tap HOME
+wait 300
