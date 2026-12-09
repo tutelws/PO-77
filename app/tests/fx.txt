@@ -59,7 +59,7 @@ expect pfxrow 2
 tapkey w8
 tapkey w9
 wait 30
-turn ALGO 1
+turn PRESET 1
 wait 300
 expect fxoff 4
 shot p_seq_row.png
@@ -67,7 +67,7 @@ turn SELECT -1
 wait 300
 shot p_seq_filter.png
 turn SELECT 1
-turn ALGO 1
+turn PRESET -1
 wait 30
 expect fxoff 0
 turn SELECT -2

@@ -1030,8 +1030,8 @@ static void draw_pfx(void)
 {
     const pattern_t *p = shown();
     uint32_t r, s;
-    const fxstep_t *ed = ui.pfx_edit >= 0 && !(ui.btn >> B_EDIT & 1u) ? &p->fx[ui.pfx_edit][ui.pfx_row] : 0;
-    int held = ed && (ed->fx & 0x7Fu);   /* (0.42.7: a step's effect opened, its knobs; a live one held: the blocks
+    const fxstep_t *ed = ui.pfx_edit >= 0 ? &p->fx[ui.pfx_edit][ui.pfx_row] : 0;   /* (0.50: the cursor's step) */
+    int cur = ed && ui.pfx_key < 0 && !(ui.btn >> B_EDIT & 1u), held = cur && (ed->fx & 0x7Fu);   /* (0.42.7: a step's effect opened, its knobs; a live one held: the blocks
                                         * stay, the header names it) */
     int def = ui.pfx_def >= 0 && !(ui.btn >> B_EDIT & 1u);   /* (0.46: a key's effect's defaults opened) */
     cv_begin(240, 144, C_BG);
@@ -1068,8 +1068,8 @@ static void draw_pfx(void)
                                 cv_rect(x, ly + 1, 9, 10, bc);
                         } else
                             cv_rect(x + 4, ly + 5, 1, 1, s % 4u ? C_LINE : C_DIM);
-                        if (held && sel && (int)s == ui.pfx_edit && (p->fx[s][r].fx & 0x7Fu) == e + 1u)
-                            frame(x - 2, ly - 1, 13, 14, C_HIT);   /* (0.49: the step open, marked) */
+                        if (ed && sel && (int)s == ui.pfx_edit && e == 0u)   /* (0.50: the cursor, over the group) */
+                            frame(x - 2, y + 12, 13, hh - 14, ui.rec ? RGB(255, 60, 52) : C_HIT);
                     }
                 }
             } else {                   /* closed: its name, its effects in one lane (each its own shade) */
@@ -1091,21 +1091,36 @@ static void draw_pfx(void)
         }
     }
     cv_blit(0, 34);
-    pfx_panel_on = def || held;
-    if (def)
+    pfx_panel_on = def || cur || ui.pfx_key >= 0;
+    if (ui.pfx_key >= 0)               /* (an effect held: its defaults, drawn last over everything: frame()) */
+        ;
+    else if (def)
         pfx_panel((uint32_t)ui.pfx_def, ui.pfx_mem[ui.pfx_def], "DEFAULTS");
-    else if (held) {
+    else if (cur && !held) {           /* (the cursor on a step with nothing in the group) */
+        char st[12], sn[4];
+        st[0] = 0;
+        text_cat(st, "STEP ");
+        int_text(ui.pfx_edit + 1, sn);
+        text_cat(st, sn);
+        cv_begin(240, 16, C_BG);
+        cv_rect(0, 0, 240, 1, ROW_RGB(ui.pfx_row));
+        cv_text(8, 3, &FONT_XS, PFX_ROW[ui.pfx_row], C_FG);
+        cv_text(232 - text_w(&FONT_XS, st), 3, &FONT_XS, st, C_DIM);
+        cv_blit(0, 174);
+        cv_begin(240, 50, C_BG);
+        cv_text(8, 8, &FONT_XS, ui.rec ? "REC: ALGORITHM ERASES WHAT IT PASSES" : "NO EFFECT HERE", C_DIM);
+        cv_text(8, 26, &FONT_XS, "WHITE KEY HELD: PLAY AN EFFECT", C_DIM);
+        cv_blit(0, 190);
+    } else if (held) {
         char st[12], sn[4];
         st[0] = 0;
         text_cat(st, (ed->fx & FX_MUTE) ? "MUTED " : "STEP ");
         int_text(ui.pfx_edit + 1, sn);
         text_cat(st, sn);
         pfx_panel(pfx_key(ui.pfx_row, ed->fx & 0x7Fu), ed->v, st);
-    } else if (ui.btn >> B_EDIT & 1u)
-        foot(186, "EDIT HELD + WHITE KEY: PLAY AN FX", ui.rec ? "REC: WRITTEN   OCT-: CLEAR ALL FX" : "OCT-: CLEAR ALL FX");
-    else
-        foot(186, ui.rec ? "SELECT: BLOCK   WHITE: MUTE ITS FX" : "WHITE: STEP'S FX  HELD: DEFAULTS",
-             "ALGO: MUTE   OCT- HELD: CLEAR BLOCK");
+    } else
+        foot(186, ui.rec ? "WHITE: PLAY FX   ALGO: ERASE" : "WHITE: PLAY FX   ALGO: STEP",
+             "PRESETS: MUTE   OCT- HELD: CLEAR");
 }
 
 /* ------------------------------------------------ folders (LFO, AUTOMATION) --- */
@@ -1843,10 +1858,11 @@ void app_frame(void)
         fx_band(0);
     {                                  /* (0.49) an effect held, a knob of it turned: its knobs over the bottom, live */
         static int live_was;
-        int live = ui.pfx_key >= 0 && (ui.btn >> B_EDIT & 1u) && now - ui.pfx_kturn < 2000u && scr != 0x80u && !dlg.id;
+        int live = ui.pfx_key >= 0 && ((ui.btn >> B_EDIT & 1u) || ui.screen == SCR_PFX) && scr != 0x80u && !dlg.id;
+        /* (0.50: while it is held, always: its defaults, which its knobs change) */
         if (live)
             pfx_panel((uint32_t)ui.pfx_key, (const uint8_t *)pfx_live[pfx_key_row((uint32_t)ui.pfx_key)].v,
-                      ui.rec && play.playing ? "LIVE  REC" : "LIVE");
+                      ui.rec && play.playing ? "DEFAULTS  REC" : "DEFAULTS");
         if (scr != 0x80u)              /* a held button's hint (drawn last: on top) */
             draw_hint();
         ui.redraw = ui.redraw_page = 0;

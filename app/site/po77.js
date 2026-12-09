@@ -87,7 +87,7 @@ function drawPanel(div) {
     const [n, how, ids] = m.split(/\s+/);
     const tg = ids.split(",").flatMap((id) => target(P, id));
     if (!tg.length) return;
-    const label = (n === "-" ? "" : n + " ") + how.toUpperCase();
+    const label = (n === "-" ? "" : n + " ") + how.replace(/_/g, " ").toUpperCase();
     tg.forEach((t) => {
       if (t.kind === "btn") lb |= 1 << t.b.bit;
       if (t.kind === "key") {
@@ -97,7 +97,10 @@ function drawPanel(div) {
       if (t.kind === "knob") t.k.ring.setAttribute("opacity", 1);
     });
     const f = tg[0];
-    if (f.kind === "knob") badge(P, svg, f.k.x, f.k.y + f.k.r + 26, label, placed, 30);
+    if (f.kind === "knob") {           /* (the top row: over its name; the lower one: under it) */
+      const top = f.k.y < 150;
+      badge(P, svg, f.k.x, top ? f.k.y - f.k.r - 42 : f.k.y + f.k.r + 18, label, placed, top ? 30 : 30);
+    }
     else if (f.kind === "btn") {
       const bb = f.b.g.getBBox(), up = bb.y < 200;
       badge(P, svg, bb.x + bb.width / 2, up ? bb.y - 18 : bb.y + bb.height + 18, label, placed, up ? -30 : 30);

@@ -102,7 +102,7 @@ static void cy_header(const char *right, uint16_t rc)
 
 static void cy_status(int32_t y)
 {
-    char t[40], n[8];
+    char t[72], n[16];                 /* (0.50: 40 ran over with a chain and EDIT n: a crash) */
     status_text(t);
     if (seq_shown() != play.pat) {
         text_cat(t, " // ");

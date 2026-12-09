@@ -69,16 +69,18 @@ wait 400
 shot pfx_seq.png
 tap PLAY
 wait 100
-tapkey w8
+turn ALGO 9
 wait 400
 shot pfx_step.png
-tapkey w8
+tap OCT+
 wait 100
 key w10 down
-wait 700
-key w10 up
-wait 300
+wait 400
+turn K4 6
+wait 200
 shot pfx_default.png
+key w10 up
+wait 100
 tap EDIT
 wait 200
 tap HOME

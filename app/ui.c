@@ -18,6 +18,7 @@ static const uint8_t WHITE[NSTEP] = PLAT_WHITE_KEYS;
 #include "view/theme.h"
 static void theme_use(uint32_t id);
 static uint32_t theme_step(uint32_t id, int d);
+static void settings_save(void);
 static const char *theme_name(uint32_t id);
 
 /* ----------------------------------------------------------------- state --- */
@@ -628,6 +629,10 @@ static void pfx_release(uint32_t k)
         pfx_live[row].fx = 0;
     if (ui.pfx_key == (int)k)
         ui.pfx_key = -1;
+    if (ui.pfx_def_dirty && ui.pfx_key < 0) {   /* (0.50: its knobs turned while held: its defaults, kept) */
+        ui.pfx_def_dirty = 0;
+        settings_save();
+    }
     ui.redraw = 1;
 }
 
@@ -658,7 +663,9 @@ static void pfx_knob(uint32_t k, int32_t d)
     k = pfx_kmap(key, k);
     v = clamp(pfx_live[row].v[k] + d, 0, 127);
     pfx_live[row].v[k] = (uint8_t)v;
-    ui.pfx_mem[key][k] = (uint8_t)v;
+    ui.pfx_mem[key][k] = (uint8_t)v;  /* (its defaults: what it starts with next time, 0.50; a step's own knobs are
+                                        * the step's, they never touch these) */
+    ui.pfx_def_dirty = 1;
     ui.pfx_kturn = plat_ms();
     if (ui.rec && play.playing && pfx_live[row].fx)
         pfx_write(row, play.pat, play.step);
@@ -718,12 +725,43 @@ static void pfx_key_long(void)         /* PERFORMANCE FX SEQ, no REC: a white ke
     ui.redraw_page = 1;
 }
 
-static void pfx_row_toggle(void)       /* PERFORMANCE FX SEQ, ALGORITHM: the chosen block muted in this pattern, or not */
+static void pfx_row_mute(int off)       /* PERF FX SEQ, PRESETS (0.50): the chosen group muted in this pattern, or on */
 {
     pattern_t *p = shown();
+    if ((uint32_t)(p->fx_off >> ui.pfx_row & 1u) == (uint32_t)(off != 0))
+        return;
     undo_push(seq_shown());
     p->fx_off ^= (uint8_t)(1u << ui.pfx_row);
-    app_say(PFX_ROW[ui.pfx_row], (p->fx_off >> ui.pfx_row & 1u) ? "MUTED" : "ON");
+    app_say(PFX_ROW[ui.pfx_row], off ? "MUTED" : "ON");
+    ui.redraw_page = 1;
+}
+
+static void pfx_cursor(int32_t d)      /* PERF FX SEQ, ALGORITHM (0.50): the cursor over the steps (its step's effect in
+                                        * the chosen group open under it); with REC, the eraser: what it steps on in
+                                        * the group is gone (a stroke one UNDO) */
+{
+    pattern_t *p = shown();
+    int32_t s = ui.pfx_edit, n = d > 0 ? d : -d;
+    uint32_t now = plat_ms();
+    if (s < 0) {                       /* (first turned: where the play is, or step 1) */
+        s = play.playing ? (int32_t)play.step : 0;
+        n--;
+        if (ui.rec && (p->fx[s][ui.pfx_row].fx & 0x7Fu)) {
+            undo_push(seq_shown());
+            ui.pfx_touch = now;
+            p->fx[s][ui.pfx_row].fx = 0;
+        }
+    }
+    while (n-- > 0) {
+        s = (s + (d > 0 ? 1 : NSTEP - 1)) % NSTEP;
+        if (ui.rec && (p->fx[s][ui.pfx_row].fx & 0x7Fu)) {
+            if (now - ui.pfx_touch >= 600u)
+                undo_push(seq_shown());
+            ui.pfx_touch = now;
+            p->fx[s][ui.pfx_row].fx = 0;
+        }
+    }
+    ui.pfx_edit = (int8_t)s;
     ui.redraw_page = 1;
 }
 
@@ -1331,7 +1369,7 @@ static void lights(void)
         bb |= 1u << B_LFO;
     if (ui.screen == SCR_AUTO)
         bb |= 1u << B_EDIT;
-    if (ui.btn >> B_EDIT & 1u) {        /* EDIT held: the effects; the held ones bright */
+    if ((ui.btn >> B_EDIT & 1u) || ui.screen == SCR_PFX) {   /* EDIT held, PERF FX SEQ: the effects; the held bright */
         for (i = 0; i < NSTEP; i++) {
             const volatile pfx_t *a = pfx_active(pfx_key_row(i));
             if (pfx_live[pfx_key_row(i)].fx == pfx_key_fx(i))
@@ -1859,7 +1897,8 @@ static void listen_step(uint32_t pat, uint32_t s)   /* a white key without REC: 
 
 static void white_key(uint32_t s)
 {
-    if (ui.btn >> B_EDIT & 1u) {       /* EDIT held: an effect */
+    if ((ui.btn >> B_EDIT & 1u) ||     /* EDIT held: an effect; PERF FX SEQ (0.50): the white keys are the effects */
+        (ui.screen == SCR_PFX && !(ui.btn >> B_SEQ & 1u) && !(ui.btn >> B_OCTDN & 1u))) {
         pfx_press(s);
         return;
     }
@@ -1873,7 +1912,7 @@ static void white_key(uint32_t s)
         }
         return;
     }
-    if ((ui.screen == SCR_VEL || ui.screen == SCR_PFX) && !(ui.btn >> B_OCTDN & 1u) && !(ui.btn >> B_SEQ & 1u)) {
+    if (ui.screen == SCR_VEL && !(ui.btn >> B_OCTDN & 1u) && !(ui.btn >> B_SEQ & 1u)) {
         ui.step_used = 0;              /* HUMANIZE: the step heard as it now is (held + EDIT: its STEP EDIT); PERF FX
                                         * SEQ: the step's effect, opened or deleted (no STEP EDIT from there: 0.42.12) */
         if (ui.screen == SCR_VEL) {
@@ -2477,7 +2516,7 @@ static void input(void)
                 held |= 1u << i;
         if (ui.screen == SCR_PFX && !(btn >> B_EDIT & 1u) && !(btn >> B_SEQ & 1u)) {   /* PERF FX SEQ: the row */
             ui.pfx_row = (uint8_t)clamp((int32_t)ui.pfx_row + d, 0, NROW - 1);
-            ui.pfx_edit = ui.pfx_def = -1;
+            ui.pfx_def = -1;           /* (the cursor stays on its step, 0.50) */
             ui.redraw_page = 1;
         } else if (ui.screen == SCR_LFO && !(btn >> B_LFO & 1u) && !(btn >> B_SEQ & 1u) && !(btn >> B_HOME & 1u)) {
             int idx[NLFO], n = lfo_list(idx);   /* LFO: which LFO (its folder opens) */
@@ -2563,7 +2602,7 @@ static void input(void)
     if ((d = plat_enc(EN_ALGO)) != 0) {       /* ALGORITHM: the instrument in the slot; in ARP + SEQ, the eraser;
                                                * PERF FX SEQ: the row on / off; MIX: the swing */
         if (ui.screen == SCR_PFX && !(btn >> B_EDIT & 1u)) {
-            pfx_row_toggle();
+            pfx_cursor(d);
         } else if (arp_entry()) {     /* ARP + REC, stopped: the eraser */
             arp_erase(d);
         } else if (ui.screen == SCR_VEL) {    /* HUMANIZE: RANDOM */
@@ -2588,8 +2627,12 @@ static void input(void)
             say_where("SWING");
         }
     }
-    if ((d = plat_enc(EN_PRESET)) != 0)       /* PRESET: the kits */
-        preset_turn(d);
+    if ((d = plat_enc(EN_PRESET)) != 0) {     /* PRESET: the kits; PERF FX SEQ (0.50): the group muted (right) or on */
+        if (ui.screen == SCR_PFX)
+            pfx_row_mute(d > 0);
+        else
+            preset_turn(d);
+    }
     for (k = 0; k < 4u; k++) {
         int32_t f;
         d = plat_enc(EN_K1 + (int)k);
@@ -2611,7 +2654,7 @@ static void input(void)
                 continue;
             }
         }
-        if ((btn >> B_EDIT & 1u) && ui.pfx_key >= 0) {   /* an effect held: its knobs (any screen) */
+        if (((btn >> B_EDIT & 1u) || ui.screen == SCR_PFX) && ui.pfx_key >= 0) {   /* an effect held: its knobs */
             pfx_knob(k, f);
             continue;
         }
@@ -2641,6 +2684,7 @@ static void input(void)
                 ui.pfx_touch = now;
                 k = pfx_kmap(pfx_key(ui.pfx_row, e->fx & 0x7Fu), k);
                 e->v[k] = (uint8_t)clamp(e->v[k] + f, 0, 127);
+                e->fx &= (uint8_t)~FX_MUTE;   /* (a muted one, turned: heard again) */
                 ui.redraw_page = 1;
             }
             continue;

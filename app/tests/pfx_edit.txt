@@ -1,5 +1,6 @@
-# PERF FX SEQ: without REC a step tapped opens its effect (the chosen block's): K1-K4 its knobs, the same step or
-# OCT+ closes; with REC a step tapped deletes it. A live effect held shows no popup there
+# PERF FX SEQ (0.50): the white keys play the effects (no EDIT needed), their knobs their defaults (kept; a step's
+# own knobs never touch them); ALGORITHM a cursor over the steps (its step's effect in the chosen group open, K1-K4
+# its knobs), with REC the eraser; PRESETS mutes the group
 wait 700
 tap REC
 tap PLAY
@@ -16,65 +17,48 @@ expect fxat1.0.0 1
 tap EDIT
 wait 300
 expect screen 4
-tapkey w1
+# the cursor: to step 2 (index 1), its effect's knobs
+turn ALGO 2
 wait 30
 expect pfxedit 1
-shot pfx_step.png
 turn K1 5
 wait 30
 expect fxat1.0.1 69
-tapkey w1
+expect pfxmem0.0 64
+# a white key held: its effect plays, its knobs its defaults
+key w0 down
+wait 50
+expect pfxlive0 1
+turn K1 3
 wait 30
-expect pfxedit -1
-tapkey w2
+expect pfxmem0.0 67
+expect fxat1.0.1 69
+key w0 up
+wait 30
+expect pfxlive0 0
+# with REC the cursor erases what it steps on
+expect fxat2.0.0 1
+tap REC
+turn ALGO 1
 wait 30
 expect pfxedit 2
+expect fxat2.0.0 0
+tap OCT-
+wait 30
+expect fxat2.0.0 1
+tap REC
+# PRESETS: the group muted / on
+turn PRESET 1
+wait 30
+expect fxoff 1
+turn PRESET -1
+wait 30
+expect fxoff 0
+# OCT+ closes the cursor
 tap OCT+
 wait 30
 expect pfxedit -1
-expect fxat2.0.0 1
-tap REC
-tapkey w2
-wait 30
-expect fxat2.0.0 1
-expect fxmute2.0 1
-expect pfxedit -1
-# (0.46: REC + a step mutes its effect, kept; again: back)
-tapkey w2
-wait 30
-expect fxmute2.0 0
-tap REC
-# (0.46: a white key held, no REC: its key's effect's DEFAULT PUNCH-IN FX SETTINGS; K1 sets the default)
-key w2 down
-wait 600
-key w2 up
-wait 30
-expect pfxdef 2
-expect pfxedit -1
-tap OCT+
-wait 30
-expect pfxdef -1
-# a step held and EDIT tapped there, or EDIT held and a step tapped: no STEP EDIT, no leaving; EDIT alone goes
-# back where PERF FX SEQ was opened from
-key w1 down
-tap EDIT
-key w1 up
-wait 30
-expect screen 4
-press EDIT
-key w6 down
-wait 30
-key w6 up
-release EDIT
-wait 30
-expect screen 4
-key w7 down
-press EDIT
-wait 30
-release EDIT
-key w7 up
-wait 30
-expect screen 4
+# EDIT alone goes back where PERF FX SEQ was opened from
 tap EDIT
 wait 30
 expect screen 0
