@@ -128,7 +128,7 @@ void app_init(void)
     ui.kit_src = -1;
     st_init();
     ui.kit_crc = kit_now_crc();
-    ui.theme = TH_CONSTELLATION;       /* (a build without it: its first, theme_use) */
+    ui.theme = TH_CYBER;               /* (0.49: the default; a build without it: its first, theme_use) */
     {                                  /* the device's settings: the theme; since 0.46 the effects' DEFAULT PUNCH-IN FX
                                         * SETTINGS after it ('F', 'D', then 16 x 4) */
         uint8_t set[4 + 2 + sizeof ui.pfx_mem];

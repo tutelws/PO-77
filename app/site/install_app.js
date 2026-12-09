@@ -4,9 +4,9 @@
    of them, po-77-X.Y-perk.fwsc PERK with all three... A choice changed loads that package in the page's place;
    Install waits for it. At least one theme stays ticked. */
 (() => {
-  const THEMES = [["constellation", "CONSTELLATION", "Black and colour; the instruments as stars"],
-                  ["lamplight", "LAMPLIGHT", "A dark room lit by what you play"],
-                  ["cyber", "CYBER", "Red and cyan, cut corners; all eleven on one stage"]];
+  const THEMES = [["cyber", "CYBER", "Red and cyan, cut corners; all eleven on one stage"],   /* (the default) */
+                  ["constellation", "CONSTELLATION", "Black and colour; the instruments as stars"],
+                  ["lamplight", "LAMPLIGHT", "A dark room lit by what you play"]];
   const SOUNDS = [["classic", "CLASSIC", ""]];   /* (0.42.7: no choice: every firmware has all sixteen instruments) */
   const go = $("go");
   const box = document.createElement("fieldset");
@@ -15,8 +15,7 @@
     "<p class=\"small\">Only the ones ticked are built in. On the FM-1, HOME held + SELECT goes through them.</p>" +
     "<div class=\"opts\">" + THEMES.map(([id, name, what]) =>
       `<label class="th ${id}" for="th_${id}"><input type="checkbox" id="th_${id}" checked>` +
-      (id === "cyber" ? `<div class="swatch" aria-hidden="true"></div>` :    /* (an extra one: no picture) */
-       `<img src="../img/theme-${id}.png" width="240" height="240" alt="">`) +
+      `<img src="../img/theme-${id}.png" width="240" height="240" alt="">` +
       `<strong>${name}</strong><span>${what}</span></label>`).join("") +
     "</div><p class=\"small\" id=\"th_status\" role=\"status\"></p>";
   go.parentElement.parentElement.insertBefore(box, go.parentElement);

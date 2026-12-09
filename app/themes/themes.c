@@ -20,15 +20,15 @@
 #include "cyber.c"
 #endif
 
-static const theme_t *const THEMES[] = {
+static const theme_t *const THEMES[] = {   /* (0.49: CYBER first, the default) */
+#if PO77_THEME_CYBER
+    &THEME_CYBER,
+#endif
 #if PO77_THEME_CONSTELLATION
     &THEME_CONSTELLATION,
 #endif
 #if PO77_THEME_LAMPLIGHT
     &THEME_LAMPLIGHT,
-#endif
-#if PO77_THEME_CYBER
-    &THEME_CYBER,
 #endif
 };
 #define NTHEMES (sizeof THEMES / sizeof THEMES[0])

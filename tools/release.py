@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-THEMES = ["constellation", "lamplight", "cyber"]
+THEMES = ["cyber", "constellation", "lamplight"]   # (the order of the names, as the installer joins them; CYBER the default)
 SOUNDS = ["classic"]                # (0.42.7: one; every firmware has every instrument. The first: no word for it
                                     # in the names; build.sh PO77_SOUND=perk still builds PERK's starting kit)
 

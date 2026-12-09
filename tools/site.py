@@ -42,7 +42,7 @@ for f in (site / "fonts").iterdir():
 # edge, the top-right and bottom-left corners cut (app/themes/cyber.c cy_header); round it the page shows through
 from PIL import Image, ImageDraw, ImageFont
 
-CY_CYAN, CY_FILL = (94, 246, 255), (17, 33, 36)
+CY_CYAN, CY_FILL, CY_YELLOW = (94, 246, 255), (17, 33, 36), (252, 238, 10)
 
 
 def icon77(n):
@@ -59,7 +59,7 @@ def icon77(n):
         if r - l <= s * 0.70 and b - t <= s * 0.62:
             break
         size -= max(1, s // 64)
-    d.text(((s - (r - l)) / 2 - l, (s - (b - t)) / 2 - t), "77", font=f, fill=CY_CYAN)
+    d.text(((s - (r - l)) / 2 - l, (s - (b - t)) / 2 - t), "77", font=f, fill=CY_YELLOW)
     return im.resize((n, n), Image.LANCZOS)
 
 
