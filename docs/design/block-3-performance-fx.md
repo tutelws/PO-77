@@ -11,7 +11,7 @@ Status: agreed 2026-11-26; the 0.44 set agreed 2026-12-07, its rows (0.45), the 
 
 ## 3.2 Recording, mute, overwrite
 - EDIT + REC: effects are recorded onto the steps. Recording over a step replaces the block's effect there entirely.
-- SPACE (0.46.3): a SPACE effect played again with REC mutes the SPACE effects recorded on the rest of that pass of the pattern (kept, muted: REC + the step on PERF FX SEQ brings one back), so a new take is never mixed with the old one.
+- SPACE (0.46.3): a SPACE effect played again with REC mutes the SPACE effects recorded on the rest of that pass of the pattern (kept, muted: its knobs turned under PERF FX SEQ's cursor bring one back, 0.50), so a new take is never mixed with the old one.
 - Without REC — a pure jam, nothing is saved or changed.
 - Tap EDIT — the "PERFORMANCE FX SEQ" screen: the five blocks (COLOR, FILTER, ROLL, CHAOS, SPACE). SELECT chooses a block; it opens (in a moment, the others closing to a lane each) into a lane for each of its effects, by name, its steps lit where that effect is. A closed block shows its effects in one lane, each its own shade.
 - One effect a block a step: recording another in the block replaces it, muted or not.
@@ -21,7 +21,7 @@ Status: agreed 2026-11-26; the 0.44 set agreed 2026-12-07, its rows (0.45), the 
 - The defaults (0.50): whatever an effect's knobs were last turned to while it was held (on any screen) is what it starts with next time; kept on the device when it is let go. 0.46's long press on a key (DEFAULT PUNCH-IN FX SETTINGS) is gone: a key held is the effect itself, with its knobs.
 - An effect held, on any screen (EDIT + key) or on PERF FX SEQ: its knobs always show over the bottom while it is held (0.50; 0.49: only for 2 s after a turn).
 - Clearing (0.48): EDIT + OCT− — every effect of the pattern, from any screen; on PERF FX SEQ, OCT− held (0.5 s) — the chosen block's (its mute too). Gone, not muted; UNDO brings them back. EDIT held shows no grid of the sixteen (0.48): the screen stays as it is.
-- A step's effect muted (0.46; FX_MUTE, as before 0.18) or a whole block muted (ALGORITHM): both silent, both kept. A step muted in a version before 0.18 is kept now, muted (it was silent).
+- A step's effect muted (0.46; FX_MUTE, as before 0.18) or a whole block muted (PRESETS on PERF FX SEQ, 0.50; ALGORITHM before): both silent, both kept. A step muted in a version before 0.18 is kept now, muted (it was silent).
 
 ## 3.3 Effects (white keys) — the 0.46 set
 Taken from the PO-12, the SP-404's MFX and the MPC Sample's pad FX: the best of each, tuned against a recording of the PO-12's punch-ins (2026-12-05). Five rows on the sixteen keys, in order: COLOR 3, FILTER 4, ROLL 4, CHAOS 3, SPACE 2 (the reverb and the echo on the last two). K1 is always the main amount; at the knobs' defaults every effect is plainly heard on any beat; they start and end without a click.
