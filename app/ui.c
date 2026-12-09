@@ -63,6 +63,7 @@ static struct {
     uint32_t keys, btn;                /* held at the last input */
     uint8_t home_used, seq_used, octdn_used, octup_used, edit_used;   /* something else happened while held */
     uint32_t octdn_at;                 /* (when OCT- went down: held on PERF FX SEQ clears the block) */
+    uint32_t pfx_kturn;                /* (when a held effect's knob was last turned: its knobs shown, 0.49) */
     int8_t pfx_key;                    /* EDIT held: the effect's key pressed last (-1 none) */
     uint8_t pfx_mem[16][4];            /* each effect's knobs as last set */
     uint8_t pfx_rec_pat[NPROW], pfx_rec_step[NPROW];   /* where each row last recorded */
@@ -658,6 +659,7 @@ static void pfx_knob(uint32_t k, int32_t d)
     v = clamp(pfx_live[row].v[k] + d, 0, 127);
     pfx_live[row].v[k] = (uint8_t)v;
     ui.pfx_mem[key][k] = (uint8_t)v;
+    ui.pfx_kturn = plat_ms();
     if (ui.rec && play.playing && pfx_live[row].fx)
         pfx_write(row, play.pat, play.step);
     ui.redraw_page = 1;
@@ -711,6 +713,8 @@ static void pfx_key_long(void)         /* PERFORMANCE FX SEQ, no REC: a white ke
     ui.pfx_klong = 1;
     ui.pfx_edit = -1;
     ui.pfx_def = ui.pfx_def == ui.pfx_kdown ? -1 : ui.pfx_kdown;
+    if (ui.pfx_def >= 0)               /* (0.49: its block opened, its name marked) */
+        ui.pfx_row = (uint8_t)pfx_key_row((uint32_t)ui.pfx_def);
     ui.redraw_page = 1;
 }
 
@@ -2607,12 +2611,12 @@ static void input(void)
                 continue;
             }
         }
-        if (ui.screen == SCR_LFO) {
-            lfo_knob(k, d, f);
+        if ((btn >> B_EDIT & 1u) && ui.pfx_key >= 0) {   /* an effect held: its knobs (any screen) */
+            pfx_knob(k, f);
             continue;
         }
-        if ((btn >> B_EDIT & 1u) && ui.pfx_key >= 0) {   /* an effect held: its knobs */
-            pfx_knob(k, f);
+        if (ui.screen == SCR_LFO) {
+            lfo_knob(k, d, f);
             continue;
         }
         if (ui.screen == SCR_VEL) {
