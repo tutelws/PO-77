@@ -44,7 +44,7 @@ static int hold_hint(hint_t *h)
         h->id = 2;
     } else if ((b >> B_EDIT & 1u) && !ui.edit_used) {
         h->name = "EDIT";
-        h->l1 = "WHITE KEYS: PERFORMANCE FX";
+        h->l1 = "WHITE: PERF FX   OCT-: CLEAR ALL FX";
         h->l2 = ui.sel_step >= 0 ? "LET GO: STEP EDIT" : ui.screen == SCR_PFX ? "LET GO: BACK" : "LET GO: THE FX STEPS";
         h->c = KNOB_RGB[1];
         h->id = 3;
@@ -984,47 +984,47 @@ static void draw_pfx(void)
         }
         cv_text(10, 64, &FONT_M, PFX_NAME[key], C_FG);
         for (k = 0; k < 4u; k++) {
-            uint32_t v = vv[k];
+            uint32_t m = pfx_kmap(key, k), v = vv[m];   /* (the card in K's place shows what K turns) */
             static const char *const NOTE[6] = {"2 BARS", "1 BAR", "1/2", "1/4", "1/8", "1/16"};
             const char *note = 0;
-            if (k == 0u && key == K_SWEEP)                    /* SWEEP's SPEED: 2 bars .. 1/8, in time */
+            if (m == 0u && key == K_SWEEP)                    /* SWEEP's SPEED: 2 bars .. 1/8, in time */
                 note = NOTE[v * 5u / 128u];
-            else if (k == 1u && key == K_SWEEP) {             /* its MODE */
+            else if (m == 1u && key == K_SWEEP) {             /* its MODE */
                 static const char *const MD[4] = {"LP CLOSE", "LP OPEN", "HP RISE", "HP FALL"};
                 note = MD[v >> 5];
-            } else if (k == 0u && key == K_COLOR) {           /* COLOR's MODE */
+            } else if (m == 0u && key == K_COLOR) {           /* COLOR's MODE */
                 static const char *const CM[NCOLOR_MODE] = {"TAPE", "FLUTTER", "TUBE", "VINYL", "RADIO"};
                 note = CM[v * NCOLOR_MODE / 128u];
-            } else if (k == 0u && key == K_ROLL) {            /* ROLL's RATE */
+            } else if (m == 0u && key == K_ROLL) {            /* ROLL's RATE */
                 static const char *const RR[5] = {"1/32", "1/48", "1/64", "1/96", "1/128"};
                 note = RR[v * 5u / 128u];
-            } else if (k == 0u && key == K_SHUF) {            /* SHUFFLE's MODE */
+            } else if (m == 0u && key == K_SHUF) {            /* SHUFFLE's MODE */
                 static const char *const SM[NSHUF_MODE] = {"RANDOM", "BACK", "HALF", "DOUBLE", "STUMBLE"};
                 note = SM[v * NSHUF_MODE / 128u];
-            } else if (k == 0u && key == K_ROLL3) {           /* ROLL 3's RATE */
+            } else if (m == 0u && key == K_ROLL3) {           /* ROLL 3's RATE */
                 static const char *const R3[3] = {"1/8T", "1/16T", "1/32T"};
                 note = R3[v * 3u / 128u];
-            } else if (k == 0u && key == K_RESO) {            /* RESONATOR's NOTE: C2 .. C6 */
+            } else if (m == 0u && key == K_RESO) {            /* RESONATOR's NOTE: C2 .. C6 */
                 static const char *const NN[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
                 uint32_t nn = v * 49u / 128u;
                 t[0] = 0;
                 text_cat(t, NN[nn % 12u]);
                 int_text((int32_t)(2u + nn / 12u), t + 8);
                 text_cat(t, t + 8);
-                card((int32_t)k, PFX_KNOB[key][k], t, v, 0);
+                card((int32_t)k, PFX_KNOB[key][m], t, v, 0);
                 continue;
-            } else if (k == 0u && key == K_TSTOP)             /* TAPE STOP: 1 bar .. 1/16 */
+            } else if (m == 0u && key == K_TSTOP)             /* TAPE STOP: 1 bar .. 1/16 */
                 note = NOTE[1u + v * 5u / 128u];
-            else if (k == 0u && key == K_STUT) {              /* STUTTER's LENGTH: 1/8 .. 1/64 */
-                static const char *const R8[4] = {"1/8", "1/16", "1/32", "1/64"};
-                note = R8[v * 4u / 128u];
-            } else if (k == 0u && key == K_REV) {             /* REVERSE's LENGTH */
+            else if (m == 0u && key == K_STUT) {              /* STUTTER's LENGTH: 1/8 .. 1/256 (0.48) */
+                static const char *const R8[6] = {"1/8", "1/16", "1/32", "1/64", "1/128", "1/256"};
+                note = R8[v * 6u / 128u];
+            } else if (m == 0u && key == K_REV) {             /* REVERSE's LENGTH */
                 static const char *const RV[3] = {"1/16", "1/8", "1/4"};
                 note = RV[v * 3u / 128u];
-            } else if (k == 0u && key == K_SCAT) {            /* SCATTER's SIZE */
+            } else if (m == 0u && key == K_SCAT) {            /* SCATTER's SIZE */
                 static const char *const SC[3] = {"1/16", "1/32", "1/64"};
                 note = SC[v * 3u / 128u];
-            } else if (k == 0u && key == K_ECHO) {            /* ECHO's TIME */
+            } else if (m == 0u && key == K_ECHO) {            /* ECHO's TIME */
                 static const char *const ET[4] = {"1/32", "1/16", "1/8", "1/4"};
                 note = ET[v * 4u / 128u];
             }
@@ -1034,17 +1034,7 @@ static void draw_pfx(void)
             } else {
                 pct_text(v, t);
             }
-            card((int32_t)k, PFX_KNOB[key][k], t, v, 0);
-        }
-    } else if ((ui.btn >> B_EDIT & 1u) && ui.pfx_key < 0) {   /* EDIT held, none played yet: the sixteen, as the keys */
-        for (s = 0; s < 16u; s++) {
-            int32_t x = 6 + (int32_t)(s % 4u) * 58, y = 8 + (int32_t)(s / 4u) * 32;
-            const volatile pfx_t *a = pfx_active(pfx_key_row(s));
-            int on = a->fx == pfx_key_fx(s);
-            TH_DO(panel, x, y, 54, 26, "");
-            frame(x, y, 54, 26, on ? ROW_RGB(pfx_key_row(s)) : C_LINE);
-            cv_rect(x + 1, y + 23, 52, 2, mix_rgb(ROW_RGB(pfx_key_row(s)), C_BG, on ? 1.0f : 0.35f));   /* (its row) */
-            cv_text(x + 4, y + 6, &FONT_XS, PFX_NAME[s], on ? C_FG : C_GRAY);
+            card((int32_t)k, PFX_KNOB[key][m], t, v, 0);
         }
     } else {                           /* PERFORMANCE FX SEQ: the recorded effects on the steps */
         int32_t y = 2;                 /* the four blocks: the chosen one opened (a lane for each of its four effects,
@@ -1101,10 +1091,10 @@ static void draw_pfx(void)
     else if (held)
         foot(186, "K1-K4: THIS STEP'S KNOBS", "SAME STEP OR OCT+: CLOSE");
     else if (ui.btn >> B_EDIT & 1u)
-        foot(186, "EDIT HELD + WHITE KEY: PLAY AN FX", ui.rec ? "REC: WRITTEN ON THE STEPS" : "REC ON TO RECORD");
+        foot(186, "EDIT HELD + WHITE KEY: PLAY AN FX", ui.rec ? "REC: WRITTEN   OCT-: CLEAR ALL FX" : "OCT-: CLEAR ALL FX");
     else
         foot(186, ui.rec ? "SELECT: BLOCK   WHITE: MUTE ITS FX" : "WHITE: STEP'S FX  HELD: DEFAULTS",
-             "ALGO: MUTE BLOCK   EDIT HELD: PLAY");
+             "ALGO: MUTE   OCT- HELD: CLEAR BLOCK");
 }
 
 /* ------------------------------------------------ folders (LFO, AUTOMATION) --- */

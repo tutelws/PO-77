@@ -62,6 +62,7 @@ static struct {
     uint16_t sel_mask;                 /* SEQ: the instruments of that step being edited */
     uint32_t keys, btn;                /* held at the last input */
     uint8_t home_used, seq_used, octdn_used, octup_used, edit_used;   /* something else happened while held */
+    uint32_t octdn_at;                 /* (when OCT- went down: held on PERF FX SEQ clears the block) */
     int8_t pfx_key;                    /* EDIT held: the effect's key pressed last (-1 none) */
     uint8_t pfx_mem[16][4];            /* each effect's knobs as last set */
     uint8_t pfx_rec_pat[NPROW], pfx_rec_step[NPROW];   /* where each row last recorded */
@@ -289,6 +290,29 @@ static void clear_inst(uint32_t inst)  /* black + OCT-: the instrument in this p
         p->n[s][inst].flags = 0;
     seq_locks_clear(p, -1, (int)inst);
     app_say("CLEAR", INST_NAME[inst]);
+}
+
+static const char *const PFX_ROW[NROW];
+
+static void clear_fx(int row)          /* (0.48) EDIT + OCT-: every effect of the pattern (row < 0); OCT- held on PERF FX
+                                        * SEQ: the chosen block's. Gone, not muted (UNDO brings them back) */
+{
+    uint32_t p = seq_shown(), s, r;
+    pattern_t *pt = &song.pat[p];
+    undo_push(p);
+    for (s = 0; s < NSTEP; s++)
+        for (r = 0; r < NPROW; r++)
+            if (row < 0 || r == (uint32_t)row) {
+                pt->fx[s][r].fx = 0;
+                pt->fx[s][r].v[0] = pt->fx[s][r].v[1] = pt->fx[s][r].v[2] = pt->fx[s][r].v[3] = 0;
+            }
+    if (row < 0) {
+        pt->fx_off = 0;
+        say_int("CLEAR ALL FX", (int32_t)p + 1, 0);
+    } else {
+        pt->fx_off &= (uint8_t)~(1u << row);
+        app_say(PFX_ROW[row], "CLEARED");
+    }
 }
 
 static void clear_pattern(void)        /* SEQ + OCT- */
@@ -629,7 +653,9 @@ static void pfx_follow(void)           /* recording: each new step while held */
 static void pfx_knob(uint32_t k, int32_t d)
 {
     uint32_t key = (uint32_t)ui.pfx_key, row = pfx_key_row(key);
-    int32_t v = clamp(pfx_live[row].v[k] + d, 0, 127);
+    int32_t v;
+    k = pfx_kmap(key, k);
+    v = clamp(pfx_live[row].v[k] + d, 0, 127);
     pfx_live[row].v[k] = (uint8_t)v;
     ui.pfx_mem[key][k] = (uint8_t)v;
     if (ui.rec && play.playing && pfx_live[row].fx)
@@ -2176,6 +2202,9 @@ static void input(void)
         } else if (btn >> B_SEQ & 1u) {
             clear_pattern();
             ui.octdn_used = ui.seq_used = 1;
+        } else if ((btn >> B_EDIT & 1u) && ui.pfx_key < 0) {   /* EDIT + OCT-: every effect */
+            clear_fx(-1);
+            ui.octdn_used = ui.edit_used = 1;
         } else if (!ui.arp) {          /* a key already held + OCT-: clear it */
             for (k = 0; k < NSTEP; k++)
                 if (keys >> WHITE[k] & 1u) {
@@ -2199,6 +2228,13 @@ static void input(void)
             copy_pattern();
             ui.octup_used = ui.seq_used = 1;
         }
+    }
+    if (press >> B_OCTDN & 1u)
+        ui.octdn_at = plat_ms();
+    if ((btn >> B_OCTDN & 1u) && !ui.octdn_used && ui.screen == SCR_PFX && !(btn & ~(1u << B_OCTDN)) &&
+        plat_ms() - ui.octdn_at >= 500u) {   /* (0.48) PERF FX SEQ, OCT- held: the chosen block cleared */
+        clear_fx((int)ui.pfx_row);
+        ui.octdn_used = 1;
     }
     /* the octave buttons alone: UNDO / REDO when let go (in ARP with HOME held) */
     if (rel >> B_OCTDN & 1u) {
@@ -2586,7 +2622,8 @@ static void input(void)
         if (ui.screen == SCR_EXPORT)   /* (EXPORT: no knobs) */
             continue;
         if (ui.screen == SCR_PFX && ui.pfx_def >= 0 && !(btn >> B_EDIT & 1u)) {   /* an effect's defaults open */
-            ui.pfx_mem[ui.pfx_def][k] = (uint8_t)clamp(ui.pfx_mem[ui.pfx_def][k] + f, 0, 127);
+            uint32_t m = pfx_kmap((uint32_t)ui.pfx_def, k);
+            ui.pfx_mem[ui.pfx_def][m] = (uint8_t)clamp(ui.pfx_mem[ui.pfx_def][m] + f, 0, 127);
             ui.pfx_def_dirty = 1;
             ui.redraw_page = 1;
             continue;
@@ -2598,6 +2635,7 @@ static void input(void)
                 if (now - ui.pfx_touch >= 600u)
                     undo_push(seq_shown());
                 ui.pfx_touch = now;
+                k = pfx_kmap(pfx_key(ui.pfx_row, e->fx & 0x7Fu), k);
                 e->v[k] = (uint8_t)clamp(e->v[k] + f, 0, 127);
                 ui.redraw_page = 1;
             }
@@ -2709,10 +2747,18 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "autosel")) *got = ui.auto_sel;
     else if (!strcmp(what, "pfxedit")) *got = ui.pfx_edit;
     else if (!strcmp(what, "pfxdef")) *got = ui.pfx_def;
+    else if (!strncmp(what, "pfxmem", 6)) *got = ui.pfx_mem[arg2(what + 6, 0) % 16][arg2(what + 6, 1) % 4];   /* pfxmemK.J */
     else if (!strncmp(what, "pfxon", 5)) *got = pfx_on[atoi(what + 5) % NPROW].fx;   /* pfxonR: row R's sounding */
     else if (!strcmp(what, "stepnow")) *got = play.step;
     else if (!strncmp(what, "pfxlive", 7)) *got = pfx_live[atoi(what + 7) % NPROW].fx;
-    else if (!strncmp(what, "fxat", 4))   /* fxatS.R.J: step S's effect in row R (J 0: which, 1..4: its knobs) */
+    else if (!strncmp(what, "fxsteps", 7)) {   /* fxsteps: any effect on the pattern; fxstepsR: in row R */
+        uint32_t s, r;
+        *got = 0;
+        for (s = 0; s < NSTEP; s++)
+            for (r = 0; r < NROW; r++)
+                if ((p->fx[s][r].fx & 0x7Fu) && (!what[7] || r == (uint32_t)atoi(what + 7)))
+                    *got = 1;
+    } else if (!strncmp(what, "fxat", 4))   /* fxatS.R.J: step S's effect in row R (J 0: which, 1..4: its knobs) */
         *got = arg2(what + 4, 2) ? p->fx[arg2(what + 4, 0) % NSTEP][arg2(what + 4, 1) % NROW].v[(arg2(what + 4, 2) - 1) % 4]
                                  : p->fx[arg2(what + 4, 0) % NSTEP][arg2(what + 4, 1) % NROW].fx & 0x7F;
     else if (!strcmp(what, "exporting")) *got = seq_exp_on;

@@ -84,7 +84,16 @@ static uint32_t rep_rec;               /* samples caught so far */
 static float pk_fg = 0.07f, pk_fk = 1.6f, pk_wet[NPROW], pk_lc = 6.9f, pk_tape_lp;
 float fx_pdrv_wet, fx_pdrv_v[3];      /* the Performance DRIVE for drum.c: how much as the last block ended, its knobs */
 static pfx_t ef[NPROW];                /* each row's effect as last held (it fades out with it) */
-static uint32_t rep_len, rep_pos, rep_start;      /* STUTTER, REVERSE: the loop's length and where it plays */
+static uint8_t stut_v;                 /* (STUTTER's LENGTH as it loops) */
+static uint32_t rep_len, rep_pos, rep_start;
+
+static inline __attribute__((always_inline)) uint32_t stut_len(uint32_t v)   /* (in samples; inline: the RAM code) */
+{
+    uint32_t div = v * 6u / 128u;      /* LENGTH: 1/8, 1/16, 1/32, 1/64, 1/128, 1/256 (0.48: up to 1/256) */
+    float len = beat_s() * 0.5f / (float)(1u << div);
+    uint32_t n = (uint32_t)fm_minf(len * SR, (float)(REP_N - 1u));
+    return n < 64u ? 64u : n;
+}      /* STUTTER, REVERSE: the loop's length and where it plays */
 static float tape_pos, tape_speed;
 /* ECHO's own buffer (the moment before it was pressed, repeated), RESONATOR's line, COLOR's sways and tone,
  * SCATTER's slice */
@@ -324,6 +333,14 @@ PLAT_RAM_CODE __attribute__((flatten)) void fx_master(float *mix, float *side, u
     float mrate = fx_rate;             /* steps a sample (the tempo, and the swing of the step playing) */
     /* the performance effects: how long each has been on */
     const volatile pfx_t *rows[NPROW] = {pc, pf, pr, ph, ps};
+    if (rep_started == PK_STUTTER && pr->fx == PK_STUTTER && pr->v[0] != stut_v) {
+        /* (0.48: its LENGTH turned while it loops: the loop from the same start, that long; longer than it caught, it
+         * catches on) */
+        stut_v = pr->v[0];
+        rep_len = stut_len(stut_v);
+        if (rep_rec > rep_len)
+            rep_rec = rep_len;
+    }
     for (row = 0; row < NPROW; row++) {
         if (rows[row]->fx) {               /* (the effect kept, to fade out with when it is let go) */
             uint32_t q;
@@ -336,14 +353,11 @@ PLAT_RAM_CODE __attribute__((flatten)) void fx_master(float *mix, float *side, u
             pk_since[row] = 0;
             pk_steps[row] = 0.0f;
             if (row == ROW_ROLL && rows[row]->fx == PK_STUTTER) {   /* it catches LENGTH from now, then loops it */
-                uint32_t div = 1u + rows[row]->v[0] * 4u / 128u;   /* LENGTH: 1/8, 1/16, 1/32, 1/64 */
-                float len = beat_s() * 0.5f / (float)(1u << (div - 1u));
                 rep_started = PK_STUTTER;
                 rep_row = ROW_ROLL;
                 rep_rec = 0;
-                rep_len = (uint32_t)fm_minf(len * SR, (float)(REP_N - 1u));
-                if (rep_len < 64u)
-                    rep_len = 64u;
+                stut_v = rows[row]->v[0];
+                rep_len = stut_len(stut_v);
                 rep_pos = 0;
                 rep_start = rep_w;
             }
@@ -529,13 +543,13 @@ PLAT_RAM_CODE __attribute__((flatten)) void fx_master(float *mix, float *side, u
                     col_lp2 += (col_lp - col_lp2) * (0.55f - 0.4f * a);
                     col_low += (col_lp2 - col_low) * 0.02f;
                     r = col_lp2 + col_low * 1.6f * a;
-                    r = fm_tanhf(r * (2.0f + 8.0f * a)) / (1.2f + 4.0f * a) * 1.6f;
+                    r = fm_tanhf(r * (1.2f + 2.4f * a)) / (1.2f + 2.4f * a) * 1.35f;   /* (0.48: a third of the drive) */
                     y = r + (0.006f + 0.025f * a) * noise();
                 } else if (mode == CM_FLUTTER) {   /* a warped, wobbling tape: the pitch, quick, uneven */
                     col_lp += (r - col_lp) * (0.6f - 0.35f * a);
-                    y = fm_tanhf(col_lp * (1.5f + 3.0f * a)) / (1.0f + 1.5f * a) * 1.3f;
+                    y = fm_tanhf(col_lp * (1.1f + 1.2f * a)) / (1.1f + 1.2f * a) * 1.2f;
                 } else if (mode == CM_TUBE) {  /* a tube amp: lopsided (even harmonics), warm, the lows fat */
-                    float g = 3.0f + 16.0f * a, t;
+                    float g = 1.5f + 4.5f * a, t;      /* (0.48: a third of the drive) */
                     col_low += (x - col_low) * 0.012f;
                     t = x + col_low * 0.9f * a;
                     t = (fm_tanhf(t * g + 0.35f) - fm_tanhf(0.35f)) / (0.8f + 0.25f * g);
@@ -562,7 +576,7 @@ PLAT_RAM_CODE __attribute__((flatten)) void fx_master(float *mix, float *side, u
                     t = x - col_hp - col_hp2;
                     col_lp += (t - col_lp) * hi;
                     col_lp2 += (col_lp - col_lp2) * hi;
-                    t = fm_tanhf(col_lp2 * (3.0f + 6.0f * a)) * 1.1f;
+                    t = fm_tanhf(col_lp2 * (1.5f + 2.5f * a)) / (0.5f + 0.4f * (1.5f + 2.5f * a)) * 0.9f;
                     y = t + 0.004f * a * noise();
                 }
             }

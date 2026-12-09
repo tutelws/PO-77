@@ -43,6 +43,13 @@ static inline uint32_t pfx_key_row(uint32_t k)
 }
 static inline uint32_t pfx_key_fx(uint32_t k) { return k - PFX_FIRST[pfx_key_row(k)] + 1u; }   /* 1.. in its row */
 static inline uint32_t pfx_key(uint32_t row, uint32_t fx) { return PFX_FIRST[row] + fx - 1u; }
+/* (0.48: the knob K1..K4 (k) a key's effect turns its parameter by: ROLL, ROLL 3 and STUTTER have their rate on K4, the
+ * finger's reach while EDIT and the key are held; the parameters stay where they were stored) */
+static inline uint32_t pfx_kmap(uint32_t key, uint32_t k)
+{
+    return (key == pfx_key(ROW_ROLL, PK_ROLL) || key == pfx_key(ROW_ROLL, PK_ROLL3) ||
+            key == pfx_key(ROW_ROLL, PK_STUTTER)) ? (k + 1u) & 3u : k;
+}
 typedef struct {
     uint8_t fx;                        /* 0 none, 1.. in its row */
     uint8_t v[4];

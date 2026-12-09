@@ -40,6 +40,7 @@ Updated: 2026-11-28.
 - 0.47.2 (2026-12-07): the effects' band over the header only on HOME, SEQ and PERF FX SEQ; GLO's header without the instrument; a held punch-in let go in the first half of a step leaves that step as it was (not its first step).
 - 0.47.3 (2026-12-07): DRIVE as the PO-12's, compared with the recording: done to each instrument on its own (drum.c pdrv, fed by fx_master's fx_pdrv_wet / fx_pdrv_v), its tail held up by a gain that follows it, a rounded clip; the voices no longer run into one another.
 - 0.47.4 (2026-12-08): DRIVE heard: each instrument driven hard into its clip (×4 at the middle, the hits too), not only its tail hauled up; ~+4 dB louder, the peaks as without it.
+- 0.48.0 (2026-12-09): EDIT + OCT− clears every effect of the pattern (any screen), OCT− held on PERF FX SEQ the chosen block; no grid of the effects while EDIT is held; ROLL, ROLL 3 and STUTTER have their rate on K4 (pfx_kmap: the stored parameters unmoved), STUTTER to 1/256 and its length turned as it loops; COLOR a third of its drive. Tests pfx_clear, pfx_k4rate.
 - The device build checked in the cloud sandbox again (2026-12-01): the toolchain's tarball unpacks to `~/.jieli/jieli-linux-toolchains-20260730.1` (link it as `~/.jieli/toolchain`); `git submodule update --init --recursive` for base/bsp.
 
 ### Decided without the user (change if wanted)

@@ -1,0 +1,16 @@
+# 0.48: ROLL, ROLL 3 and STUTTER have their rate on K4 while held (written on the step with REC)
+wait 700
+tap PLAY
+tap REC
+wait 300
+press EDIT
+key w10 down
+wait 100
+turn K4 40
+wait 200
+key w10 up
+release EDIT
+expect fxsteps2 1
+wait 20
+expect pfxmem10.0 80
+expect pfxmem10.3 64

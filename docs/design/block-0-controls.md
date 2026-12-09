@@ -78,7 +78,7 @@ The black keys choose and play an instrument from any menu but ARP.
   - SEQ: WHITE: PATTERN ORDER, BLACK: MUTE / SELECT: PATTERN, OCT+/-: COPY/CLEAR.
   - HOME: SELECT: THE LOOK (THEME) (in ARP also OCT-/OCT+: UNDO/REDO) / LET GO: THE MAIN SCREEN.
   - REC (0.42.2): not a hint line but the REC SETUP panel (0.14).
-  - EDIT: WHITE KEYS: PERFORMANCE FX / LET GO: THE FX STEPS (STEP EDIT with a step chosen, BACK from the FX steps).
+  - EDIT: WHITE: PERF FX, OCT-: CLEAR ALL FX (0.48) / LET GO: THE FX STEPS (STEP EDIT with a step chosen, BACK from the FX steps).
   - LFO (only on ENGINE / ENV / FX): TURN A KNOB TO ADD AN LFO TO IT / LET GO: THE LFO PAGE.
   - GLO: LET GO: THE GLOBAL PAGES / KEEP HOLDING: THE PROJECTS, and from 0.6 s LET GO: THE PROJECTS.
 
@@ -97,6 +97,7 @@ The black keys choose and play an instrument from any menu but ARP.
 - A whole step: white key + OCT−.
 - An instrument in the current pattern: black key + OCT− (outside ARP). A black key alone plays its sound as usual.
 - A pattern: SEQ + OCT−.
+- Every Performance FX of the pattern (0.48): EDIT + OCT−, from any screen (gone, not muted; UNDO brings them back). On PERF FX SEQ, OCT− held (0.5 s) clears the chosen block; tapped, UNDO as ever.
 - An LFO: OCT− on the LFO page.
 - A project: OCT− in the browser (confirmed).
 - Steps and patterns go without a dialog (UNDO is the safety net).
