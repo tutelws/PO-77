@@ -38,22 +38,28 @@ for f in ("po77.css", "sky.js"):
     shutil.copy(site / f, out / f)
 for f in (site / "fonts").iterdir():
     shutil.copy(f, out / "fonts" / f.name)
-# the browser's icon: "77" in Rajdhani Bold, the lamp's colour (po77.css --lamp), on black
+# the browser's icon (0.49): "77" in Rajdhani Bold on a chip, as CYBER's instrument tab: its dark cyan fill, a cyan
+# edge, the top-right and bottom-left corners cut (app/themes/cyber.c cy_header); round it the page shows through
 from PIL import Image, ImageDraw, ImageFont
+
+CY_CYAN, CY_FILL = (94, 246, 255), (17, 33, 36)
 
 
 def icon77(n):
     s = n * 4                          # (drawn 4x, then scaled down: smooth edges)
-    im = Image.new("RGB", (s, s), (0, 0, 0))
+    im = Image.new("RGBA", (s, s), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
+    m, cut, edge = s * 0.03, s * 0.22, max(4, s // 20)
+    chip = [(m, m), (s - m - cut, m), (s - m, m + cut), (s - m, s - m), (m + cut, s - m), (m, s - m - cut)]
+    d.polygon(chip, fill=CY_FILL, outline=CY_CYAN, width=edge)
     size = s
-    while True:                        # the largest that fits, a margin of 4 %
+    while True:                        # the largest that fits inside the edge
         f = ImageFont.truetype(str(app / "fonts" / "Rajdhani-Bold.ttf"), size)
         l, t, r, b = d.textbbox((0, 0), "77", font=f)
-        if r - l <= s * 0.92 and b - t <= s * 0.92:
+        if r - l <= s * 0.70 and b - t <= s * 0.62:
             break
         size -= max(1, s // 64)
-    d.text(((s - (r - l)) / 2 - l, (s - (b - t)) / 2 - t), "77", font=f, fill=(0xff, 0xc9, 0x8a))
+    d.text(((s - (r - l)) / 2 - l, (s - (b - t)) / 2 - t), "77", font=f, fill=CY_CYAN)
     return im.resize((n, n), Image.LANCZOS)
 
 
