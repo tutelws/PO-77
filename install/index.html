@@ -4,7 +4,7 @@
      Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
      A firmware's installer page: Felucca's (by way of X0X and FoMni-1), English first. tools/make_site.py fills in
      the firmware's name, source and credits ({{...}}) and inlines fm1pkg.js, fm1ota.js and the package's metadata. -->
-<html lang="en">
+<html lang="en" data-theme="cyber" data-base="../">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -57,16 +57,16 @@
   button.plain { background: none; color: var(--fg); border: 1px solid var(--dim); }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
+<script>try { var t = localStorage.getItem("po77-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
 <link rel="icon" href="../favicon.ico" sizes="any">
 <link rel="icon" type="image/png" href="../favicon-32.png">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
 <link rel="stylesheet" href="../fonts/fonts.css">
 <link rel="stylesheet" href="../po77.css">
-<script src="../sky.js" defer></script>
+<script type="module" src="../po77.js"></script>
 </head>
 <body class="po77 inst">
-<header class="bar"><a class="logo" href="../">PO-77 <span class="stars" aria-hidden="true"><b class="k"></b><b class="c"></b><b class="h"></b><b class="l"></b><b class="s"></b></span></a><nav aria-label="Site"><a href="../">Home</a><a href="./" aria-current="page">Install</a><a href="https://github.com/tutelws/PO-77">Source</a></nav></header>
-<canvas class="skyline scan" data-sky="strip" aria-hidden="true"></canvas>
+<header class="bar"><a class="logo" href="../">PO-77 <span class="stars" aria-hidden="true"><b class="k"></b><b class="c"></b><b class="h"></b><b class="l"></b><b class="s"></b></span></a><div class="themepick" role="group" aria-label="The look of this site"></div><nav aria-label="Site"><a href="../">Manual</a><a href="./" aria-current="page">Install</a><a href="https://github.com/tutelws/PO-77">Source</a></nav></header>
 <main>
   <button type="button" class="lang" id="lang" lang="ja">日本語</button>
   <h1>Install PO-77</h1>
@@ -1126,67 +1126,11 @@ const log = (t) => {
   if (atEnd) el.scrollTop = el.scrollHeight;
 };
 let image = null, boot = null, res = null;
-const meta = {"version": "0.49.1", "product": "FM-1_69004901", "pkg": "../firmware/po-77-0.49.1.fwsc", "backup": false, "res": null, "boot": {"pkg": "../firmware/m-bootloader-2.4.fwsc", "version": "2.4", "sha256": "28fb1336dbff22882f545169d57afbb5a732eeb6268331aaa444f1c657b286d3"}};
+const meta = {"version": "0.49.2", "product": "FM-1_69004902", "pkg": "../firmware/po-77-0.49.2.fwsc", "backup": false, "res": null, "boot": {"pkg": "../firmware/m-bootloader-2.4.fwsc", "version": "2.4", "sha256": "28fb1336dbff22882f545169d57afbb5a732eeb6268331aaa444f1c657b286d3"}};
 /* the firmware's own steps around an install (its site's install_app script, or none): before(midi, ui) runs before
    anything is written, may ask (ui.ask) and returns its state, or false to stop there; after(midi, ui, state) once
    the new firmware has started (it waits for it itself). A failure in after is said, the install stays done */
-const APP = /* PO-77's own part of the web installer (fm1.toml install_app; fm1-base web/installer.html APP): boxes for the
-   themes to build in (0.42.7: no sound pack choice any more: every firmware has every instrument). Every pairing has its package beside the full
-   one (tools/release.py): po-77-X.Y.fwsc is CLASSIC with all three themes, po-77-X.Y-constellation-lamplight.fwsc two
-   of them, po-77-X.Y-perk.fwsc PERK with all three... A choice changed loads that package in the page's place;
-   Install waits for it. At least one theme stays ticked. */
-(() => {
-  const THEMES = [["cyber", "CYBER", "Red and cyan, cut corners; all eleven on one stage"],   /* (the default) */
-                  ["constellation", "CONSTELLATION", "Black and colour; the instruments as stars"],
-                  ["lamplight", "LAMPLIGHT", "A dark room lit by what you play"]];
-  const SOUNDS = [["classic", "CLASSIC", ""]];   /* (0.42.7: no choice: every firmware has all sixteen instruments) */
-  const go = $("go");
-  const box = document.createElement("fieldset");
-  box.className = "thpick";
-  box.innerHTML = "<legend>Themes in the firmware</legend>" +
-    "<p class=\"small\">Only the ones ticked are built in. On the FM-1, HOME held + SELECT goes through them.</p>" +
-    "<div class=\"opts\">" + THEMES.map(([id, name, what]) =>
-      `<label class="th ${id}" for="th_${id}"><input type="checkbox" id="th_${id}" checked>` +
-      `<img src="../img/theme-${id}.png" width="240" height="240" alt="">` +
-      `<strong>${name}</strong><span>${what}</span></label>`).join("") +
-    "</div><p class=\"small\" id=\"th_status\" role=\"status\"></p>";
-  go.parentElement.parentElement.insertBefore(box, go.parentElement);
-  let loading = null, seq = 0;
-  const chosen = () => THEMES.map(([id]) => id).filter((id) => $("th_" + id).checked);
-  const sound = () => SOUNDS[0][0];
-  const pkgOf = (ids, snd) => {                       /* (the first pack and every theme: no word for them) */
-    const parts = (snd === SOUNDS[0][0] ? [] : [snd]).concat(ids.length === THEMES.length ? [] : ids);
-    return parts.length ? meta.pkg.replace(/\.fwsc$/, "-" + parts.join("-") + ".fwsc") : meta.pkg;
-  };
-  const soundName = (id) => SOUNDS.find(([s]) => s === id)[1];
-  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  async function load() {
-    const my = ++seq, ids = chosen(), snd = sound(), url = pkgOf(ids, snd);
-    go.disabled = true;
-    $("th_status").textContent = "Loading the firmware with " + ids.join(", ") + "…";
-    for (let i = 0; !image && i < 200; i++) await sleep(50);   /* (the page's own load of the full one first) */
-    try {
-      const r = await fetch(url);
-      if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
-      const pkg = new Uint8Array(await r.arrayBuffer());
-      if (productOf(pkg) !== meta.product) throw new Error(`${url}: another build`);
-      const img = logicalImage(pkg);
-      checkUfw(img);
-      if (my !== seq) return;                         /* (another box changed meanwhile: that one's) */
-      image = img;
-      $("th_status").textContent = `Ready: ${ids.join(", ")}.`;
-      go.disabled = false;
-    } catch (e) {
-      if (my === seq) $("th_status").textContent = "Could not load it: " + e.message + ". Reload the page.";
-    }
-  }
-  THEMES.forEach(([id]) => $("th_" + id).addEventListener("change", (ev) => {
-    if (!chosen().length) { ev.target.checked = true; return; }   /* at least one */
-    loading = load();
-  }));
-  return { before: async () => { if (loading) await loading; return {}; } };
-})()
-;
+const APP = null;
 const appUi = {
   say: (txt) => say(txt), log: (txt) => log(txt),
   progress: (pct) => { $("bar").value = Math.max(0, Math.min(100, pct)); },
