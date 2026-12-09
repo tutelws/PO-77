@@ -38,9 +38,34 @@ for f in ("po77.css", "sky.js"):
     shutil.copy(site / f, out / f)
 for f in (site / "fonts").iterdir():
     shutil.copy(f, out / "fonts" / f.name)
+# the browser's icon: "77" in Rajdhani Bold, the lamp's colour (po77.css --lamp), on black
+from PIL import Image, ImageDraw, ImageFont
+
+
+def icon77(n):
+    s = n * 4                          # (drawn 4x, then scaled down: smooth edges)
+    im = Image.new("RGB", (s, s), (0, 0, 0))
+    d = ImageDraw.Draw(im)
+    size = s
+    while True:                        # the largest that fits, a margin of 4 %
+        f = ImageFont.truetype(str(app / "fonts" / "Rajdhani-Bold.ttf"), size)
+        l, t, r, b = d.textbbox((0, 0), "77", font=f)
+        if r - l <= s * 0.92 and b - t <= s * 0.92:
+            break
+        size -= max(1, s // 64)
+    d.text(((s - (r - l)) / 2 - l, (s - (b - t)) / 2 - t), "77", font=f, fill=(0xff, 0xc9, 0x8a))
+    return im.resize((n, n), Image.LANCZOS)
+
+
+icon77(48).save(out / "favicon.ico", sizes=[(16, 16), (32, 32), (48, 48)])
+icon77(32).save(out / "favicon-32.png")
+icon77(180).save(out / "apple-touch-icon.png")
+icon77(512).save(out / "icon-512.png")
 inst = out / "install" / "index.html"
 html = inst.read_text(encoding="utf-8")
-for mark, new in (("</head>", '<link rel="stylesheet" href="../fonts/fonts.css">\n<link rel="stylesheet" href="../po77.css">\n'
+for mark, new in (("</head>", '<link rel="icon" href="../favicon.ico" sizes="any">\n<link rel="icon" type="image/png" href="../favicon-32.png">\n'
+                              '<link rel="apple-touch-icon" href="../apple-touch-icon.png">\n'
+                              '<link rel="stylesheet" href="../fonts/fonts.css">\n<link rel="stylesheet" href="../po77.css">\n'
                               '<script src="../sky.js" defer></script>\n</head>'),
                   ("<body>\n<main>", '<body class="po77 inst">\n<header class="bar"><a class="logo" href="../">PO-77 '
                    '<span class="stars" aria-hidden="true"><b class="k"></b><b class="c"></b><b class="h"></b><b class="l">'
