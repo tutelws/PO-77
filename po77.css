@@ -102,7 +102,8 @@ section.block > .wrap > p.sub { color: var(--dim); max-width: 620px; margin: 0 0
   box-shadow: 0 0 0 1px rgba(255, 255, 255, .06), 0 18px 50px -20px var(--glow, rgba(0, 0, 0, .8)); }
 .theme h3 { font-size: 26px; margin: 18px 0 4px; display: flex; align-items: center; gap: 10px; }
 .theme p { margin: 0; color: #c9c5bd; font-size: 15px; }
-.theme.constellation { --glow: rgba(64, 150, 255, .5); }
+.theme.constellation { --glow: rgba(64, 150, 255, .5); max-width: 560px; }
+.theme.cyber { --glow: rgba(94, 246, 255, .45); } .theme.cyber h3 { color: #5ef6ff; }
 .theme.lamplight { --glow: rgba(255, 190, 120, .5); max-width: 560px; } .theme.lamplight h3 { color: var(--lamp); }
 
 .steps { counter-reset: s; display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); margin: 0 0 34px; padding: 0; list-style: none; }

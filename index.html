@@ -1,7 +1,7 @@
 <!doctype html>
 <!-- SPDX-License-Identifier: GPL-3.0-only
      Copyright (C) 2026 tutelws
-     PO-77's front page. tools/site.py fills in 0.49.0 and po-77-0.49.0.fwsc. -->
+     PO-77's front page. tools/site.py fills in 0.49.1 and po-77-0.49.1.fwsc. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -25,13 +25,13 @@
 <div class="hero scan">
   <canvas data-sky="hero" aria-hidden="true"></canvas>
   <div class="over">
-    <span class="chip"><i></i>v0.49.0 · early</span>
+    <span class="chip"><i></i>v0.49.1 · early</span>
     <h1>PO<span>-</span>77</h1>
     <p class="lede">A drum machine for the M-VAVE FM-1. Eleven synthesized instruments on the black keys, a 16-step
       sequencer, and effects you play straight onto the steps.</p>
     <div class="row">
       <a class="btn" href="install/"><span class="dot"></span>Install in the browser</a>
-      <a class="btn ghost" href="firmware/po-77-0.49.0.fwsc" download>Download .fwsc</a>
+      <a class="btn ghost" href="firmware/po-77-0.49.1.fwsc" download>Download .fwsc</a>
     </div>
   </div>
 </div>
@@ -61,18 +61,23 @@
     <h2>The screen plays along.</h2>
     <p class="sub">HOME draws every hit as it happens, and bends with the effects you play. HOME held and SELECT turned
       goes through the themes on the FM-1.</p>
-    <div class="hero-theme theme constellation">
+    <div class="hero-theme theme cyber">
       <div class="shots4">
-        <img src="img/theme-constellation.png" width="240" height="240" alt="HOME: the instruments as stars, rings at their hits">
-        <img src="img/engine-constellation.png" width="240" height="240" alt="ENGINE: the kick as a planet and its rings">
-        <img src="img/seq-constellation.png" width="240" height="240" alt="SEQ: the step grid in the instruments' colours">
-        <img src="img/mix-constellation.png" width="240" height="240" alt="MIX: the eleven levels and their pan">
+        <img src="img/theme-cyber.png" width="240" height="240" alt="CYBER's HOME: the kick's core and rings, the instrument in a cut-corner tab">
+        <img src="img/engine-cyber.png" width="240" height="240" alt="CYBER's ENGINE: the kick's knobs as slanted cards">
+        <img src="img/seq-cyber.png" width="240" height="240" alt="CYBER's SEQ: the step grid in red and cyan">
+        <img src="img/mix-cyber.png" width="240" height="240" alt="CYBER's MIX: the eleven levels as segmented bars">
       </div>
-      <h3><span class="stars" aria-hidden="true"><b class="k"></b><b class="c"></b><b class="h"></b><b class="l"></b><b class="s"></b></span>CONSTELLATION</h3>
-      <p>The default. Black and the instruments' colours: on HOME a sky where every instrument is a star, joined to its
-        group, and every hit a ring. The kick a planet, the hats a turning figure of stars, the riser stars streaking up.</p>
+      <h3><span class="stars" aria-hidden="true"><b class="k"></b><b class="h"></b><b class="c"></b></span>CYBER</h3>
+      <p>The default. Red and cyan on black with a red cast, cut corners, slanted cells: on HOME all eleven play off
+        one another on one stage, the kick a core whose rings the others duck with.</p>
     </div>
     <div class="themes" style="margin-top:22px">
+      <article class="theme constellation">
+        <div class="shots"><img src="img/theme-constellation.png" width="240" height="240" alt="CONSTELLATION's HOME: the instruments as stars, rings at their hits"><img src="img/engine-constellation.png" width="240" height="240" alt="CONSTELLATION's ENGINE: the kick as a planet and its rings"></div>
+        <h3><span class="stars" aria-hidden="true"><b class="k"></b><b class="c"></b><b class="h"></b><b class="l"></b><b class="s"></b></span>CONSTELLATION</h3>
+        <p>Black and the instruments' colours: a sky where every instrument is a star and every hit a ring.</p>
+      </article>
       <article class="theme lamplight">
         <div class="shots"><img src="img/theme-lamplight.png" width="240" height="240" alt="LAMPLIGHT's HOME: a dark room with lamps"><img src="img/engine-lamplight.png" width="240" height="240" alt="LAMPLIGHT's ENGINE page: the kick as a swinging lamp"></div>
         <h3><span class="stars" aria-hidden="true"><b style="background:var(--lamp)"></b></span>LAMPLIGHT</h3>
@@ -86,7 +91,7 @@
   <div class="wrap">
     <p class="code">// 03 <b>install</b></p>
     <h2>Two minutes over USB.</h2>
-    <p class="sub">Version 0.49.0 is early: it runs in the simulator and the emulator and is being tried on the
+    <p class="sub">Version 0.49.1 is early: it runs in the simulator and the emulator and is being tried on the
       FM-1 now. You install it at your own risk; the installer can put M-VAVE's own firmware back.</p>
     <ol class="steps">
       <li>Connect the FM-1 by USB and open the installer in Chrome or Edge.</li>
@@ -95,10 +100,10 @@
     </ol>
     <div class="row" style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:34px">
       <a class="btn" href="install/"><span class="dot"></span>Open the installer</a>
-      <a class="btn ghost" href="firmware/po-77-0.49.0.fwsc" download>po-77-0.49.0.fwsc</a>
+      <a class="btn ghost" href="firmware/po-77-0.49.1.fwsc" download>po-77-0.49.1.fwsc</a>
     </div>
     <p class="note">From the command line, with every theme:</p>
-    <div class="cmd"><span>$ </span>python3 tools/fm1_install.py po-77-0.49.0.fwsc</div>
+    <div class="cmd"><span>$ </span>python3 tools/fm1_install.py po-77-0.49.1.fwsc</div>
   </div>
 </section>
 </main>
