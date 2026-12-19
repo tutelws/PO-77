@@ -1,7 +1,7 @@
 <!doctype html>
 <!-- SPDX-License-Identifier: GPL-3.0-only
      Copyright (C) 2026 tutelws
-     PO-77's front page: what it does and how to play it. tools/site.py fills in 0.50.0 and po-77-0.50.0.fwsc;
+     PO-77's front page: what it does and how to play it. tools/site.py fills in 0.52.0 and po-77-0.52.0.fwsc;
      po77.js dresses it in the theme chosen and draws the FM-1 beside each screen (data-shot, data-marks). -->
 <html lang="en" data-theme="cyber">
 <head>
@@ -30,9 +30,9 @@
   <h1>PO-77</h1>
   <p>Firmware that turns the M-VAVE FM-1 into a drum machine: 11 drum sounds on the black keys, a 16-step sequencer
     on the white keys, and effects you play live and record onto the steps.</p>
-  <p>Version 0.50.0. All three looks are in the firmware; the buttons at the top show this page in each of
+  <p>Version 0.52.0. All three looks are in the firmware; the buttons at the top show this page in each of
     them. On the FM-1: hold <kbd>HOME</kbd> and turn <kbd>SELECT</kbd>.</p>
-  <div class="row"><a class="btn" href="install/">Install</a><a class="btn ghost" href="firmware/po-77-0.50.0.fwsc" download>po-77-0.50.0.fwsc</a></div>
+  <div class="row"><a class="btn" href="install/">Install</a><a class="btn ghost" href="firmware/po-77-0.52.0.fwsc" download>po-77-0.52.0.fwsc</a></div>
   <nav class="toc" aria-label="Manual">
     <a href="#start">The panel</a><a href="#play">Play</a><a href="#steps">Make a beat</a><a href="#live">Record live</a>
     <a href="#sound">Sound</a><a href="#sends">Sends</a><a href="#step">One step</a><a href="#patterns">Patterns</a>
@@ -259,14 +259,14 @@
 
 <section class="man" id="mix">
   <h2>Mix, tempo, global effects</h2>
-  <p class="lead">Tap <kbd>GLO</kbd>: MIX, then each tap the next page (DELAY, REVERB, LO-FI, COMP / DRIVE, SIDECHAIN, EXPORT).</p>
+  <p class="lead">Tap <kbd>GLO</kbd>: MIX, then each tap the next page (DELAY, REVERB, LO-FI, COMP / DRIVE, SIDECHAIN, EXPORT, MIDI IN).</p>
   <div class="pair two">
     <figure class="screen"><img data-shot="mix" width="240" height="240" alt="MIX"><figcaption>MIX</figcaption></figure>
     <figure class="screen"><img data-shot="delay" width="240" height="240" alt="DELAY"><figcaption>DELAY</figcaption></figure>
     <div class="fm1" data-shot="mix" data-marks="- pages GLO|- tempo SELECT|- swing ALGORITHM"></div>
   </div>
   <div class="how"><ul>
-    <li><b>MIX</b> <kbd>SELECT</kbd> tempo, <kbd>ALGORITHM</kbd> swing, <kbd>K1</kbd> level and <kbd>K2</kbd> pan of the chosen drum.</li>
+    <li><b>MIX</b> <kbd>SELECT</kbd> tempo, <kbd>ALGORITHM</kbd> swing, <kbd>K1</kbd> level and <kbd>K2</kbd> pan of the chosen drum, <kbd>K3</kbd> stereo width, <kbd>K4</kbd> OUT: MONO puts the whole mix on both outputs, for a mono cable or a mono desk channel (a mono cable alone would take only the left). OUT is kept on the FM-1, not in the project.</li>
     <li><b>EXPORT</b> Plays the chain one drum at a time, for recording stems.</li>
   </ul></div>
 </section>
@@ -300,8 +300,11 @@
 <section class="man" id="midi">
   <h2>MIDI in</h2>
   <p class="lead">Plug in MIDI (TRS jack) or USB. Nothing to set up.</p>
+  <div class="pair two">
+    <figure class="screen"><img data-shot="midi" width="240" height="240" alt="MIDI IN"><figcaption>GLO: MIDI IN</figcaption></figure>
+  </div>
   <div class="how"><ul>
-    <li><b>Clock</b> Start, stop and tempo follow it.</li>
+    <li><b>Clock</b> The tempo always follows it. On <kbd>GLO</kbd>'s last page, MIDI IN, <kbd>K1</kbd> SYNC: FULL — its start and stop play and stop the sequence; CLOCK — only its tempo: you press <kbd>PLAY</kbd> yourself and the sequence starts on the clock's next beat (or bar, <kbd>K2</kbd> START ON), <kbd>PLAY</kbd> blinking while it waits. Kept on the FM-1.</li>
     <li><b>Notes</b> General MIDI drum notes play the drums; C4 and up the bass. With <kbd>REC</kbd> on they are recorded.</li>
   </ul></div>
 </section>
