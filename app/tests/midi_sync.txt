@@ -1,0 +1,101 @@
+# MIDI SYNC (0.52, GLO's last page, after EXPORT): CLOCK ONLY follows the clock's tempo alone; its Start / Stop only
+# set where the beat is; PLAY starts on the clock's next beat (or bar), pressed up to 2 clocks after one: at once
+wait 700
+tap GLO
+wait 30
+tap GLO
+wait 30
+tap GLO
+wait 30
+tap GLO
+wait 30
+tap GLO
+wait 30
+tap GLO
+wait 30
+tap GLO
+wait 30
+tap GLO
+wait 30
+tap GLO
+wait 30
+shot midi_page.png
+expect midisync 0
+turn K1 1 50
+wait 30
+expect midisync 1
+shot midi_clockonly.png
+# a Start: no play, only the beat counted from the next clock
+midi FA
+clock 5 25
+wait 10
+expect playing 0
+# PLAY 4 clocks into the beat: it waits for the next
+tap PLAY
+wait 10
+expect armed 1
+expect playing 0
+clock 19 25
+wait 10
+expect playing 0
+clock 1 25
+wait 10
+expect playing 1
+expect armed 0
+clock 24 25
+wait 10
+expect stepnow >2
+expect stepnow <6
+# the clock's Stop: the play goes on
+midi FC
+wait 20
+expect playing 1
+tap PLAY
+wait 10
+expect playing 0
+# 1 clock after the beat: at once
+clock 1 25
+tap PLAY
+wait 10
+expect playing 1
+expect armed 0
+tap PLAY
+wait 10
+# START ON: BAR
+turn K2 1 50
+wait 30
+expect midibar 1
+clock 1 25
+tap PLAY
+wait 10
+expect armed 1
+clock 40 25
+wait 10
+expect playing 0
+clock 6 25
+wait 10
+expect playing 1
+tap PLAY
+wait 10
+turn K2 -1 50
+# PLAY again while waiting: not
+clock 5 25
+tap PLAY
+wait 10
+expect armed 1
+tap PLAY
+wait 10
+expect armed 0
+clock 30 25
+expect playing 0
+# START / STOP again: the clock's Start plays
+turn K1 -1 50
+wait 30
+expect midisync 0
+midi FA
+clock 2 25
+wait 10
+expect playing 1
+midi FC
+wait 20
+expect playing 0

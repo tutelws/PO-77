@@ -22,7 +22,8 @@ static void settings_save(void);
 static const char *theme_name(uint32_t id);
 
 /* ----------------------------------------------------------------- state --- */
-enum { SCR_HOME, SCR_PAGE, SCR_SEQ, SCR_GLO, SCR_PFX, SCR_LFO, SCR_BROWSE, SCR_VEL, SCR_KITS, SCR_AUTO, SCR_EXPORT };
+enum { SCR_HOME, SCR_PAGE, SCR_SEQ, SCR_GLO, SCR_PFX, SCR_LFO, SCR_BROWSE, SCR_VEL, SCR_KITS, SCR_AUTO, SCR_EXPORT,
+       SCR_MIDI };
 static struct {
     uint8_t inst;                      /* the instrument chosen (lit on its black key) */
     uint8_t screen, page;
@@ -93,6 +94,11 @@ static struct {
     char msg[2][24];
     uint32_t msg_until;
     uint8_t msg_blink;                 /* the message blinks (a knob locked: "BPM LOCKED") */
+    uint8_t midi_sync;                 /* MIDI SYNC (0.52, the device's): 0 START / STOP (the clock's Start, Stop,
+                                        * Continue play and stop), 1 CLOCK ONLY (its tempo alone: PLAY starts on the
+                                        * clock's next beat or bar, Start / Stop only set where the beat is) */
+    uint8_t midi_bar;                  /* CLOCK ONLY: PLAY waits for 0 the beat, 1 the bar */
+    uint8_t midi_armed;                /* CLOCK ONLY: PLAY pressed, waiting for that beat (PLAY blinks) */
     uint8_t redraw, redraw_page;
     uint32_t hits_seen[NINST];
     float glow[NINST];
@@ -136,8 +142,12 @@ void app_init(void)
         int n = plat_store_load(OBJ_SETTINGS, set, sizeof set);
         if (n >= 4 && set[0] == 0x69u && set[1] < NTHEME_ID)
             ui.theme = set[1];
-        if (n >= 4 && set[0] == 0x69u)  /* (0.51: OUT MONO in its third byte; before, 0: stereo) */
+        if (n >= 4 && set[0] == 0x69u) {   /* (0.51: OUT MONO in its third byte; 0.52: MIDI SYNC in its fourth;
+                                            * before, 0: stereo, START / STOP) */
             fx_mono = set[2] & 1u;
+            ui.midi_sync = set[3] & 1u;
+            ui.midi_bar = set[3] >> 1 & 1u;
+        }
         if (n == (int)sizeof set && set[0] == 0x69u && set[4] == 'F' && set[5] == 'D')
             memcpy(ui.pfx_mem, &set[6], sizeof ui.pfx_mem);
     }
@@ -709,6 +719,7 @@ static void settings_save(void)        /* the device's settings: the theme, the 
     uint8_t set[4 + 2 + sizeof ui.pfx_mem] = {0x69u, 0, 0, 0, 'F', 'D'};
     set[1] = ui.theme;
     set[2] = fx_mono;
+    set[3] = (uint8_t)(ui.midi_sync | ui.midi_bar << 1);
     memcpy(&set[6], ui.pfx_mem, sizeof ui.pfx_mem);
     plat_store_save(OBJ_SETTINGS, set, sizeof set);
 }
@@ -1361,12 +1372,12 @@ static void lights(void)
         bb |= 1u << B_REC;
     if (ui.screen == SCR_SEQ)          /* (SEQ lit on its screen only) */
         bb |= 1u << B_SEQ;
-    if (play.playing)
+    if (play.playing || (ui.midi_armed && blink))   /* (blinking: waiting for the clock's beat) */
         bb |= 1u << B_PLAY | LED_PLAY_GREEN;
     bb |= ui.btn;
     if (ui.screen == SCR_PFX)
         bb |= 1u << B_EDIT;
-    if (ui.screen == SCR_GLO || ui.screen == SCR_EXPORT)
+    if (ui.screen == SCR_GLO || ui.screen == SCR_EXPORT || ui.screen == SCR_MIDI)
         bb |= 1u << B_GLO;
     if (ui.screen == SCR_LFO)
         bb |= 1u << B_LFO;
@@ -2017,6 +2028,9 @@ static struct {
     uint16_t spp;                      /* the Song Position (steps) */
     float bpm;                         /* the clock's own tempo (without the phase's nudge) */
     uint8_t have, run, start_due;
+    uint8_t zero_due;                  /* CLOCK ONLY: a Start / Continue: the beat counted from the next clock */
+    uint8_t own;                       /* CLOCK ONLY: the play started on the clock's beat (kept on its phase) */
+    uint32_t tick, tick0;              /* every clock counted; the one the play started on */
     uint8_t note[128];                 /* a note held: its slot + 1 (released as it goes) */
 } mc;
 
@@ -2092,20 +2106,37 @@ static void midi_clock(uint32_t t)
     }
     mc.t = t;
     mc.ms = plat_ms();
+    if (!mc.have && ui.screen == SCR_MIDI)
+        ui.redraw_page = 1;            /* (MIDI's page: the clock come) */
     mc.have = 1;
+    mc.tick++;
     if (mc.start_due) {                /* (a Start: the play from this clock, the first of its first step) */
         mc.start_due = 0;
         seq_start_at(mc.spp);
         mc.n = 0;
+    } else if (mc.zero_due) {          /* (CLOCK ONLY: a Start's beat, the play left alone) */
+        mc.zero_due = 0;
+        mc.n = 0;
     } else {
         mc.n++;
+    }
+    if (ui.midi_armed) {                    /* CLOCK ONLY: PLAY waiting: on the beat (or the bar) the clock counts */
+        uint32_t q = ui.midi_bar ? 96u : 24u;
+        if ((mc.n + (uint32_t)mc.spp * 6u) % q == 0u) {
+            ui.midi_armed = 0;
+            mc.own = 1;
+            mc.tick0 = mc.tick;
+            seq_start();
+            ui.redraw = 1;
+        }
     }
     if (mc.iv <= 0.0f)
         return;
     bpm = mc.bpm = 6.0e7f / mc.iv;     /* (24 a beat, 24e6 ticks a second) */
-    if (play.playing && mc.run) {      /* the phase: where the clock says the play is, against where it is */
+    if (play.playing && (mc.run || mc.own)) {   /* the phase: where the clock says the play is, against where it is */
         float late = (float)(now - t) / mc.iv;   /* (clocks since this one came in) */
-        want = ((float)mc.n + late) / 6.0f + (float)mc.spp;
+        want = mc.own ? ((float)(mc.tick - mc.tick0) + late) / 6.0f   /* (CLOCK ONLY: from the beat it started on) */
+                      : ((float)mc.n + late) / 6.0f + (float)mc.spp;
         pos = seq_step_pos();
         err = want - pos;
         if (err > 4.0f || err < -4.0f) {   /* (far off, a missed Start: the play put where the clock is) */
@@ -2126,7 +2157,13 @@ static void midi_poll(void)
         (void)port;
         if (st == 0xF8u)
             midi_clock(MIDI_IN24());
-        else if (st == 0xFAu) {        /* Start: from the top, at the next clock */
+        else if (st == 0xFAu && ui.midi_sync) {   /* CLOCK ONLY: a Start only says where the beat is */
+            mc.spp = 0;
+            mc.zero_due = 1;
+        } else if (st == 0xFBu && ui.midi_sync) {   /* (a Continue: the beat from its Song Position) */
+            mc.zero_due = 1;
+        } else if (st == 0xFCu && ui.midi_sync) {   /* (a Stop: the play left alone) */
+        } else if (st == 0xFAu) {      /* Start: from the top, at the next clock */
             mc.spp = 0;
             mc.run = 1;
             mc.start_due = 1;
@@ -2154,6 +2191,11 @@ static void midi_poll(void)
     if (mc.have && plat_ms() - mc.ms > 600u) {   /* the clock gone: on at its tempo, as the song's */
         mc.have = 0;
         mc.iv = 0.0f;
+        mc.own = 0;
+        if (ui.midi_armed) {                /* (PLAY was waiting for its beat: now) */
+            ui.midi_armed = 0;
+            seq_start();
+        }
         if (seq_ext_bpm > 0.0f) {
             song.bpm = (uint8_t)fm_clampf(mc.bpm + 0.5f, 30.0f, 250.0f);
             seq_ext_bpm = 0.0f;
@@ -2307,9 +2349,21 @@ static void input(void)
         if (seq_exp_on) {              /* (EXPORT: PLAY stops it) */
             seq_export_stop();
             app_say("EXPORT", "STOPPED");
-        } else if (play.playing)
+        } else if (play.playing) {
             seq_stop();
-        else if (seq_count_left)       /* (counting in: PLAY again stops it) */
+            mc.own = 0;
+        } else if (ui.midi_armed)           /* (CLOCK ONLY, waiting for the beat: PLAY again, not) */
+            ui.midi_armed = 0;
+        else if (ui.midi_sync && mc.have) {   /* CLOCK ONLY, a clock coming in: from the nearest beat (or bar): pressed
+                                        * up to 2 clocks after it, now, the play caught up with it; else the next */
+            uint32_t q = ui.midi_bar ? 96u : 24u, r = (mc.n + (uint32_t)mc.spp * 6u) % q;
+            if (r <= 2u) {
+                mc.own = 1;
+                mc.tick0 = mc.tick - r;
+                seq_start();
+            } else
+                ui.midi_armed = 1;
+        } else if (seq_count_left)     /* (counting in: PLAY again stops it) */
             seq_count_in(0);
         else if (ui.rec && song.rec_cnt)   /* REC on, COUNT-IN set: the count first */
             seq_count_in(song.rec_cnt);
@@ -2449,8 +2503,10 @@ static void input(void)
             uint32_t o = 0;
             while (o < NGLO && ORDER[o] != ui.glo_page)
                 o++;
-            if (ui.screen == SCR_GLO && o + 1u >= NGLO) {   /* (after the last: EXPORT, then MIX again) */
+            if (ui.screen == SCR_GLO && o + 1u >= NGLO) {   /* (after the last: EXPORT, MIDI, then MIX again) */
                 ui.screen = SCR_EXPORT;
+            } else if (ui.screen == SCR_EXPORT) {
+                ui.screen = SCR_MIDI;
             } else {
                 ui.glo_page = ui.screen == SCR_GLO ? ORDER[(o + 1u) % NGLO] : G_MIX;   /* (in: MIX first) */
                 ui.screen = SCR_GLO;
@@ -2671,6 +2727,19 @@ static void input(void)
         }
         if (ui.screen == SCR_EXPORT)   /* (EXPORT: no knobs) */
             continue;
+        if (ui.screen == SCR_MIDI) {   /* MIDI (0.52): K1 SYNC, K2 START ON (CLOCK ONLY's); the device's */
+            if (k <= 1u && d) {
+                uint8_t *v = k ? &ui.midi_bar : &ui.midi_sync, m = d > 0 ? 1u : 0u;
+                if (*v != m) {
+                    *v = m;
+                    ui.midi_armed = 0;
+                    mc.own = 0;
+                    settings_save();
+                }
+                ui.redraw_page = 1;
+            }
+            continue;
+        }
         if (ui.screen == SCR_PFX && ui.pfx_def >= 0 && !(btn >> B_EDIT & 1u)) {   /* an effect's defaults open */
             uint32_t m = pfx_kmap((uint32_t)ui.pfx_def, k);
             ui.pfx_mem[ui.pfx_def][m] = (uint8_t)clamp(ui.pfx_mem[ui.pfx_def][m] + f, 0, 127);
@@ -2791,6 +2860,9 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "arp")) *got = ui.arp;
     else if (!strcmp(what, "glopage")) *got = ui.glo_page;
     else if (!strcmp(what, "mono")) *got = fx_mono;
+    else if (!strcmp(what, "midisync")) *got = ui.midi_sync;
+    else if (!strcmp(what, "midibar")) *got = ui.midi_bar;
+    else if (!strcmp(what, "armed")) *got = ui.midi_armed;
     else if (!strncmp(what, "level", 5)) *got = drum_level[atoi(what + 5) % NINST];
     else if (!strncmp(what, "pan", 3)) *got = drum_pan[atoi(what + 3) % NINST];
     else if (!strncmp(what, "invel", 5)) *got = drum_in_vel[atoi(what + 5) % NINST];

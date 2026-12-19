@@ -236,7 +236,7 @@ static void header(const char *right, uint16_t right_c)
 {
     head_right = right;
     head_c = right_c;
-    head_noinst = ui.screen == SCR_GLO && !dlg.id;   /* (GLO: the page, no instrument: 0.47.2) */
+    head_noinst = (ui.screen == SCR_GLO || ui.screen == SCR_MIDI) && !dlg.id;   /* (GLO: the page, no instrument: 0.47.2) */
     if (fx_any_on() && fx_band_here()) {   /* the effects sounding: their band over the header */
         fx_band(1);
         return;
@@ -1466,6 +1466,36 @@ static void draw_export(void)          /* the chain played out an instrument at 
          seq_exp_on ? "" : "GLO: NEXT PAGE");
 }
 
+/* -------------------------------------------------------------- MIDI --- */
+static void draw_midi(void)            /* MIDI (0.52): how the clock coming in is followed; the device's setting */
+{
+    char t[32], n[8];
+    cv_begin(240, 144, C_BG);
+    card(0, "SYNC", ui.midi_sync ? "CLOCK" : "FULL", ui.midi_sync ? 127u : 0u, 0);
+    card(1, "START ON", ui.midi_bar ? "BAR" : "BEAT", ui.midi_bar ? 127u : 0u, 0);
+    t[0] = 0;
+    if (mc.have) {
+        text_cat(t, "CLOCK IN: ");
+        int_text((int32_t)(mc.bpm + 0.5f), n);
+        text_cat(t, n);
+        text_cat(t, " BPM");
+    } else
+        text_cat(t, "NO CLOCK COMING IN");
+    cv_text(10, 70, &FONT_T, t, mc.have ? KNOB_RGB[0] : C_DIM);
+    if (ui.midi_sync) {
+        cv_text(10, 90, &FONT_XS, "CLOCK ONLY: ITS TEMPO", C_FG);
+        cv_text(10, 104, &FONT_XS, ui.midi_bar ? "PLAY: ON ITS NEXT BAR" : "PLAY: ON ITS NEXT BEAT", C_FG);
+        cv_text(10, 118, &FONT_XS, "ITS START / STOP: WHERE THE BEAT IS", C_DIM);
+        if (ui.midi_armed)
+            cv_text(10, 132, &FONT_XS, "WAITING FOR IT...", KNOB_RGB[2]);
+    } else {
+        cv_text(10, 90, &FONT_XS, "FULL: ITS TEMPO, START, STOP", C_FG);
+        cv_text(10, 104, &FONT_XS, "IT PLAYS AND STOPS THE SEQUENCE", C_DIM);
+    }
+    cv_blit(0, 34);
+    foot(186, "K1: SYNC  K2: START ON", "GLO: NEXT PAGE");
+}
+
 /* ---------------------------------------------------------- VELOCITY --- */
 static void draw_vel(void)
 {
@@ -1765,6 +1795,11 @@ void app_frame(void)
             draw_vel();
         if (ui.redraw || ui.redraw_page || moved)
             bottom_dots();
+    } else if (scr == SCR_MIDI) {
+        if (ui.redraw)
+            header("MIDI IN", KNOB_RGB[2]);
+        if (ui.redraw || ui.redraw_page)
+            draw_midi();
     } else if (scr == SCR_EXPORT) {
         if (ui.redraw)
             header("EXPORT", KNOB_RGB[0]);
