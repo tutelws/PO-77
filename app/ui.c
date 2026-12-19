@@ -99,6 +99,8 @@ static struct {
                                         * clock's next beat or bar, Start / Stop only set where the beat is) */
     uint8_t midi_bar;                  /* CLOCK ONLY: PLAY waits for 0 the beat, 1 the bar */
     uint8_t midi_armed;                /* CLOCK ONLY: PLAY pressed, waiting for that beat (PLAY blinks) */
+    int8_t midi_ofs;                   /* MIDI IN K4 OFFSET (0.53, the device's): ms the play runs ahead of the clock
+                                        * (+) or behind it (-), -30 .. +30: for the cables' and boxes' delays */
     uint8_t redraw, redraw_page;
     uint32_t hits_seen[NINST];
     float glow[NINST];
@@ -147,6 +149,7 @@ void app_init(void)
             fx_mono = set[2] & 1u;
             ui.midi_sync = set[3] & 1u;
             ui.midi_bar = set[3] >> 1 & 1u;
+            ui.midi_ofs = (int8_t)(set[4] <= 60u ? (int)set[4] - 30 : 0);   /* (0.53; before, 0: 30) */
         }
         if (n == (int)sizeof set && set[0] == 0x69u && set[4] == 'F' && set[5] == 'D')
             memcpy(ui.pfx_mem, &set[6], sizeof ui.pfx_mem);
@@ -720,6 +723,7 @@ static void settings_save(void)        /* the device's settings: the theme, the 
     set[1] = ui.theme;
     set[2] = fx_mono;
     set[3] = (uint8_t)(ui.midi_sync | ui.midi_bar << 1);
+    set[4] = (uint8_t)(ui.midi_ofs + 30);
     memcpy(&set[6], ui.pfx_mem, sizeof ui.pfx_mem);
     plat_store_save(OBJ_SETTINGS, set, sizeof set);
 }
@@ -2134,7 +2138,8 @@ static void midi_clock(uint32_t t)
         return;
     bpm = mc.bpm = 6.0e7f / mc.iv;     /* (24 a beat, 24e6 ticks a second) */
     if (play.playing && (mc.run || mc.own)) {   /* the phase: where the clock says the play is, against where it is */
-        float late = (float)(now - t) / mc.iv;   /* (clocks since this one came in) */
+        float late = (float)(now - t) / mc.iv    /* (clocks since this one came in; OFFSET's ms in clocks) */
+                     + (float)ui.midi_ofs * 24000.0f / mc.iv;
         want = mc.own ? ((float)(mc.tick - mc.tick0) + late) / 6.0f   /* (CLOCK ONLY: from the beat it started on) */
                       : ((float)mc.n + late) / 6.0f + (float)mc.spp;
         pos = seq_step_pos();
@@ -2727,8 +2732,16 @@ static void input(void)
         }
         if (ui.screen == SCR_EXPORT)   /* (EXPORT: no knobs) */
             continue;
-        if (ui.screen == SCR_MIDI) {   /* MIDI (0.52): K1 SYNC, K2 START ON (CLOCK ONLY's); the device's */
-            if (k <= 1u && d) {
+        if (ui.screen == SCR_MIDI) {   /* MIDI (0.52): K1 SYNC, K2 START ON (CLOCK ONLY's), K4 OFFSET (0.53, ms);
+                                        * the device's */
+            if (k == 3u && d) {
+                int v = clamp(ui.midi_ofs + d, -30, 30);
+                if (v != ui.midi_ofs) {
+                    ui.midi_ofs = (int8_t)v;
+                    settings_save();
+                }
+                ui.redraw_page = 1;
+            } else if (k <= 1u && d) {
                 uint8_t *v = k ? &ui.midi_bar : &ui.midi_sync, m = d > 0 ? 1u : 0u;
                 if (*v != m) {
                     *v = m;
@@ -2863,6 +2876,7 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "midisync")) *got = ui.midi_sync;
     else if (!strcmp(what, "midibar")) *got = ui.midi_bar;
     else if (!strcmp(what, "armed")) *got = ui.midi_armed;
+    else if (!strcmp(what, "midiofs")) *got = ui.midi_ofs;
     else if (!strncmp(what, "level", 5)) *got = drum_level[atoi(what + 5) % NINST];
     else if (!strncmp(what, "pan", 3)) *got = drum_pan[atoi(what + 3) % NINST];
     else if (!strncmp(what, "invel", 5)) *got = drum_in_vel[atoi(what + 5) % NINST];

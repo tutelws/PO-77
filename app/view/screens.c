@@ -1474,6 +1474,13 @@ static void draw_midi(void)            /* MIDI (0.52): how the clock coming in i
     card(0, "SYNC", ui.midi_sync ? "CLOCK" : "FULL", ui.midi_sync ? 127u : 0u, 0);
     card(1, "START ON", ui.midi_bar ? "BAR" : "BEAT", ui.midi_bar ? 127u : 0u, 0);
     t[0] = 0;
+    if (ui.midi_ofs > 0)
+        text_cat(t, "+");
+    int_text(ui.midi_ofs, n);
+    text_cat(t, n);
+    text_cat(t, " MS");
+    card(3, "OFFSET", t, (uint32_t)((ui.midi_ofs + 30) * 127 / 60), 0);
+    t[0] = 0;
     if (mc.have) {
         text_cat(t, "CLOCK IN: ");
         int_text((int32_t)(mc.bpm + 0.5f), n);
@@ -1493,7 +1500,7 @@ static void draw_midi(void)            /* MIDI (0.52): how the clock coming in i
         cv_text(10, 104, &FONT_XS, "IT PLAYS AND STOPS THE SEQUENCE", C_DIM);
     }
     cv_blit(0, 34);
-    foot(186, "K1: SYNC  K2: START ON", "GLO: NEXT PAGE");
+    foot(186, "K1: SYNC  K2: START ON  K4: OFFSET", "GLO: NEXT PAGE");
 }
 
 /* ---------------------------------------------------------- VELOCITY --- */

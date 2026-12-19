@@ -12,6 +12,8 @@ song_t song __attribute__((section(".pool")));
 play_t play;
 
 static float spos;                     /* samples into the playing step */
+static float tempo_was;                /* the tempo the last block played at (0.53: a new tempo keeps the step's
+                                        * fraction, not its samples: a followed clock's every nudge moved the hits) */
 static uint8_t pend_chain[NPAT], pend_len;
 static volatile uint8_t pend;          /* a new chain waits for the end of the playing pattern */
 static int8_t skip_pat[NINST], skip_step[NINST];
@@ -683,7 +685,15 @@ void seq_block(uint32_t frames)
 {
     float left = (float)frames;
     uint32_t i, a = seq_audition;
+    float tp = seq_tempo();
     pfx_sync(0);
+    if (tp != tempo_was) {             /* (the tempo changed: the step and the count-in as far along as they were) */
+        if (tempo_was > 0.0f) {
+            spos *= tempo_was / tp;
+            cpos *= tempo_was / tp;
+        }
+        tempo_was = tp;
+    }
     if (a) {                           /* a step listened to: its hits as the sequence plays them (locks, pitch, rolls) */
         seq_audition = 0;
         for (i = 0; i < NINST; i++)

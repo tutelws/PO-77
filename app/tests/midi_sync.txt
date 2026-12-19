@@ -99,3 +99,15 @@ expect playing 1
 midi FC
 wait 20
 expect playing 0
+# K4 OFFSET (0.53): ms ahead of the clock (+) or behind it (-), -30 .. +30, the device's
+expect midiofs 0
+turn K4 5 100
+wait 30
+expect midiofs 5
+turn K4 -40 300
+wait 30
+expect midiofs -30
+shot midi_offset.png
+turn K4 30 300
+wait 30
+expect midiofs 0
