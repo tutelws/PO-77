@@ -259,14 +259,14 @@
 
 <section class="man" id="mix">
   <h2>Mix, tempo, global effects</h2>
-  <p class="lead">Tap <kbd>GLO</kbd>: MIX, then each tap the next page (DELAY, REVERB, LO-FI, COMP / DRIVE, SIDECHAIN, EXPORT).</p>
+  <p class="lead">Tap <kbd>GLO</kbd>: MIX, then each tap the next page (DELAY, REVERB, LO-FI, COMP / DRIVE, SIDECHAIN, EXPORT, MIDI IN).</p>
   <div class="pair two">
     <figure class="screen"><img data-shot="mix" width="240" height="240" alt="MIX"><figcaption>MIX</figcaption></figure>
     <figure class="screen"><img data-shot="delay" width="240" height="240" alt="DELAY"><figcaption>DELAY</figcaption></figure>
     <div class="fm1" data-shot="mix" data-marks="- pages GLO|- tempo SELECT|- swing ALGORITHM"></div>
   </div>
   <div class="how"><ul>
-    <li><b>MIX</b> <kbd>SELECT</kbd> tempo, <kbd>ALGORITHM</kbd> swing, <kbd>K1</kbd> level and <kbd>K2</kbd> pan of the chosen drum.</li>
+    <li><b>MIX</b> <kbd>SELECT</kbd> tempo, <kbd>ALGORITHM</kbd> swing, <kbd>K1</kbd> level and <kbd>K2</kbd> pan of the chosen drum, <kbd>K3</kbd> stereo width, <kbd>K4</kbd> OUT: MONO puts the whole mix on both outputs, for a mono cable or a mono desk channel (a mono cable alone would take only the left). OUT is kept on the FM-1, not in the project.</li>
     <li><b>EXPORT</b> Plays the chain one drum at a time, for recording stems.</li>
   </ul></div>
 </section>
@@ -300,8 +300,11 @@
 <section class="man" id="midi">
   <h2>MIDI in</h2>
   <p class="lead">Plug in MIDI (TRS jack) or USB. Nothing to set up.</p>
+  <div class="pair two">
+    <figure class="screen"><img data-shot="midi" width="240" height="240" alt="MIDI IN"><figcaption>GLO: MIDI IN</figcaption></figure>
+  </div>
   <div class="how"><ul>
-    <li><b>Clock</b> Start, stop and tempo follow it.</li>
+    <li><b>Clock</b> The tempo always follows it. On <kbd>GLO</kbd>'s last page, MIDI IN, <kbd>K1</kbd> SYNC: FULL — its start and stop play and stop the sequence; CLOCK — only its tempo: you press <kbd>PLAY</kbd> yourself and the sequence starts on the clock's next beat (or bar, <kbd>K2</kbd> START ON), <kbd>PLAY</kbd> blinking while it waits. Kept on the FM-1.</li>
     <li><b>Notes</b> General MIDI drum notes play the drums; C4 and up the bass. With <kbd>REC</kbd> on they are recorded.</li>
   </ul></div>
 </section>
