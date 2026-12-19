@@ -136,6 +136,8 @@ void app_init(void)
         int n = plat_store_load(OBJ_SETTINGS, set, sizeof set);
         if (n >= 4 && set[0] == 0x69u && set[1] < NTHEME_ID)
             ui.theme = set[1];
+        if (n >= 4 && set[0] == 0x69u)  /* (0.51: OUT MONO in its third byte; before, 0: stereo) */
+            fx_mono = set[2] & 1u;
         if (n == (int)sizeof set && set[0] == 0x69u && set[4] == 'F' && set[5] == 'D')
             memcpy(ui.pfx_mem, &set[6], sizeof ui.pfx_mem);
     }
@@ -706,6 +708,7 @@ static void settings_save(void)        /* the device's settings: the theme, the 
 {
     uint8_t set[4 + 2 + sizeof ui.pfx_mem] = {0x69u, 0, 0, 0, 'F', 'D'};
     set[1] = ui.theme;
+    set[2] = fx_mono;
     memcpy(&set[6], ui.pfx_mem, sizeof ui.pfx_mem);
     plat_store_save(OBJ_SETTINGS, set, sizeof set);
 }
@@ -2694,7 +2697,17 @@ static void input(void)
             continue;
         }
         if (ui.screen == SCR_GLO) {
-            if (ui.glo_page == G_MIX && k < 3u) {   /* MIX: the chosen instrument's level, pan (K3: none); the
+            if (ui.glo_page == G_MIX && k == 2u) {   /* MIX's K3: the master's WIDTH (stored as the page's 4th) */
+                glo_param[G_MIX][3] = (uint8_t)clamp(glo_param[G_MIX][3] + f, 0, 127);
+            } else if (ui.glo_page == G_MIX && k == 3u) {   /* MIX's K4 (0.51): OUT, right MONO, left STEREO; the
+                                                             * device's */
+                uint8_t m = d > 0 ? 1u : 0u;
+                if (m != fx_mono) {
+                    fx_mono = m;
+                    settings_save();
+                }
+                app_say("OUT", m ? "MONO: L = R" : "STEREO");
+            } else if (ui.glo_page == G_MIX && k < 2u) {   /* MIX: the chosen instrument's level, pan; the
                                                       * black keys held: theirs */
                 uint32_t held = 0, j;
                 for (j = 0; j < NINST; j++)
@@ -2702,7 +2715,7 @@ static void input(void)
                         held |= 1u << j;
                 if (!held)
                     held = 1u << ui.inst;
-                for (j = 0; j < NINST && k < 2u; j++)
+                for (j = 0; j < NINST; j++)
                     if (held >> j & 1u) {
                         volatile uint8_t *v = k == 0u ? &drum_level[j] : &drum_pan[j];
                         *v = (uint8_t)clamp(*v + f, 0, 127);
@@ -2777,6 +2790,7 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "page")) *got = ui.page;
     else if (!strcmp(what, "arp")) *got = ui.arp;
     else if (!strcmp(what, "glopage")) *got = ui.glo_page;
+    else if (!strcmp(what, "mono")) *got = fx_mono;
     else if (!strncmp(what, "level", 5)) *got = drum_level[atoi(what + 5) % NINST];
     else if (!strncmp(what, "pan", 3)) *got = drum_pan[atoi(what + 3) % NINST];
     else if (!strncmp(what, "invel", 5)) *got = drum_in_vel[atoi(what + 5) % NINST];

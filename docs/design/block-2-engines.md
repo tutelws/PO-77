@@ -57,7 +57,7 @@ Pitch: the Tune knob sets the base; ARP and a step's pitch transpose from it.
 
 ## 2.8 GLO
 Pages in turn with GLO taps (GLO from elsewhere opens on MIX):
-0. MIX: the chosen instrument's Level (100 % = as it is; the black keys held: theirs) · Pan · (none) · Width (the master's stereo width; 0 mono). Below, all eleven: a level bar each, its place; under them the pattern, BPM and swing, as on HOME (SELECT and ALGORITHM are the tempo and the swing here, and only here). (The chorus is the instrument's, on its FX page, lockable per step.)
+0. MIX: the chosen instrument's Level (100 % = as it is; the black keys held: theirs) · Pan · Width (K3; the master's stereo width, 0 mono; the project's) · **Out** (K4, 0.51: right MONO, left STEREO; the device's, not the project's). Below, all eleven: a level bar each, its place; under them the pattern, BPM and swing, as on HOME (SELECT and ALGORITHM are the tempo and the swing here, and only here). (The chorus is the instrument's, on its FX page, lockable per step.)
 1. DELAY (BBD style): Time (1/16 … 1/2; swung on an odd number of steps, block 3) · Feedback · Tone · Wow — send
 2. REVERB: Size · Decay · Damp · Pre-delay — send
 3. LO-FI (TE style): Bits · Rate · Wow/Flutter · Hiss — send
@@ -69,6 +69,8 @@ Sends: on an effect's page, SELECT (the chosen instrument's, or the black keys h
 
 ## Stereo (version 2)
 The instruments are mono at their source; each one's CHORUS and pan put it in stereo, the REVERB's return is stereo (its combs' difference), DELAY and LO-FI stay mono. The master works mid / side: the Performance FX and COMP act on the mid, the side follows the master's gain and folds to the middle while an effect that bends time or tone is on (filters, STUTTER, REVERSE, SCATTER, TAPE STOP, LO-FI, TAPE). Version 1's projects and kits load: their Velocity becomes the MIX level, the chorus off, in the middle (they sound as they did).
+
+**Mono out (0.51; MIX K4).** For a desk with no stereo pair: a mono (TS) cable in the stereo jack takes the left alone and grounds the right, it does not sum. OUT = MONO takes the side away (gliding, ~10 ms) at the very end of fx_master, so both outputs carry the mid, (L+R)/2: the send returns, COMP and MASTER all in it; any cable, left or right, carries everything. Kept in the device's settings (their third byte), not in projects or kits; Width stays the project's and is untouched. The status line shows MONO after the pattern (every theme) while it is on. Check by ear on a desk: the chorus and the reverb's width may comb or dip when folded.
 
 ## CPU load (watch)
 Reverb, METAL×3 + TRASH, rolls up to 16.

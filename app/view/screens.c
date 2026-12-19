@@ -15,7 +15,7 @@ static const char *const PFX_KNOB[16][4] = {   /* (the keys in order, 0.45) */
 static const char *const GLO_NAME[NGLO] = {"DELAY", "REVERB", "LO-FI", "COMP / DRIVE", "SIDECHAIN", "MIX", "DRIVE"};
 static const char *const GLO_KNOB[NGLO][4] = {{"TIME", "FEEDBK", "TONE", "WOW"}, {"SIZE", "DECAY", "DAMP", "PRE"},
                                               {"BITS", "RATE", "WOW", "HISS"}, {"AMOUNT", "RELEASE", "DRIVE", "OUTPUT"},
-                                              {"AMOUNT", "RELEASE", "SHAPE", "TRIGGER"}, {"LEVEL", "PAN", "", "WIDTH"},
+                                              {"AMOUNT", "RELEASE", "SHAPE", "TRIGGER"}, {"LEVEL", "PAN", "WIDTH", "OUT"},
                                               {"AMOUNT", "TONE", "", "LEVEL"}};
 
 /* ------------------------------------------------------------- pieces --- */
@@ -834,7 +834,8 @@ static void draw_mix(void)             /* MIX: the chosen instrument's level and
     pan_text(drum_pan[ui.inst], t);
     card(1, "PAN", t, drum_pan[ui.inst], 0);
     pct_text(glo_param[G_MIX][3], t);
-    card(3, "WIDTH", t, glo_param[G_MIX][3], 0);
+    card(2, "WIDTH", t, glo_param[G_MIX][3], 0);
+    card(3, "OUT", fx_mono ? "MONO" : "STEREO", fx_mono ? 0u : 127u, 0);
     for (i = 0; i < NINST; i++)
         v[i] = drum_level[i];
     inst_meters(68, v, 1);
@@ -850,7 +851,7 @@ static void draw_mix(void)             /* MIX: the chosen instrument's level and
         text_cat(t, n);
         text_cat(t, "% SW");
     }
-    foot(186, t, "K1: LEVEL   K2: PAN   K4: WIDTH");
+    foot(186, t, "K1: LEVEL  K2: PAN  K3: WIDTH  K4: OUT");
 }
 
 static void draw_glo(void)

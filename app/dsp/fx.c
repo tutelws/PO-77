@@ -50,6 +50,7 @@ void fx_defaults(void)
 }
 
 static inline float u7(uint32_t v) { return (float)v * (1.0f / 127.0f); }
+volatile uint8_t fx_mono;              /* OUT: MONO (fx.h) */
 float fx_rate, fx_swing1;             /* (the sequencer's step rate and swung first step, set before fx_master: it
                                         * runs from RAM and calls nothing outside) */
 static float rexp(float lo, float hi, float x) { return lo * fm_powf(hi / lo, x); }
@@ -327,7 +328,8 @@ PLAT_RAM_CODE __attribute__((flatten)) void fx_master(float *mix, float *side, u
     float dr_g = 1.0f + 20.0f * u7(glo_param[G_DRIVE][0]) * u7(glo_param[G_DRIVE][0]), dr_off = fm_tanhf(0.3f);
     float dr_tone = 0.08f + 0.9f * u7(glo_param[G_DRIVE][1]), dr_lvl = 1.2f * u7(glo_param[G_DRIVE][3]);
     static float dr_lp;
-    float s_want = 2.0f * u7(glo_param[G_MIX][3]);   /* WIDTH */
+    float s_want = fx_mono ? 0.0f : 2.0f * u7(glo_param[G_MIX][3]);   /* WIDTH; OUT MONO: no side at all (it glides
+                                                                     * there, ~10 ms: no click) */
     static float s_gain = 1.0f;
     uint32_t k, row;
     float mrate = fx_rate;             /* steps a sample (the tempo, and the swing of the step playing) */

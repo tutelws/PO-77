@@ -331,6 +331,8 @@ static void status_text(char *t)        /* "PAT 1  2/3" */
         int_text(song.chain_len, n);
         text_cat(t, n);
     }
+    if (fx_mono)                       /* (0.51: OUT MONO, MIX's K4: never forgotten on a stereo desk) */
+        text_cat(t, "  MONO");
 }
 
 static void def_status(int32_t y)

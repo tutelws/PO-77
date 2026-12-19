@@ -17,7 +17,10 @@ extern volatile uint8_t drum_send[NINST][NSEND];   /* each instrument's sends, 0
 extern volatile uint8_t drum_duck[NINST];          /* how much the kick's sidechain ducks each, 0..127 */
 extern volatile uint8_t drum_level[NINST];         /* MIX: each instrument's level (100 = as it is), 0..127 */
 extern volatile uint8_t drum_pan[NINST];           /* MIX: each one's place, 0 left .. 64 middle .. 127 right */
-/* the master's stereo WIDTH: glo_param[G_MIX][3] (64 = as it is, 0 mono, 127 twice as wide) */
+/* the master's stereo WIDTH: glo_param[G_MIX][3] (64 = as it is, 0 mono, 127 twice as wide; on MIX's K3) */
+/* OUT (MIX's K4, 0.51): 1 mono, both outputs the mid, (L + R) / 2, after everything: for a mono cable in the
+ * stereo jack (it takes the left alone). The device's setting, not the project's (ui.c settings_save) */
+extern volatile uint8_t fx_mono;
 void fx_defaults(void);
 uint32_t fx_echo_gen(void);            /* ECHO for the screen: 0 off, else 1 + its generation (0..6) */
 

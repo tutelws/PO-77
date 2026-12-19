@@ -1,4 +1,4 @@
-# GLO opens on MIX: the chosen instrument's level (K1), pan (K2), WIDTH (K4); SELECT the tempo there
+# GLO opens on MIX: the chosen instrument's level (K1), pan (K2), WIDTH (K3), OUT (K4); SELECT the tempo there
 wait 700
 tapkey b5
 tap GLO
@@ -14,10 +14,23 @@ expect bpm 124
 turn K2 20 200
 wait 30
 expect pan5 76
-# K3: nothing on MIX (the chorus is the instrument's, its FX page)
-turn K3 30 200
+# K3: the master's WIDTH (the chorus is the instrument's, its FX page)
+expect glo5.3 64
+turn K3 -10 200
 wait 30
+expect glo5.3 54
 expect param11 20
+turn K3 10 200
+wait 30
+expect glo5.3 64
+# K4: OUT, right MONO, left STEREO (the device's)
+expect mono 0
+turn K4 1 50
+wait 30
+expect mono 1
+turn K4 -1 50
+wait 30
+expect mono 0
 shot mix.png
 # the next page: DELAY; out and in again: MIX first
 tap GLO
