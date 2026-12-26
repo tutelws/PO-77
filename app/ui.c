@@ -930,7 +930,8 @@ static void lfo_restore(void)          /* LFO page, OCT+: the last deleted back 
 /* ------------------------------------------------------------ AUTOMATION --- */
 /* A black key held + EDIT: the instrument's automation in the pattern shown, a parameter at a time (each a lane of
  * its values on the steps: recorded with REC + PLAY, or set on a held step: the same locks). SELECT chooses one,
- * OCT- deletes it (UNDO brings it back) */
+ * a white key a step (the first as it opens); OCT- tapped takes the lane's value off that step, held deletes the lane
+ * (0.54.1; UNDO, here OCT+, brings either back) */
 static int auto_list(uint8_t *prm)     /* the instrument's parameters with steps of their own, in the knobs' order */
 {
     const pattern_t *p = shown();
@@ -953,7 +954,7 @@ static void auto_open(void)
         ui.auto_from = ui.screen == SCR_PAGE && ui.page == PG_STEP ? SCR_HOME : ui.screen;
         ui.screen = SCR_AUTO;
         ui.auto_sel = 0;
-        ui.auto_step = play.playing ? play.step : 0;
+        ui.auto_step = 0;              /* (the first, playing or not: 0.54.1) */
     }
     ui.redraw = 1;
 }
@@ -1019,16 +1020,24 @@ static void auto_knob(uint32_t k, int32_t d, int32_t f)
     }
 }
 
-static void auto_step_del(uint32_t s)  /* AUTOMATION: white + OCT-: the chosen lane's value off that step */
+static void auto_step_del(uint32_t s)  /* AUTOMATION: OCT- tapped (the chosen step), white + OCT- (that one): the chosen
+                                        * lane's value off it */
 {
     uint8_t prm[NLOCKP];
     int n = auto_list(prm);
     if (!n)
         return;
-    undo_push(seq_shown());
-    seq_lock_del(shown(), s, ui.inst, prm[ui.auto_sel < n ? ui.auto_sel : n - 1]);
     ui.auto_step = (uint8_t)s;
     ui.redraw_page = 1;
+    if (ui.auto_sel >= n)
+        ui.auto_sel = (uint8_t)(n - 1);
+    if (seq_lock_get(shown(), s, ui.inst, prm[ui.auto_sel]) < 0) {
+        say_int("NO VALUE ON STEP", (int32_t)s + 1, 0);
+        return;
+    }
+    undo_push(seq_shown());
+    seq_lock_del(shown(), s, ui.inst, prm[ui.auto_sel]);
+    say_int("CLEARED STEP", (int32_t)s + 1, 0);
 }
 
 static void auto_delete(void)
@@ -2461,12 +2470,17 @@ static void input(void)
         clear_fx((int)ui.pfx_row);
         ui.octdn_used = 1;
     }
+    if ((btn >> B_OCTDN & 1u) && !ui.octdn_used && ui.screen == SCR_AUTO && !(btn & ~(1u << B_OCTDN)) &&
+        plat_ms() - ui.octdn_at >= 500u) {   /* (0.54.1) AUTOMATION, OCT- held: the whole lane */
+        auto_delete();
+        ui.octdn_used = 1;
+    }
     /* the octave buttons alone: UNDO / REDO when let go (in ARP with HOME held) */
     if (rel >> B_OCTDN & 1u) {
         if (!ui.octdn_used && ui.screen == SCR_LFO)
             lfo_delete();
         else if (!ui.octdn_used && ui.screen == SCR_AUTO)
-            auto_delete();
+            auto_step_del(ui.auto_step);   /* (tapped: the chosen step's value; held: the lane, above) */
         else if (!ui.octdn_used && (!ui.arp || (btn >> B_HOME & 1u)))
             undo_do(0);
         if (btn >> B_HOME & 1u)

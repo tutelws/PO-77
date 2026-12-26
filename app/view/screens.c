@@ -1383,7 +1383,7 @@ static void draw_auto(void)
         }
     }
     cv_blit(0, 34);
-    foot(186, "WHITE: STEP  K1: VALUE  K2: TARGET", "SELECT: LANE  OCT-: DEL  OCT+: BACK");
+    foot(186, "SELECT: LANE  WHITE: STEP  K1: VALUE", "OCT-: STEP OFF, HELD: ALL  OCT+: BACK");
 }
 
 /* ----------------------------------------------------------- EXPORT --- */
