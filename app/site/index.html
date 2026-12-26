@@ -35,7 +35,7 @@
   <div class="row"><a class="btn" href="install/">Install</a><a class="btn ghost" href="firmware/{{PKG}}" download>{{PKG}}</a></div>
   <nav class="toc" aria-label="Manual">
     <a href="#start">The panel</a><a href="#play">Play</a><a href="#steps">Make a beat</a><a href="#live">Record live</a>
-    <a href="#sound">Sound</a><a href="#sends">Sends</a><a href="#step">One step</a><a href="#patterns">Patterns</a>
+    <a href="#sound">Sound</a><a href="#sends">Sends</a><a href="#step">One step</a><a href="#automation">Automation</a><a href="#patterns">Patterns</a>
     <a href="#fx">Effects</a><a href="#fxseq">Effects screen</a><a href="#notes">Notes</a><a href="#lfo">LFO</a>
     <a href="#humanize">Humanize</a><a href="#mix">Mix</a><a href="#projects">Projects and kits</a><a href="#undo">Undo and delete</a>
     <a href="#midi">MIDI</a>
@@ -144,6 +144,20 @@
     <li><b>STEP EDIT</b> <kbd>K1</kbd> early / late, <kbd>K2</kbd> roll, <kbd>K3</kbd> pitch, <kbd>K4</kbd> velocity. A black key picks which drum of the step.</li>
     <li><b>Another step</b> Tap its white key.</li>
     <li><b>Take a change off</b> Hold the step and turn <kbd>ALGORITHM</kbd> left: the chosen drum's changed knobs go back to normal there, one a click, the one you turned last first. Right brings them back.</li>
+  </ul></div>
+</section>
+
+<section class="man" id="automation">
+  <h2>Automation</h2>
+  <p class="lead">With <kbd>REC</kbd> on and playing, turn any knob of a drum: the move is written on the steps. To see and
+    edit it, hold the drum's black key and tap <kbd>EDIT</kbd>.</p>
+  <div class="pair two">
+    <figure class="screen"><img data-shot="automation" width="240" height="240" alt="AUTOMATION"><figcaption>AUTOMATION</figcaption></figure>
+  </div>
+  <div class="how"><ul>
+    <li><b>The page</b> <kbd>SELECT</kbd>: ENGINE, ENV, FX or SENDS. A dot marks those with automation.</li>
+    <li><b>The knobs</b> <kbd>K1</kbd>–<kbd>K4</kbd> are the same as on that page, named on the screen. A white key picks the step, a knob sets its value there.</li>
+    <li><b>Take it off</b> <kbd>OCT-</kbd>: the last knob you turned, on this step; held, on every step. <kbd>OCT+</kbd> brings it back.</li>
   </ul></div>
 </section>
 

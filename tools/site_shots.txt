@@ -169,3 +169,29 @@ turn PRESET -1
 wait 200
 tap HOME
 wait 300
+# AUTOMATION (0.55): the kick's, recorded, its ENGINE
+tap SEL
+wait 200
+tap REC
+tap PLAY
+wait 60
+turn K1 12
+wait 220
+turn K1 12
+wait 220
+turn K1 -8
+wait 220
+turn K1 -14
+turn K2 14
+wait 220
+turn K2 10
+wait 500
+tap PLAY
+tap REC
+wait 100
+key b0 down
+tap EDIT
+key b0 up
+tapkey w4
+wait 2500
+shot automation.png
