@@ -16,7 +16,8 @@ host build and its tests. Then:
   last thing before the output (`app/dsp/drum.c` `drum_render`: L = mid + side, R = mid - side, then MASTER).
 - `app/dsp/fx.h`: `glo_param[page][knob]` (pages `G_DELAY, G_REVERB, G_LOFI, G_COMP, G_SC, G_MIX, G_DRIVE`;
   the shown order is `ORDER` in ui.c), the Performance FX rows and keys.
-- `app/dsp/drum.c` + `app/sound/engines/`: the instruments; `app/sound/packs/`: the sound packs (CLASSIC, PERK).
+- `app/dsp/drum.c` + `app/sound/engines/`: the instruments; `app/sound/packs/`: the sound packs (CLASSIC, PERK);
+  `app/sound/kits.h`: the factory kits (their levels: `tools/kit_levels.py --set`).
 - `app/dsp/seq.c`: the sequencer; `app/dsp/lfo.c`: LFOs.
 - `app/ui.c`: input (knobs: the `if (ui.screen == SCR_GLO)` block and the ones around it; buttons), the device's
   settings (`settings_save` / the load in the init: theme, OUT MONO, the effects' defaults), `app_expect` (what

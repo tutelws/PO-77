@@ -38,6 +38,9 @@ static struct {
     int8_t hold_step;                  /* SEQ: the step key held now (-1 none), since when, and if it edited */
     uint32_t hold_at;
     uint8_t step_used;
+    int8_t lk_step;                    /* a step held + ALGORITHM, the locks' eraser (0.54): the step its state is of, */
+    uint8_t lk_inst, lk_prm, lk_n;     /* the instrument; the knob last turned on it (0xFF none); the locks taken off */
+    uint8_t lk_off[NLOCKP][2];         /* ... while it is held (parameter, value: turned right they come back) */
     uint8_t pfx_from;                  /* the screen PERF FX SEQ was opened from */
     uint8_t lane;                      /* HOME / SEQ: the send whose lane is shown, until when */
     uint8_t rec_prm, rec_inst, rec_val, rec_pat, rec_step;   /* REC + PLAY: a knob being recorded (automation: its
@@ -60,6 +63,7 @@ static struct {
     uint8_t cur;                       /* ARP in SEQ: the step a note goes to (SELECT moves it, ALGORITHM erases) */
     int8_t ent_step;                   /* ... the step the last note went to (SELECT with its key held: ties) */
     uint32_t erase_at;
+    uint32_t lk_at;
     int8_t prev_sel;
     uint16_t sel_mask;                 /* SEQ: the instruments of that step being edited */
     uint32_t keys, btn;                /* held at the last input */
@@ -117,6 +121,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12) { drum_render(lr, 
 void app_panic(void) { drum_silence(); }
 static void st_init(void);
 static uint32_t kit_now_crc(void);
+static void kit_boot_clean(void);
 
 void app_init(void)
 {
@@ -135,8 +140,9 @@ void app_init(void)
     ui.pfx_mem[pfx_key(ROW_ROLL, PK_STUTTER)][0] = 40;     /* (STUTTER: 1/16) */
     ui.pfx_key = -1;
     ui.kit_src = -1;
-    st_init();
     ui.kit_crc = kit_now_crc();
+    st_init();
+    kit_boot_clean();
     ui.theme = TH_CYBER;               /* (0.49: the default; a build without it: its first, theme_use) */
     {                                  /* the device's settings: the theme; since 0.46 the effects' DEFAULT PUNCH-IN FX
                                         * SETTINGS after it ('F', 'D', then 16 x 4) */
@@ -1054,10 +1060,21 @@ static int param_now(uint32_t inst, uint32_t p)   /* the value a knob shows: the
     return drum_param[inst][p];
 }
 
+static void lk_touch(uint32_t prm)     /* a knob turned on a held step: the first the eraser takes */
+{
+    if (ui.lk_step != ui.sel_step || ui.lk_inst != ui.inst) {
+        ui.lk_step = ui.sel_step;
+        ui.lk_inst = ui.inst;
+        ui.lk_n = 0;
+    }
+    ui.lk_prm = (uint8_t)prm;
+}
+
 static void param_put(uint32_t inst, uint32_t p, int32_t v)
 {
     v = clamp(v, 0, 127);
     if (ui.sel_step >= 0) {
+        lk_touch(p);
         ui.step_used = 1;
         if (seq_lock_set(shown(), (uint32_t)ui.sel_step, inst, p, (uint32_t)v) < 0)
             app_say("LOCKS", "FULL");
@@ -1183,6 +1200,7 @@ static void send_turn(uint32_t j, int32_t d)
         uint32_t i, mask = ui.sel_mask ? ui.sel_mask : 1u << inst, any = 0;
         int v = 0;
         ui.step_used = 1;
+        lk_touch(P_SEND0 + j);
         for (i = 0; i < NINST; i++) {
             int w;
             if (!(mask >> i & 1u) || !(p->n[h][i].flags & N_ON))
@@ -1506,6 +1524,28 @@ static uint32_t kit_now_crc(void)
     return crc32((const uint8_t *)&k, sizeof k);
 }
 
+static void kit_boot_clean(void)       /* (0.54) switched on: the kit of the last time is one with nothing to keep only if
+                                        * it is the pack's own (ui.kit_crc as it comes), the library's or the factory's;
+                                        * else its changes are still to be kept when it is left (kit_commit) */
+{
+    uint32_t now = kit_now_crc();
+    int i;
+    for (i = 0; i < (int)NKIT; i++)
+        if (kits[i].used && crc32((const uint8_t *)&kits[i], sizeof kits[i]) == now) {
+            ui.kit_src = (int8_t)i;
+            ui.kit_crc = now;
+            return;
+        }
+    for (i = 0; i < NFKIT; i++) {
+        kit_t k;
+        kit_factory(i, &k);
+        if (crc32((const uint8_t *)&k, sizeof k) == now) {
+            ui.kit_crc = now;
+            return;
+        }
+    }
+}
+
 static void full_say(void) { app_say("FULL", "DELETE AT LEAST ONE KIT/SEQ PLS :3"); }
 
 static int save_project(void)          /* into its slot; says what went wrong */
@@ -1572,7 +1612,18 @@ static void kit_go(int pos)            /* PRESET: the kit at pos (0: the working
         ui.kit_crc = kit_before_crc;
         app_say("KIT", "AS IT WAS");
     } else {
-        int i = kit_nth(pos - 1);
+        int i = kit_nth(pos - 1), f = pos - 1 - kit_count();
+        if (i < 0 && f < NFKIT) {      /* past the library: the factory's (0.54): a save of it is a new kit */
+            kit_t k;
+            kit_factory(f, &k);
+            kit_to_now(&k);
+            ui.kit_src = -1;
+            ui.kit_crc = kit_now_crc();
+            app_say("KIT", FKIT[f].name);
+            ui.kit_pos = (int8_t)pos;
+            ui.redraw_page = 1;
+            return;
+        }
         if (i < 0)
             return;
         kit_to_now(&kits[i]);
@@ -1615,7 +1666,7 @@ static void kit_commit(void)           /* browsing ends where it is: that kit is
 static void preset_turn(int32_t d)     /* PRESET: the kits' list over the screen: right the library (each heard as it
                                         * is reached), left of the middle: a new kit */
 {
-    int32_t pos = clamp(ui.kit_pos + d, -1, kit_count());
+    int32_t pos = clamp(ui.kit_pos + d, -1, kit_count() + NFKIT);
     if (ui.screen != SCR_KITS) {
         ui.kit_from = ui.screen;
         ui.screen = SCR_KITS;
@@ -1708,6 +1759,7 @@ static void dialog_answer(int yes)
                 break;                 /* (the library full: no new kit, nothing lost) */
         }
         drum_defaults();
+        fx_inst_defaults();            /* (0.54: its sends, level and pan too, not the last kit's) */
         ui.kit_src = -1;
         ui.kit_crc = kit_now_crc();
         app_say("NEW KIT", "");
@@ -1836,6 +1888,85 @@ static void inst_turn(int32_t d)
     drum_switch_type(i, (uint32_t)t);
     app_say("INSTRUMENT", INST_NAME[i]);
     ui.redraw = 1;
+}
+
+/* A step held (or STEP EDIT's) + ALGORITHM: the locks' eraser (0.54), as it is the eraser in ARP and on PERF FX SEQ.
+ * Left, a detent: a lock of the chosen instrument's comes off that step (it plays its knob again there): the knob last
+ * turned on the step first, then the shown page's four (HOME, SEQ: the sends), then the rest in the knobs' order; the
+ * hit, its velocity, pitch and roll stay. Right: what was taken off while the step is held comes back. A stroke is one
+ * UNDO */
+static void lock_say(uint32_t prm, const char *what)
+{
+    char t[24], n[4];
+    const pattern_t *p = shown();
+    uint32_t i, c = 0;
+    pinfo_t pi;
+    for (i = 0; i < p->nlock; i++)
+        c += p->lock[i].step == (uint8_t)ui.sel_step && p->lock[i].inst == ui.inst;
+    t[0] = 0;
+    text_cat(t, what);
+    text_cat(t, "   LOCKS: ");
+    int_text((int32_t)c, n);
+    text_cat(t, n);
+    if (prm < NPARAM)
+        drum_pinfo(ui.inst, prm, (const uint8_t *)drum_param[ui.inst], &pi);
+    app_say(prm < NPARAM ? pi.name : SEND_NAME[prm - P_SEND0], t);
+}
+
+static int lock_next(void)             /* the lock the eraser takes now, -1 none */
+{
+    const pattern_t *p = shown();
+    uint32_t s = (uint32_t)ui.sel_step, k, a;
+    if (ui.lk_prm < NLOCKP && seq_lock_get(p, s, ui.inst, ui.lk_prm) >= 0)
+        return ui.lk_prm;
+    a = ui.screen == SCR_PAGE && ui.page < 3u ? ui.page * 4u : P_SEND0;
+    for (k = 0; k < 4u; k++)
+        if (seq_lock_get(p, s, ui.inst, a + k) >= 0)
+            return (int)(a + k);
+    for (k = 0; k < NLOCKP; k++)
+        if (seq_lock_get(p, s, ui.inst, k) >= 0)
+            return (int)k;
+    return -1;
+}
+
+static void lock_erase(int32_t d)
+{
+    pattern_t *p = shown();
+    uint32_t s = (uint32_t)ui.sel_step, now = plat_ms();
+    int prm;
+    ui.step_used = 1;
+    if (ui.lk_step != ui.sel_step || ui.lk_inst != ui.inst) {
+        ui.lk_step = ui.sel_step;
+        ui.lk_inst = ui.inst;
+        ui.lk_prm = 0xFFu;
+        ui.lk_n = 0;
+    }
+    prm = d < 0 ? lock_next() : ui.lk_n ? ui.lk_off[ui.lk_n - 1u][0] : -1;
+    if (prm < 0) {
+        if (d < 0 && now - ui.lk_at >= 600u)   /* (not over the last one's name, the knob still turning) */
+            app_say(INST_NAME[ui.inst], "NO LOCKS ON THIS STEP");
+        return;
+    }
+    if (now - ui.lk_at >= 600u)
+        undo_push(seq_shown());
+    ui.lk_at = now;
+    for (; d < 0 && (prm = lock_next()) >= 0; d++) {
+        if (ui.lk_n < NLOCKP) {
+            ui.lk_off[ui.lk_n][0] = (uint8_t)prm;
+            ui.lk_off[ui.lk_n++][1] = (uint8_t)seq_lock_get(p, s, ui.inst, (uint32_t)prm);
+        }
+        seq_lock_del(p, s, ui.inst, (uint32_t)prm);
+        lock_say((uint32_t)prm, "OFF");
+    }
+    for (; d > 0 && ui.lk_n; d--) {
+        ui.lk_n--;
+        prm = ui.lk_off[ui.lk_n][0];
+        if (seq_lock_get(p, s, ui.inst, (uint32_t)prm) < 0)   /* (one set anew meanwhile stays) */
+            seq_lock_set(p, s, ui.inst, (uint32_t)prm, ui.lk_off[ui.lk_n][1]);
+        lock_say((uint32_t)prm, "BACK");
+    }
+    ui.prop_on = 0;
+    ui.redraw_page = 1;
 }
 
 /* SELECT and ALGORITHM are the tempo and the swing unless either has another job here: then neither is (they go
@@ -1967,6 +2098,7 @@ static void white_key(uint32_t s)
     ui.hold_at = plat_ms();
     ui.step_used = 0;
     ui.sel_step = (int8_t)s;
+    ui.lk_step = -1;                   /* (the eraser: afresh) */
     if (ui.rec) {                      /* put there at once (heard); taken off as the key is let go, unless it was used
                                         * meanwhile (EDIT: its STEP EDIT; a knob: a lock) (0.42.7: it was gone at once) */
         pattern_t *p = shown();
@@ -2674,6 +2806,9 @@ static void input(void)
         } else if (ui.screen == SCR_GLO && ui.glo_page == G_MIX) {   /* MIX: the swing (never recorded) */
             song.swing = (uint8_t)clamp(song.swing + d, 50, 75);
             say_int("SWING", song.swing, "%");
+        } else if (ui.sel_step >= 0 && !ui.arp && (ui.screen == SCR_HOME || ui.screen == SCR_SEQ ||
+                                                   ui.screen == SCR_PAGE)) {   /* a step held: its locks' eraser */
+            lock_erase(d);
         } else if (on_inst_pick()) {  /* HOME, the instrument's pages: which instrument the slot holds */
             inst_turn(d);
         } else if (ui.screen == SCR_LFO) {   /* LFO: the chosen one's way, from all down through both to all up */

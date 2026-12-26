@@ -718,7 +718,29 @@ static void kit_to_now(const kit_t *k)
     memcpy(drum_keep, k->keep, sizeof drum_keep);
 }
 
-static int kit_count(void)
+#include "sound/kits.h"
+
+static void kit_factory(int f, kit_t *k)   /* a factory kit (sound/kits.h, 0.54) as a library's: at the same pitch, nothing
+                                        * kept aside */
+{
+    uint32_t i;
+    memset(k, 0, sizeof *k);
+    k->used = 1;
+    k->rsv[0] = drum_pack_id;
+    for (i = 0; i < NINST; i++) {
+        const fslot_t *s = &FKIT[f].s[i];
+        k->types[i] = s->type;
+        memcpy(k->param[i], s->param, NPARAM);
+        memcpy(k->send[i], s->send, NSEND);
+        k->duck[i] = s->duck;
+        k->level[i] = s->level;
+        k->pan[i] = s->pan;
+        k->in_vel[i] = s->in_vel;
+    }
+    drum_keep_clear(k->keep);
+}
+
+static int kit_count(void)             /* the library's (the factory's after them: NFKIT) */
 {
     int i, n = 0;
     for (i = 0; i < (int)NKIT; i++)

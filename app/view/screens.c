@@ -1611,7 +1611,7 @@ static void draw_browse(void)
  * left of the first: a new kit. Any key or button: the one reached is kept, the list goes */
 static void draw_kits(void)
 {
-    int n = kit_count(), first = ui.kit_pos > 5 ? ui.kit_pos - 5 : 0, i;
+    int lib = kit_count(), n = lib + NFKIT, first = ui.kit_pos > 5 ? ui.kit_pos - 5 : 0, i;
     char t[24], u[8];
     cv_begin(240, 144, C_BG);
     cv_text(8, 4, &FONT_XS, "KITS", KNOB_RGB[0]);
@@ -1621,19 +1621,17 @@ static void draw_kits(void)
         t[0] = 0;
         if (!i) {
             text_cat(t, "THIS KIT");
+        } else if (i > lib) {          /* (the factory's: by name) */
+            text_cat(t, FKIT[i - 1 - lib].name);
         } else {
             text_cat(t, "KIT ");
             int_text(k + 1, u);
             text_cat(t, u);
         }
         TH_DO(row, y, i == ui.kit_pos, t,
-              !i ? (kit_now_crc() != ui.kit_crc ? "CHANGED" : "AS IT IS") : k == ui.kit_src ? "IT CAME FROM HERE" : 0,
+              !i ? (kit_now_crc() != ui.kit_crc ? "CHANGED" : "AS IT IS") : i > lib ? "FACTORY" :
+              k == ui.kit_src ? "IT CAME FROM HERE" : 0,
               !i && kit_now_crc() != ui.kit_crc ? KNOB_RGB[2] : C_DIM);
-    }
-    if (!n) {                          /* (none saved yet: how one is) */
-        cv_text(8, 50, &FONT_XS, "NO KIT SAVED YET", C_GRAY);
-        cv_text(8, 68, &FONT_XS, "TURN PRESET LEFT: A NEW KIT", C_DIM);
-        cv_text(8, 84, &FONT_XS, "(IT ASKS TO SAVE THIS ONE FIRST)", C_DIM);
     }
     cv_blit(0, 34);
     foot(186, "PRESET: A KIT (HEARD)   LEFT END: NEW", "ANY KEY: KEEP IT");

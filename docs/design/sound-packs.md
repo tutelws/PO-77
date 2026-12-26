@@ -30,6 +30,27 @@ The interface (`ui.c`, `view/`, `themes/`) only asks: a slot's name and two lett
 - 0.42.1 kept, for a project opened under another pack's firmware, the other pack's knobs in a **stash**: read now, each becomes a kept-aside instrument (ALGORITHM brings it back).
 - Checked by `tools/test_packs.sh`: a project and a kit made under CLASSIC (with a PK TOM in it), opened under PERK, back under CLASSIC and PERK again; and a 0.42.1 flash with a stash (`app/tests/packs/`).
 
+## Factory kits (0.54)
+Twelve kits in every firmware (`app/sound/kits.h`), in the KITS list (PRESET) after the library's own, by name: instruments of both packs in any slot, with their knobs, velocity, level, pan, sends and DUCK. Not the GLO pages: a kit never changes the project's effects.
+
+| kit | what it is |
+|---|---|
+| WAREHOUSE | hard four-to-the-floor: a folded round kick, crisp hats, a wide clap |
+| DEEP HOUSE | warm and round, short bottom, a long clap |
+| SUB TRAP | a long sub, a cracking snare, thin fast hats, a falling RISER |
+| DUSTY TAPE | the tops rolled off, a thick snare, all of it into LO-FI |
+| POCKET | small, dry, bright: bits and blips |
+| ELECTRO | tuned and tight, zapping toms |
+| BEDROOM | soft and close: a felt kick, brushed noise, a warm bass |
+| FOUNDRY | folded, rung and driven metal |
+| MICRO | clicks and dots, little and dry |
+| BREAKS | a short punchy kick, a ringing snare, ride-like metal |
+| DRIFT | swells, bells, long rooms |
+| ACID | a resonant accented bass over a driven machine |
+
+- The levels are measured, not guessed: `tools/kit_levels.py` plays every instrument of every kit in the simulator (loudness, peak, brightness, length); `--set` writes the LEVELs (run it two or three times: the master COMP is in the way). A new kit: a row block in `kits.h`, the host build, `--set`.
+- In the firmware's flash (~4 KB), none of the data's. The CPU, on the same patterns in the simulator, is CLASSIC's.
+
 ## Tests
 `./build.sh --host` runs `app/tests/*.txt` (any pack) and `app/tests/<pack>/*.txt` (that pack's: what depends on a slot's engine). `PO77_SOUND=perk ./build.sh --host` for PERK's. `tools/test_packs.sh` for the saves across packs.
 

@@ -22,6 +22,7 @@ extern volatile uint8_t drum_pan[NINST];           /* MIX: each one's place, 0 l
  * stereo jack (it takes the left alone). The device's setting, not the project's (ui.c settings_save) */
 extern volatile uint8_t fx_mono;
 void fx_defaults(void);
+void fx_inst_defaults(void);            /* the instruments' sends, DUCK, level, pan alone */
 uint32_t fx_echo_gen(void);            /* ECHO for the screen: 0 off, else 1 + its generation (0..6) */
 
 /* Performance FX: five rows (0.45: 3 + 4 + 4 + 3 + 2 on the sixteen white keys, in order), one active per row; the

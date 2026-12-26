@@ -19,6 +19,24 @@ volatile pfx_t pfx_live[NPROW];
 volatile pfx_t pfx_step[NPROW];
 volatile pfx_t pfx_on[NPROW];
 
+void fx_inst_defaults(void)            /* the instruments' sends, DUCK, level and pan (a new kit's too, 0.54) */
+{
+    static const uint8_t PAN[NINST] = {64, 64, 54, 70, 64, 56, 74, 80, 48, 64, 64};
+    /* each instrument: delay, reverb, lo-fi, drive sends */
+    static const uint8_t S[NINST][NSEND] = {{0, 0, 0, 0}, {0, 0, 0, 0}, {10, 20, 0, 0}, {0, 35, 0, 0}, {0, 25, 0, 0},
+                                            {0, 0, 0, 0}, {15, 10, 0, 0}, {0, 40, 0, 0}, {0, 0, 60, 0}, {40, 50, 0, 0},
+                                            {0, 0, 0, 0}};
+    static const uint8_t D[NINST] = {0, 80, 0, 0, 0, 30, 30, 0, 0, 0, 100};
+    uint32_t i, j;
+    for (i = 0; i < NINST; i++) {
+        for (j = 0; j < NSEND; j++)
+            drum_send[i][j] = S[i][j];
+        drum_duck[i] = D[i];
+        drum_level[i] = 100;
+        drum_pan[i] = PAN[i];
+    }
+}
+
 void fx_defaults(void)
 {
     static const uint8_t G[NGLO][4] = {
@@ -30,23 +48,11 @@ void fx_defaults(void)
         {0, 0, 0, 64},                 /* MIX: (level, pan, chorus are the instrument's), WIDTH */
         {70, 70, 0, 70},               /* DRIVE: amount, tone, -, level (its send's return) */
     };
-    static const uint8_t PAN[NINST] = {64, 64, 54, 70, 64, 56, 74, 80, 48, 64, 64};
-    /* each instrument: delay, reverb, lo-fi, drive sends */
-    static const uint8_t S[NINST][NSEND] = {{0, 0, 0, 0}, {0, 0, 0, 0}, {10, 20, 0, 0}, {0, 35, 0, 0}, {0, 25, 0, 0},
-                                            {0, 0, 0, 0}, {15, 10, 0, 0}, {0, 40, 0, 0}, {0, 0, 60, 0}, {40, 50, 0, 0},
-                                            {0, 0, 0, 0}};
-    static const uint8_t D[NINST] = {0, 80, 0, 0, 0, 30, 30, 0, 0, 0, 100};
     uint32_t i, j;
     for (i = 0; i < NGLO; i++)
         for (j = 0; j < 4u; j++)
             glo_param[i][j] = G[i][j];
-    for (i = 0; i < NINST; i++) {
-        for (j = 0; j < NSEND; j++)
-            drum_send[i][j] = S[i][j];
-        drum_duck[i] = D[i];
-        drum_level[i] = 100;
-        drum_pan[i] = PAN[i];
-    }
+    fx_inst_defaults();
 }
 
 static inline float u7(uint32_t v) { return (float)v * (1.0f / 127.0f); }

@@ -1,0 +1,59 @@
+# the factory kits (0.54): after the library's, heard as they are reached; kept by anything else; a changed one is saved
+# as a new kit, never over another; a kit with changes not kept is still one after a reboot
+wait 700
+expect type0 0
+turn PRESET 1
+wait 30
+expect kits 0
+expect type0 11
+shot kits_factory.png
+turn PRESET 1
+wait 30
+expect type0 0
+expect type4 13
+turn PRESET -2
+wait 30
+expect type4 4
+expect param0 40
+# the last of them, and no further
+turn PRESET 40
+wait 30
+expect kitpos 12
+turn PRESET -11
+wait 30
+expect kitpos 1
+tap SEL
+wait 30
+expect kitpos 0
+expect type0 11
+expect kits 0
+# changed, then switched off and on: leaving it keeps it in the library
+turn K1 3
+wait 3500
+reboot
+wait 700
+expect type0 11
+turn PRESET 2
+wait 30
+tap HOME
+wait 30
+expect kits 1
+expect type4 13
+# the library's first in the list, the factory's after it
+turn PRESET 1
+wait 30
+expect type0 11
+turn PRESET 1
+wait 30
+expect type0 11
+# a new kit: the pack's own, its sends and levels too
+turn PRESET -2
+wait 30
+turn PRESET -1
+wait 30
+tap OCT+
+wait 30
+tap OCT-
+wait 30
+expect type0 0
+expect param0 40

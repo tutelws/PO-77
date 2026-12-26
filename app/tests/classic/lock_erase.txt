@@ -1,0 +1,88 @@
+# a step held + ALGORITHM (0.54): the locks' eraser. Left: the chosen instrument's locks off that step, the knob last
+# turned first, then the shown page's, then the rest; right: back; one UNDO a stroke; the hit and the others' stay
+wait 700
+tap REC
+tapkey b0
+tapkey w0
+tapkey w4
+tapkey b5
+tapkey w0
+tapkey b0
+tap REC
+wait 30
+expect nlock 0
+expect inst 0
+# two locks on ENGINE, one on ENV, a send: the kick's alone (the hat taken off the choice)
+tap SEL
+wait 30
+key w0 down
+tapkey b5
+turn K1 5
+turn K2 -4
+tap ENV
+wait 30
+turn K1 6
+tap HOME
+wait 700
+key w0 up
+key w0 down
+tapkey b5
+turn K1 20
+wait 30
+expect nlock 4
+expect lock0.0.0 45
+expect lock0.0.1 46
+expect lock0.0.4 61
+expect lock0.0.12 20
+# the send just turned goes first; then the rest in order
+turn ALGO -1
+wait 30
+expect lock0.0.12 -1
+expect nlock 3
+shot lock_erase.png
+turn ALGO -1
+wait 30
+expect lock0.0.0 -1
+expect nlock 2
+# right: back, the last taken off first
+turn ALGO 1
+wait 30
+expect lock0.0.0 45
+turn ALGO 1
+wait 30
+expect lock0.0.12 20
+expect nlock 4
+# all, and further: nothing else goes, the hits stay, the slot keeps its instrument
+turn ALGO -9
+wait 30
+expect nlock 0
+turn ALGO -3
+key w0 up
+wait 30
+expect steps0 2
+expect steps5 1
+expect param0 40
+expect type0 0
+# a stroke is one UNDO
+tap OCT-
+wait 30
+expect nlock 4
+# on a page: the page's own first
+tap ENV
+wait 30
+key w0 down
+tapkey b5
+wait 30
+turn ALGO -1
+wait 30
+expect lock0.0.4 -1
+expect nlock 3
+key w0 up
+wait 30
+# no step held: ALGORITHM is the instrument, as ever
+turn ALGO 1
+wait 30
+expect type0 1
+turn ALGO -1
+wait 30
+expect type0 0

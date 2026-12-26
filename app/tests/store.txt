@@ -21,12 +21,16 @@ expect screen 7
 tap HOME
 wait 30
 expect screen 0
-# PRESET right: the kits' list (none saved yet); a key: it goes
+# PRESET right: the kits' list (none saved yet: the factory's, 0.54); back to the middle, a key: it goes
 turn PRESET 1
 wait 30
 expect screen 8
-expect kitpos 0
+expect kits 0
+expect kitpos 1
 shot kits_empty.png
+turn PRESET -1
+wait 30
+expect kitpos 0
 tapkey w15
 wait 30
 expect screen 0
