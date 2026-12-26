@@ -1,7 +1,7 @@
 <!doctype html>
 <!-- SPDX-License-Identifier: GPL-3.0-only
      Copyright (C) 2026 tutelws
-     PO-77's front page: what it does and how to play it. tools/site.py fills in 0.53.0 and po-77-0.53.0.fwsc;
+     PO-77's front page: what it does and how to play it. tools/site.py fills in 0.55.0 and po-77-0.55.0.fwsc;
      po77.js dresses it in the theme chosen and draws the FM-1 beside each screen (data-shot, data-marks). -->
 <html lang="en" data-theme="cyber">
 <head>
@@ -30,12 +30,12 @@
   <h1>PO-77</h1>
   <p>Firmware that turns the M-VAVE FM-1 into a drum machine: 11 drum sounds on the black keys, a 16-step sequencer
     on the white keys, and effects you play live and record onto the steps.</p>
-  <p>Version 0.53.0. All three looks are in the firmware; the buttons at the top show this page in each of
+  <p>Version 0.55.0. All three looks are in the firmware; the buttons at the top show this page in each of
     them. On the FM-1: hold <kbd>HOME</kbd> and turn <kbd>SELECT</kbd>.</p>
-  <div class="row"><a class="btn" href="install/">Install</a><a class="btn ghost" href="firmware/po-77-0.53.0.fwsc" download>po-77-0.53.0.fwsc</a></div>
+  <div class="row"><a class="btn" href="install/">Install</a><a class="btn ghost" href="firmware/po-77-0.55.0.fwsc" download>po-77-0.55.0.fwsc</a></div>
   <nav class="toc" aria-label="Manual">
     <a href="#start">The panel</a><a href="#play">Play</a><a href="#steps">Make a beat</a><a href="#live">Record live</a>
-    <a href="#sound">Sound</a><a href="#sends">Sends</a><a href="#step">One step</a><a href="#patterns">Patterns</a>
+    <a href="#sound">Sound</a><a href="#sends">Sends</a><a href="#step">One step</a><a href="#automation">Automation</a><a href="#patterns">Patterns</a>
     <a href="#fx">Effects</a><a href="#fxseq">Effects screen</a><a href="#notes">Notes</a><a href="#lfo">LFO</a>
     <a href="#humanize">Humanize</a><a href="#mix">Mix</a><a href="#projects">Projects and kits</a><a href="#undo">Undo and delete</a>
     <a href="#midi">MIDI</a>
@@ -143,6 +143,21 @@
   <div class="how"><ul>
     <li><b>STEP EDIT</b> <kbd>K1</kbd> early / late, <kbd>K2</kbd> roll, <kbd>K3</kbd> pitch, <kbd>K4</kbd> velocity. A black key picks which drum of the step.</li>
     <li><b>Another step</b> Tap its white key.</li>
+    <li><b>Take a change off</b> Hold the step and turn <kbd>ALGORITHM</kbd> left: the chosen drum's changed knobs go back to normal there, one a click, the one you turned last first. Right brings them back.</li>
+  </ul></div>
+</section>
+
+<section class="man" id="automation">
+  <h2>Automation</h2>
+  <p class="lead">With <kbd>REC</kbd> on and playing, turn any knob of a drum: the move is written on the steps. To see and
+    edit it, hold the drum's black key and tap <kbd>EDIT</kbd>.</p>
+  <div class="pair two">
+    <figure class="screen"><img data-shot="automation" width="240" height="240" alt="AUTOMATION"><figcaption>AUTOMATION</figcaption></figure>
+  </div>
+  <div class="how"><ul>
+    <li><b>The page</b> <kbd>SELECT</kbd>: ENGINE, ENV, FX or SENDS. A dot marks those with automation.</li>
+    <li><b>The knobs</b> <kbd>K1</kbd>–<kbd>K4</kbd> are the same as on that page, named on the screen. A white key picks the step, a knob sets its value there.</li>
+    <li><b>Take it off</b> <kbd>OCT-</kbd>: the last knob you turned, on this step; held, on every step. <kbd>OCT+</kbd> brings it back.</li>
   </ul></div>
 </section>
 
@@ -282,6 +297,7 @@
   <div class="how"><ul>
     <li><b>Projects</b> <kbd>SELECT</kbd> picks, <kbd>OCT+</kbd> opens (or starts a new one), <kbd>OCT-</kbd> deletes.</li>
     <li><b>Kits</b> <kbd>PRESETS</kbd> right: each kit is heard at once; back to the middle: yours as it was. Left: a new kit.</li>
+    <li><b>Factory kits</b> After yours in the list, twelve ready ones, from WAREHOUSE to ACID. Change one and it is saved as a new kit.</li>
   </ul></div>
 </section>
 
