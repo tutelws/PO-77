@@ -972,52 +972,25 @@ static void auto_undo_once(void)       /* (a stroke of edits: one UNDO) */
     ui.auto_touch = now;
 }
 
-/* the knobs: K1 VALUE, the chosen lane's on the chosen step (a step with none gets one, from the kit's value);
- * K2 TARGET, the parameter the lane is on (as an LFO's: the whole lane moves to another, one with no lane of its
- * own; the knobs' order, then the sends) */
-static void auto_knob(uint32_t k, int32_t d, int32_t f)
+/* K1 VALUE, the chosen lane's on the chosen step (a step with none gets one, from the kit's value). The lanes are
+ * SELECT's alone: no other knob moves among the parameters (K2's TARGET, a lane onto another parameter, gone: 0.54.2) */
+static void auto_knob(uint32_t k, int32_t f)
 {
     uint8_t prm[NLOCKP];
     int n = auto_list(prm), v;
-    uint32_t a, s, to;
+    uint32_t a;
     pattern_t *p = shown();
-    if (!n)
+    if (!n || k)
         return;
     if (ui.auto_sel >= n)
         ui.auto_sel = (uint8_t)(n - 1);
     a = prm[ui.auto_sel];
-    if (k == 0u) {
-        v = seq_lock_get(p, ui.auto_step, ui.inst, a);
-        v = clamp((v >= 0 ? v : auto_base(a)) + f, 0, 127);
-        auto_undo_once();
-        if (seq_lock_set(p, ui.auto_step, ui.inst, a, (uint32_t)v))
-            app_say("LOCKS", "FULL");
-        ui.redraw_page = 1;
-    } else if (k == 1u) {
-        uint32_t used = 0;
-        int i;
-        for (i = 0; i < n; i++)
-            used |= 1u << prm[i];
-        to = a;
-        do {                           /* the next one with no lane (none free: it stays) */
-            to = (to + (d > 0 ? 1u : NLOCKP - 1u)) % NLOCKP;
-        } while ((used >> to & 1u) && to != a);
-        if (to == a)
-            return;
-        auto_undo_once();
-        for (s = 0; s < NSTEP; s++) {
-            v = seq_lock_get(p, s, ui.inst, a);
-            if (v < 0)
-                continue;
-            seq_lock_del(p, s, ui.inst, a);
-            seq_lock_set(p, s, ui.inst, to, (uint32_t)v);
-        }
-        n = auto_list(prm);
-        for (i = 0; i < n; i++)
-            if (prm[i] == to)
-                ui.auto_sel = (uint8_t)i;
-        ui.redraw_page = 1;
-    }
+    v = seq_lock_get(p, ui.auto_step, ui.inst, a);
+    v = clamp((v >= 0 ? v : auto_base(a)) + f, 0, 127);
+    auto_undo_once();
+    if (seq_lock_set(p, ui.auto_step, ui.inst, a, (uint32_t)v))
+        app_say("LOCKS", "FULL");
+    ui.redraw_page = 1;
 }
 
 static void auto_step_del(uint32_t s)  /* AUTOMATION: OCT- tapped (the chosen step), white + OCT- (that one): the chosen
@@ -2923,8 +2896,8 @@ static void input(void)
             }
             continue;
         }
-        if (ui.screen == SCR_AUTO) {   /* AUTOMATION: K1 VALUE, K2 TARGET */
-            auto_knob(k, d, f);
+        if (ui.screen == SCR_AUTO) {   /* AUTOMATION: K1 VALUE */
+            auto_knob(k, f);
             continue;
         }
         if (ui.screen == SCR_GLO) {
