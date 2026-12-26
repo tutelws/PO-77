@@ -1354,7 +1354,7 @@ static void draw_auto(void)
         }
     }
     cv_blit(0, 34);
-    foot(186, "SELECT: PAGE  WHITE: STEP  K1-K4: SET", "OCT-: STEP OFF, HELD: ALL  OCT+: BACK");
+    foot(186, "SELECT: PAGE  ALGO: ROW  K1-K4: SET", "WHITE: STEP  OCT-: OFF (HELD: ALL)");
 }
 
 /* ----------------------------------------------------------- EXPORT --- */

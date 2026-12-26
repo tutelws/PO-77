@@ -52,6 +52,7 @@ Updated: 2026-11-28.
 - 0.54.1 (2026-12-26): AUTOMATION: OCT− tapped takes the chosen lane's value off the chosen step (the last white key pressed; the first as the page opens), held 0.5 s deletes the lane. Test auto.
 - 0.54.2 (2026-12-26): AUTOMATION: K2's TARGET gone (it moved a lane onto parameters not on the screen); SELECT alone goes among the lanes. Test auto.
 - 0.55.0 (2026-12-26): AUTOMATION as pages of knobs: SELECT goes through ENGINE, ENV, FX, SENDS; K1–K4 are that page's own knobs on the chosen step, each a named lane in its colour, all four on the screen; OCT− (tapped the step, held all) is for the knob last turned. MODEL, ALGO, CHOKE go a choice a detent there. Tests auto, folders.
+- 0.55.1 (2026-12-26): AUTOMATION: ALGORITHM moves the lit row (what OCT− takes) with nothing changed. Test auto.
 - The device build checked in the cloud sandbox again (2026-12-01): the toolchain's tarball unpacks to `~/.jieli/jieli-linux-toolchains-20260730.1` (link it as `~/.jieli/toolchain`); `git submodule update --init --recursive` for base/bsp.
 
 ### Decided without the user (change if wanted)

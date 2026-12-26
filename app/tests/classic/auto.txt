@@ -111,6 +111,33 @@ tap OCT+
 wait 30
 expect lock0.0.0 52
 expect autolanes 3
+# ALGORITHM: the lit lane, nothing written (0.55.1); and no further than the four
+expect nlock 18
+turn ALGO 1
+wait 30
+expect autosel 1
+turn ALGO 9
+wait 30
+expect autosel 3
+expect nlock 18
+shot auto_algo.png
+turn ALGO -2
+wait 30
+expect autosel 1
+expect lock15.0.1 55
+tapkey w15
+wait 30
+tap OCT-
+wait 30
+expect lock15.0.1 -1
+expect lock0.0.0 52
+tap OCT+
+wait 30
+expect lock15.0.1 55
+expect type0 0
+turn ALGO -9
+wait 30
+expect autosel 0
 # FX, then the sends: HOME's knobs; and no further
 turn SELECT 2
 wait 30

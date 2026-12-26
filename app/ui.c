@@ -46,7 +46,7 @@ static struct {
     uint8_t rec_prm, rec_inst, rec_val, rec_pat, rec_step;   /* REC + PLAY: a knob being recorded (automation: its
                                         * lock number, P_SEND0 + j a send's; its instrument, its value, where last
                                         * written) */
-    uint8_t auto_page, auto_sel, auto_from;   /* AUTOMATION: the page (AP_*); its knob last turned, 0..3 (what OCT-
+    uint8_t auto_page, auto_sel, auto_from;   /* AUTOMATION: the page (AP_*); its lit lane, 0..3 (what OCT-
                                         * takes); the screen it was opened from */
     uint8_t auto_step;                 /* AUTOMATION: the step being edited (white keys choose it) */
     int8_t rec_off_step;               /* REC: the step whose hit goes as its key is let go (-1 none) */
@@ -934,8 +934,8 @@ static const char *const SEND_NAME[NSEND] = {"DELAY", "REVERB", "LO-FI", "DRIVE"
 /* A black key held + EDIT: the instrument's automation in the pattern shown (recorded with REC + PLAY, or set on a held
  * step: the same locks), a page of knobs at a time (0.55): SELECT goes through ENGINE, ENV, FX, SENDS; K1-K4 are the
  * very knobs they are on that page (HOME's, for the sends), each a lane of its values on the steps. A white key
- * chooses the step (the first as it opens), a knob sets its value there. OCT- is for the knob last turned (its lane
- * lit): tapped its value off that step, held the whole lane (UNDO, here OCT+, brings either back) */
+ * chooses the step (the first as it opens), a knob sets its value there. OCT- is for the lit lane (the knob last
+ * turned, or ALGORITHM's: 0.55.1): tapped its value off that step, held the whole lane (UNDO, here OCT+, brings either back) */
 enum { AP_ENGINE, AP_ENV, AP_FX, AP_SENDS, NAP };   /* (a page's first parameter: 4 x its number; P_SEND0 is 12) */
 _Static_assert(P_SEND0 == 4 * AP_SENDS, "AUTOMATION's pages");
 
@@ -2859,7 +2859,10 @@ static void input(void)
                 *w = (uint8_t)nv;
                 ui.redraw_page = 1;
             }
-        } else if (ui.screen == SCR_AUTO) {   /* (AUTOMATION: none; SELECT chooses) */
+        } else if (ui.screen == SCR_AUTO) {   /* AUTOMATION (0.55.1): the lit lane, nothing changed on it */
+            ui.auto_sel = (uint8_t)clamp((int32_t)ui.auto_sel + d, 0, 3);
+            ui.auto_touch = 0;         /* (a turn after it: an UNDO of its own) */
+            ui.redraw_page = 1;
         } else if (ui.screen != SCR_GLO) {
             say_where("SWING");
         }
