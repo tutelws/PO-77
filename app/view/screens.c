@@ -1131,7 +1131,7 @@ static void draw_pfx(void)
 #define ACC_SHUT 15.0f
 #define ACC_OPEN 80.0f
 typedef struct { float h[ACC_N]; } acc_t;
-static acc_t lfo_acc, auto_acc;
+static acc_t lfo_acc;
 
 static int acc_ease(acc_t *a, int n, int sel)   /* one step towards the chosen open; 1 while still moving */
 {
@@ -1291,99 +1291,70 @@ static void draw_lfo(void)
 }
 
 /* ------------------------------------------------------- AUTOMATION --- */
-static const char *auto_name(uint32_t prm)   /* a lane's name: the knob's, or the send's */
-{
-    uint8_t pv[NPARAM];
-    pinfo_t pi;
-    uint32_t i;
-    if (prm >= P_SEND0)
-        return SEND_NAME[(prm - P_SEND0) % NSEND];
-    for (i = 0; i < NPARAM; i++)
-        pv[i] = drum_param[ui.inst][i];
-    drum_pinfo(ui.inst, prm, pv, &pi);
-    return pi.name;
-}
-
+/* AUTOMATION (0.55): the four pages along the top (the open one underlined, a dot by those with values), under them the
+ * open page's four knobs, a lane each in its knob's colour: K1..K4, the knob's name, its value on the chosen step
+ * (KIT: none of its own there), its values as bars over the sixteen steps (a thin line: the kit's) */
 static void draw_auto(void)
 {
+    static const char *const PAGE[NAP] = {"ENGINE", "ENV", "FX", "SENDS"};
     const pattern_t *p = shown();
-    uint8_t prm[NLOCKP];
-    int n = auto_list(prm), sel = ui.auto_sel < n ? ui.auto_sel : n - 1, i;
+    uint32_t st = ui.auto_step % NSTEP, i, k, s;
+    int32_t x = 8;
     char t[24], u[8];
-    cv_begin(240, 144, C_BG);
-    if (!n) {
-        cv_text(10, 34, &FONT_B, "NO AUTOMATION YET", C_GRAY);
-        cv_text(10, 64, &FONT_XS, "REC + PLAY: TURN ANY KNOB OF THE", C_DIM);
-        cv_text(10, 80, &FONT_XS, "INSTRUMENT (ENGINE / ENV / FX, SENDS):", C_DIM);
-        cv_text(10, 96, &FONT_XS, "IT IS WRITTEN ON THE STEPS AS THEY PLAY", C_DIM);
-    } else {
-        uint32_t st = ui.auto_step % NSTEP, s;
-        int32_t y = 2 - acc_top(&auto_acc, n, sel);
-        for (i = 0; i < n && i < ACC_N; i++) {   /* a folder a lane: its name and steps; opened, its values */
-            uint32_t a = prm[i], base = (uint32_t)auto_base(a);
-            uint16_t c = a >= P_SEND0 ? KNOB_RGB[(a - P_SEND0) & 3u] : KNOB_RGB[(a / 4u) & 3u];
-            int32_t hh = (int32_t)(auto_acc.h[i] + 0.5f), cnt = 0;
-            for (s = 0; s < NSTEP; s++)
-                cnt += seq_lock_get(p, s, ui.inst, a) >= 0;
-            if (y + hh > 0 && y < 144) {
-                acc_row(y, hh, i == sel, c);
-                if (y >= 0 && y < 132) {
-                    cv_text(9, y + 1, &FONT_T, auto_name(a), i == sel ? C_FG : C_GRAY);
-                    t[0] = 0;
-                    int_text(cnt, u);
-                    text_cat(t, u);
-                    text_cat(t, cnt == 1 ? " STEP" : " STEPS");
-                    cv_text(236 - text_w(&FONT_T, t), y + 1, &FONT_T, t, i == sel ? c : C_DIM);
-                }
-                if (hh < 60) {         /* shut: its steps as small marks on its line */
-                    for (s = 0; s < NSTEP && y >= 0 && y < 132; s++)
-                        if (seq_lock_get(p, s, ui.inst, a) >= 0)
-                            cv_rect(96 + (int32_t)s * 5, y + 5, 3, 4, mix_rgb(c, C_BG, 0.6f));
-                } else {               /* open: the chosen step and its value, the lane as bars, the kit's a line */
-                    int32_t v = seq_lock_get(p, st, ui.inst, a), by = y + 72 - (int32_t)(base * 40u / 127u);
-                    uint32_t w = v >= 0 ? (uint32_t)v : base;
-                    t[0] = 0;
-                    text_cat(t, "STEP ");
-                    int_text((int32_t)st + 1, u);
-                    text_cat(t, u);
-                    cv_text(9, y + 16, &FONT_T, t, C_FG);
-                    t[0] = 0;
-                    if (a < NPARAM) {
-                        uint8_t pv[NPARAM];
-                        pinfo_t pi;
-                        uint32_t j;
-                        for (j = 0; j < NPARAM; j++)
-                            pv[j] = drum_param[ui.inst][j];
-                        pv[a] = (uint8_t)w;
-                        drum_pinfo(ui.inst, a, pv, &pi);
-                        pinfo_text(&pi, w, t);
-                    } else {
-                        pct_text(w, t);
-                    }
-                    if (v < 0)
-                        text_cat(t, " (KIT)");
-                    cv_text(60, y + 16, &FONT_T, "VALUE", KNOB_RGB[0]);
-                    cv_text(100, y + 16, &FONT_T, t, C_FG);
-                    for (s = 0; s < NSTEP; s++) {
-                        int32_t x = 8 + (int32_t)s * 14, q = seq_lock_get(p, s, ui.inst, a);
-                        if (q >= 0) {
-                            int32_t h = 2 + q * 38 / 127;
-                            cv_rect(x, y + 72 - h, 11, h, s == st ? C_FG : c);
-                        } else {
-                            cv_rect(x, by, 11, 1, s == st ? C_FG : s % 4u ? C_LINE : C_DIM);
-                        }
-                        if (s == st)
-                            cv_rect(x, y + 74, 11, 2, C_FG);
-                        if (play.playing && s == play.step)
-                            cv_rect(x, y + 77, 11, 2, C_HIT);
-                    }
-                }
-            }
-            y += hh + 3;
+    cv_begin(240, 146, C_BG);
+    for (i = 0; i < NAP; i++) {
+        int32_t w = text_w(&FONT_XS, PAGE[i]);
+        int any = 0;
+        for (k = 0; k < 4u; k++)
+            any |= auto_cnt(i * 4u + k) > 0;
+        cv_text(x, 0, &FONT_XS, PAGE[i], i == ui.auto_page ? C_FG : any ? C_GRAY : C_DIM);
+        if (i == ui.auto_page)
+            cv_rect(x, 13, w, 2, C_FG);
+        if (any)
+            cv_rect(x + w + 2, 3, 3, 3, C_HIT);
+        x += w + 13;
+    }
+    t[0] = 0;
+    text_cat(t, "STEP ");
+    int_text((int32_t)st + 1, u);
+    text_cat(t, u);
+    cv_text(234 - text_w(&FONT_XS, t), 0, &FONT_XS, t, C_FG);
+    for (k = 0; k < 4u; k++) {
+        uint32_t a = ui.auto_page * 4u + k, base = (uint32_t)auto_base(a), v = (uint32_t)auto_val(st, a);
+        int32_t y = 17 + (int32_t)k * 32, own = seq_lock_get(p, st, ui.inst, a) >= 0;
+        int32_t by = y + 28 - (int32_t)(base * 14u / 127u);
+        uint16_t c = KNOB_RGB[k];
+        int lit = k == ui.auto_sel;
+        acc_row(y, 31, lit, c);
+        t[0] = 'K';
+        t[1] = (char)('1' + k);
+        t[2] = 0;
+        cv_text(9, y + 1, &FONT_T, t, c);
+        cv_text(26, y + 1, &FONT_T, auto_name(a), lit ? C_FG : C_GRAY);
+        t[0] = 0;
+        if (a < P_SEND0) {
+            pinfo_t pi;
+            auto_info(a, &pi);
+            pinfo_text(&pi, v, t);
+        } else {
+            pct_text(v, t);
+        }
+        if (!own)
+            text_cat(t, " (KIT)");
+        cv_text(234 - text_w(&FONT_T, t), y + 1, &FONT_T, t, own ? C_FG : C_DIM);
+        for (s = 0; s < NSTEP; s++) {
+            int32_t q = seq_lock_get(p, s, ui.inst, a);
+            x = 9 + (int32_t)s * 14;
+            if (q >= 0)
+                cv_rect(x, y + 28 - 2 - q * 14 / 127, 11, 2 + q * 14 / 127, s == st ? C_FG : lit ? c : mix_rgb(c, C_BG, 0.6f));
+            else
+                cv_rect(x, by, 11, 1, s == st ? C_FG : s % 4u ? C_LINE : C_DIM);
+            if (s == st || (play.playing && s == play.step))   /* (the chosen step, the one playing) */
+                cv_rect(x, y + 29, 11, 2, s == st ? C_FG : C_HIT);
         }
     }
     cv_blit(0, 34);
-    foot(186, "SELECT: LANE  WHITE: STEP  K1: VALUE", "OCT-: STEP OFF, HELD: ALL  OCT+: BACK");
+    foot(186, "SELECT: PAGE  WHITE: STEP  K1-K4: SET", "OCT-: STEP OFF, HELD: ALL  OCT+: BACK");
 }
 
 /* ----------------------------------------------------------- EXPORT --- */
@@ -1811,16 +1782,9 @@ void app_frame(void)
         if (ui.redraw || ui.redraw_page || moved)
             draw_export();
     } else if (scr == SCR_AUTO) {
-        uint8_t prm[NLOCKP];
-        int opening = 0, n = auto_list(prm);
         if (ui.redraw)
             header("AUTOMATION", KNOB_RGB[0]);
-        if (now - ui.anim_at >= 33u) { /* (a folder opening: a frame every 33 ms until it is open) */
-            opening = acc_ease(&auto_acc, n, ui.auto_sel < n ? ui.auto_sel : n - 1);
-            if (opening || ui.redraw_page)
-                ui.anim_at = now;
-        }
-        if (ui.redraw || ui.redraw_page || moved || opening)
+        if (ui.redraw || ui.redraw_page || moved)
             draw_auto();
         if (ui.redraw || ui.redraw_page || moved)
             bottom_dots();

@@ -46,7 +46,8 @@ static struct {
     uint8_t rec_prm, rec_inst, rec_val, rec_pat, rec_step;   /* REC + PLAY: a knob being recorded (automation: its
                                         * lock number, P_SEND0 + j a send's; its instrument, its value, where last
                                         * written) */
-    uint8_t auto_sel, auto_from;       /* AUTOMATION: the one chosen; the screen it was opened from */
+    uint8_t auto_page, auto_sel, auto_from;   /* AUTOMATION: the page (AP_*); its knob last turned, 0..3 (what OCT-
+                                        * takes); the screen it was opened from */
     uint8_t auto_step;                 /* AUTOMATION: the step being edited (white keys choose it) */
     int8_t rec_off_step;               /* REC: the step whose hit goes as its key is let go (-1 none) */
     int8_t pfx_edit;                   /* PERF FX SEQ, no REC: the step whose effect (the chosen block's) is open */
@@ -928,10 +929,16 @@ static void lfo_restore(void)          /* LFO page, OCT+: the last deleted back 
 }
 
 /* ------------------------------------------------------------ AUTOMATION --- */
-/* A black key held + EDIT: the instrument's automation in the pattern shown, a parameter at a time (each a lane of
- * its values on the steps: recorded with REC + PLAY, or set on a held step: the same locks). SELECT chooses one,
- * a white key a step (the first as it opens); OCT- tapped takes the lane's value off that step, held deletes the lane
- * (0.54.1; UNDO, here OCT+, brings either back) */
+static const char *const SEND_NAME[NSEND] = {"DELAY", "REVERB", "LO-FI", "DRIVE"};
+
+/* A black key held + EDIT: the instrument's automation in the pattern shown (recorded with REC + PLAY, or set on a held
+ * step: the same locks), a page of knobs at a time (0.55): SELECT goes through ENGINE, ENV, FX, SENDS; K1-K4 are the
+ * very knobs they are on that page (HOME's, for the sends), each a lane of its values on the steps. A white key
+ * chooses the step (the first as it opens), a knob sets its value there. OCT- is for the knob last turned (its lane
+ * lit): tapped its value off that step, held the whole lane (UNDO, here OCT+, brings either back) */
+enum { AP_ENGINE, AP_ENV, AP_FX, AP_SENDS, NAP };   /* (a page's first parameter: 4 x its number; P_SEND0 is 12) */
+_Static_assert(P_SEND0 == 4 * AP_SENDS, "AUTOMATION's pages");
+
 static int auto_list(uint8_t *prm)     /* the instrument's parameters with steps of their own, in the knobs' order */
 {
     const pattern_t *p = shown();
@@ -946,14 +953,40 @@ static int auto_list(uint8_t *prm)     /* the instrument's parameters with steps
     return n;
 }
 
+static int auto_cnt(uint32_t prm)      /* how many steps a parameter has values on */
+{
+    const pattern_t *p = shown();
+    uint32_t i;
+    int n = 0;
+    for (i = 0; i < p->nlock; i++)
+        n += p->lock[i].inst == ui.inst && p->lock[i].param == prm;
+    return n;
+}
+
+static uint32_t auto_prm(void) { return ui.auto_page * 4u + ui.auto_sel; }   /* the lit lane's parameter */
+
+static void auto_to_page(uint32_t pg)  /* a page: its first knob with values lit (none: K1) */
+{
+    uint32_t k;
+    ui.auto_page = (uint8_t)pg;
+    ui.auto_sel = 0;
+    for (k = 0; k < 4u; k++)
+        if (auto_cnt(pg * 4u + k)) {
+            ui.auto_sel = (uint8_t)k;
+            break;
+        }
+}
+
 static void auto_open(void)
 {
     if (ui.screen == SCR_AUTO) {       /* (again: back where it was opened) */
         ui.screen = ui.auto_from;
-    } else {
+    } else {                           /* on the page it is opened from; else the first with values */
+        uint8_t prm[NLOCKP];
+        int n = auto_list(prm);
+        auto_to_page(ui.screen == SCR_PAGE && ui.page < 3u ? ui.page : n ? prm[0] / 4u : AP_ENGINE);
         ui.auto_from = ui.screen == SCR_PAGE && ui.page == PG_STEP ? SCR_HOME : ui.screen;
         ui.screen = SCR_AUTO;
-        ui.auto_sel = 0;
         ui.auto_step = 0;              /* (the first, playing or not: 0.54.1) */
     }
     ui.redraw = 1;
@@ -972,62 +1005,91 @@ static void auto_undo_once(void)       /* (a stroke of edits: one UNDO) */
     ui.auto_touch = now;
 }
 
-/* K1 VALUE, the chosen lane's on the chosen step (a step with none gets one, from the kit's value). The lanes are
- * SELECT's alone: no other knob moves among the parameters (K2's TARGET, a lane onto another parameter, gone: 0.54.2) */
-static void auto_knob(uint32_t k, int32_t f)
+static int auto_val(uint32_t s, uint32_t prm)   /* a parameter on a step: its own value there, else the kit's */
 {
-    uint8_t prm[NLOCKP];
-    int n = auto_list(prm), v;
+    int v = seq_lock_get(shown(), s, ui.inst, prm);
+    return v >= 0 ? v : auto_base(prm);
+}
+
+static void auto_info(uint32_t prm, pinfo_t *pi)   /* a knob's name and reading on the chosen step (what the others are
+                                        * there counts: MODEL, ALGO); not the sends' */
+{
+    uint8_t pv[NPARAM];
+    uint32_t i;
+    for (i = 0; i < NPARAM; i++)
+        pv[i] = (uint8_t)auto_val(ui.auto_step, i);
+    drum_pinfo(ui.inst, prm, pv, pi);
+}
+
+static const char *auto_name(uint32_t prm)
+{
+    pinfo_t pi;
+    if (prm >= P_SEND0)
+        return SEND_NAME[(prm - P_SEND0) % NSEND];
+    auto_info(prm, &pi);
+    return pi.name;
+}
+
+static int32_t kind_turn(uint32_t kind, int32_t v, int32_t d)   /* a knob's value turned: a choice a detent each */
+{
+    if (kind == K_ALGO)
+        return (int32_t)algo_value((uint32_t)clamp((int32_t)algo_index((uint32_t)v) + (d > 0 ? 1 : -1), 0, 8));
+    if (kind == K_MODEL)
+        return (int32_t[3]){0, 64, 127}[clamp(model_of((uint32_t)v) + (d > 0 ? 1 : -1), 0, 2)];
+    if (kind == K_ONOFF)
+        return d > 0 ? 127 : 0;
+    return clamp(v + d, 0, 127);
+}
+
+static void auto_knob(uint32_t k, int32_t f)   /* K1-K4: the page's knob on the chosen step (one with no value of its
+                                        * own gets one, from the kit's) */
+{
     uint32_t a;
-    pattern_t *p = shown();
-    if (!n || k)
-        return;
-    if (ui.auto_sel >= n)
-        ui.auto_sel = (uint8_t)(n - 1);
-    a = prm[ui.auto_sel];
-    v = seq_lock_get(p, ui.auto_step, ui.inst, a);
-    v = clamp((v >= 0 ? v : auto_base(a)) + f, 0, 127);
+    pinfo_t pi;
+    if (ui.auto_sel != k)
+        ui.auto_touch = 0;             /* (another knob: an UNDO of its own) */
+    ui.auto_sel = (uint8_t)k;
+    a = auto_prm();
+    pi.kind = K_PCT;
+    if (a < P_SEND0)
+        auto_info(a, &pi);
     auto_undo_once();
-    if (seq_lock_set(p, ui.auto_step, ui.inst, a, (uint32_t)v))
+    if (seq_lock_set(shown(), ui.auto_step, ui.inst, a, (uint32_t)kind_turn(pi.kind, auto_val(ui.auto_step, a), f)))
         app_say("LOCKS", "FULL");
     ui.redraw_page = 1;
 }
 
-static void auto_step_del(uint32_t s)  /* AUTOMATION: OCT- tapped (the chosen step), white + OCT- (that one): the chosen
-                                        * lane's value off it */
+static void auto_step_del(uint32_t s)  /* OCT- tapped (the chosen step), white + OCT- (that one): the lit lane's value
+                                        * off it */
 {
-    uint8_t prm[NLOCKP];
-    int n = auto_list(prm);
-    if (!n)
-        return;
+    uint32_t a = auto_prm();
+    char t[24] = "NOTHING ON STEP ", n[4];
     ui.auto_step = (uint8_t)s;
     ui.redraw_page = 1;
-    if (ui.auto_sel >= n)
-        ui.auto_sel = (uint8_t)(n - 1);
-    if (seq_lock_get(shown(), s, ui.inst, prm[ui.auto_sel]) < 0) {
-        say_int("NO VALUE ON STEP", (int32_t)s + 1, 0);
+    int_text((int32_t)s + 1, n);
+    if (seq_lock_get(shown(), s, ui.inst, a) >= 0) {
+        undo_push(seq_shown());
+        seq_lock_del(shown(), s, ui.inst, a);
+        ui.auto_touch = 0;             /* (a turn after it: an UNDO of its own) */
+        t[0] = 0;
+        text_cat(t, "OFF STEP ");
+    }
+    text_cat(t, n);
+    app_say(auto_name(a), t);
+}
+
+static void auto_delete(void)          /* OCT- held: the lit lane, every step of it */
+{
+    uint32_t a = auto_prm(), s;
+    if (!auto_cnt(a)) {
+        app_say(auto_name(a), "NO AUTOMATION");
         return;
     }
     undo_push(seq_shown());
-    seq_lock_del(shown(), s, ui.inst, prm[ui.auto_sel]);
-    say_int("CLEARED STEP", (int32_t)s + 1, 0);
-}
-
-static void auto_delete(void)
-{
-    uint8_t prm[NLOCKP];
-    int n = auto_list(prm);
-    uint32_t s;
-    if (!n)
-        return;
-    if (ui.auto_sel >= n)
-        ui.auto_sel = (uint8_t)(n - 1);
-    undo_push(seq_shown());
     for (s = 0; s < NSTEP; s++)
-        seq_lock_del(shown(), s, ui.inst, prm[ui.auto_sel]);
-    if (ui.auto_sel)
-        ui.auto_sel--;
-    app_say("AUTOMATION", "DELETED");
+        seq_lock_del(shown(), s, ui.inst, a);
+    ui.auto_touch = 0;
+    app_say(auto_name(a), "OFF ALL STEPS");
     ui.redraw_page = 1;
 }
 
@@ -1110,7 +1172,6 @@ static int32_t fast(int role, int32_t d)
  * moves the whole lane: the instrument's send and every step's lock with it, each stopped at 0 / 127 (where a step's
  * meets the instrument's, the lock goes: turned to the end, the lane is flat). With a step held (not in ARP): that
  * step's own (a lock), the step kept on release. REC or not. */
-static const char *const SEND_NAME[NSEND] = {"DELAY", "REVERB", "LO-FI", "DRIVE"};
 
 static int send_at(const pattern_t *p, uint32_t s, uint32_t inst, uint32_t j)   /* a step's send: its lock, else */
 {
@@ -1243,15 +1304,7 @@ static void knob_param(uint32_t p, int32_t d)
             int32_t v;
             rec_stroke(inst, p, (drum_lock_mask[inst] >> p & 1u) ? drum_lock_val[inst][p] : drum_param[inst][p]);
             v = ui.rec_val;
-            if (pi.kind == K_ALGO)
-                v = (int32_t)algo_value((uint32_t)clamp((int32_t)algo_index((uint32_t)v) + (d > 0 ? 1 : -1), 0, 8));
-            else if (pi.kind == K_MODEL)
-                v = (int32_t[3]){0, 64, 127}[clamp(model_of((uint32_t)v) + (d > 0 ? 1 : -1), 0, 2)];
-            else if (pi.kind == K_ONOFF)
-                v = d > 0 ? 127 : 0;
-            else
-                v += d;
-            ui.rec_val = (uint8_t)clamp(v, 0, 127);
+            ui.rec_val = (uint8_t)kind_turn(pi.kind, v, d);
             rec_send_write();
             say_int(pi.name, ui.rec_val * 100 / 127, "% REC");
             ui.redraw_page = 1;
@@ -1398,11 +1451,9 @@ static void lights(void)
                 dk |= 1u << WHITE[i];
         }
         bk |= 1u << BLACK[ui.inst];
-    } else if (ui.screen == SCR_AUTO) {   /* AUTOMATION: the chosen lane's steps */
-        uint8_t prm[NLOCKP];
-        int n = auto_list(prm);
-        for (i = 0; n && i < NSTEP; i++)
-            if (seq_lock_get(p, i, ui.inst, prm[ui.auto_sel < n ? ui.auto_sel : n - 1]) >= 0)
+    } else if (ui.screen == SCR_AUTO) {   /* AUTOMATION: the lit lane's steps */
+        for (i = 0; i < NSTEP; i++)
+            if (seq_lock_get(p, i, ui.inst, auto_prm()) >= 0)
                 mk |= 1u << WHITE[i];
         bk |= 1u << WHITE[ui.auto_step];
         if (play.playing && blink)
@@ -2705,10 +2756,10 @@ static void input(void)
             int idx[NLFO], n = lfo_list(idx);   /* LFO: which LFO (its folder opens) */
             ui.lfo_sel = (uint8_t)clamp(ui.lfo_sel + d, 0, n > 0 ? n - 1 : 0);
             ui.redraw_page = 1;
-        } else if (ui.screen == SCR_AUTO && !(btn >> B_SEQ & 1u) && !(btn >> B_HOME & 1u)) {   /* AUTOMATION: one */
-            uint8_t prm[NLOCKP];
-            int n = auto_list(prm);
-            ui.auto_sel = (uint8_t)clamp((int32_t)ui.auto_sel + d, 0, n > 0 ? n - 1 : 0);
+        } else if (ui.screen == SCR_AUTO && !(btn >> B_SEQ & 1u) && !(btn >> B_HOME & 1u)) {   /* AUTOMATION: the page */
+            uint32_t pg = (uint32_t)clamp((int32_t)ui.auto_page + d, 0, NAP - 1);
+            if (pg != ui.auto_page)
+                auto_to_page(pg);
             ui.redraw_page = 1;
         } else if (arp_entry()) {     /* ARP + REC, stopped: the cursor */
             if (!arp_tie(d)) {
@@ -2896,7 +2947,7 @@ static void input(void)
             }
             continue;
         }
-        if (ui.screen == SCR_AUTO) {   /* AUTOMATION: K1 VALUE */
+        if (ui.screen == SCR_AUTO) {   /* AUTOMATION: the page's four */
             auto_knob(k, f);
             continue;
         }
@@ -3015,6 +3066,7 @@ int app_expect(const char *what, int *got)
     else if (!strncmp(what, "bparam", 6)) *got = drum_param[I_BASS][atoi(what + 6) % NPARAM];
     else if (!strncmp(what, "pitch", 5)) *got = p->n[arg2(what + 5, 0) % NSTEP][arg2(what + 5, 1) % NINST].pitch;
     else if (!strcmp(what, "autosel")) *got = ui.auto_sel;
+    else if (!strcmp(what, "autopage")) *got = ui.auto_page;
     else if (!strcmp(what, "pfxedit")) *got = ui.pfx_edit;
     else if (!strcmp(what, "pfxdef")) *got = ui.pfx_def;
     else if (!strncmp(what, "pfxmem", 6)) *got = ui.pfx_mem[arg2(what + 6, 0) % 16][arg2(what + 6, 1) % 4];   /* pfxmemK.J */

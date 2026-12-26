@@ -1,0 +1,151 @@
+# automation: REC + PLAY, a knob of the instrument turned is recorded on the steps it hits as the play passes; a
+# black key held + EDIT opens the instrument's AUTOMATION (0.55): SELECT goes through ENGINE, ENV, FX, SENDS, K1-K4 are
+# that page's knobs, on the step a white key chose; OCT- tapped takes the last turned one's value off that step, held
+# off all; OCT+ brings back
+wait 700
+tap REC
+wait 30
+tapkey w0
+tapkey w2
+tapkey w4
+tapkey w6
+tapkey w8
+tapkey w10
+tapkey w12
+tapkey w14
+wait 30
+expect nlock 0
+tap SEL
+wait 30
+tap PLAY
+wait 100
+turn K1 3
+wait 250
+turn K1 3
+wait 250
+turn K1 3
+wait 250
+turn K1 3
+wait 250
+expect param0 40
+tap ENV
+wait 30
+turn K1 -2
+wait 30
+tap PLAY
+wait 30
+expect playing 0
+tap REC
+wait 30
+expect rec 0
+key b0 down
+wait 30
+tap EDIT
+wait 30
+key b0 up
+wait 30
+expect screen 9
+# opened from ENV: on ENV, its first knob with values lit
+expect autopage 1
+expect autosel 0
+expect autostep 0
+expect autolanes 2
+shot auto_env.png
+turn SELECT -1
+wait 30
+expect autopage 0
+expect autosel 0
+shot auto_engine.png
+# a white key chooses the step; the knobs are the page's own (one with no value there starts from the kit's)
+tapkey w15
+wait 30
+expect autostep 15
+turn K1 3
+wait 30
+expect lock15.0.0 55
+turn K2 5
+wait 30
+expect lock15.0.1 55
+expect autosel 1
+expect param1 50
+turn K4 1
+wait 30
+expect lock15.0.3 64
+expect autosel 3
+expect autolanes 4
+shot auto_edit.png
+# OCT- tapped: the last turned one's value off that step, the others' stay
+tap OCT-
+wait 30
+expect lock15.0.3 -1
+expect lock15.0.1 55
+expect lock15.0.0 55
+expect autolanes 3
+tap OCT-
+wait 30
+expect lock15.0.1 55
+shot auto_step_off.png
+# white + OCT-: that step's (K1's the last turned)
+turn K1 1
+wait 30
+press OCT-
+tapkey w14
+release OCT-
+wait 30
+expect autostep 14
+expect lock15.0.0 56
+press OCT-
+tapkey w15
+release OCT-
+wait 30
+expect lock15.0.0 -1
+expect lock0.0.0 52
+# OCT- held: the lane, all its steps; OCT+ brings it back
+press OCT-
+wait 600
+release OCT-
+wait 30
+expect lock0.0.0 -1
+expect autolanes 2
+tap OCT+
+wait 30
+expect lock0.0.0 52
+expect autolanes 3
+# FX, then the sends: HOME's knobs; and no further
+turn SELECT 2
+wait 30
+expect autopage 2
+tapkey w0
+turn K1 -10
+wait 30
+expect lock0.0.8 54
+shot auto_fx.png
+turn SELECT 3
+wait 30
+expect autopage 3
+tapkey w4
+turn K2 40
+wait 30
+expect lock4.0.13 40
+shot auto_sends.png
+# again: back where it was opened from; while playing it opens on the first step too; from HOME, the first page with any
+key b0 down
+wait 30
+tap EDIT
+wait 30
+key b0 up
+wait 30
+expect screen 1
+tap HOME
+wait 30
+tap PLAY
+wait 700
+key b0 down
+wait 30
+tap EDIT
+wait 30
+key b0 up
+wait 30
+expect screen 9
+expect autopage 0
+expect autostep 0
